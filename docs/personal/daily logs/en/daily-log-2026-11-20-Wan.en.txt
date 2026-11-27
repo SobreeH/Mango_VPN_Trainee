@@ -1,0 +1,79 @@
+================================================================================
+  DAILY LOG — Wansobree Hajihama
+  Date: 2026-11-20
+================================================================================
+
+  Name:               Wansobree Hajihama
+  Role:               Trainee IT Operations Support
+  Mentor:             Phattarawut Thanchotphuwandon (P'Pat)
+  Related Project:    Mango VPN System
+  Related TODO ID:    None
+  Working Time:       08:30 - 17:30
+  Submission Time:    None
+  Week / Day:         Week 2, Day 5
+
+1. Today's Summary (2-3 lines)
+--------------------------------------------------------------------------------
+    The work focused on applying the knowledge of WireGuard and the Go (Golang) language together in practice, to test creating and managing a WireGuard Interface, including basic Peer control, as a prototype for developing the Mango VPN System project.
+
+2. Work Details (Chronological)
+--------------------------------------------------------------------------------
+   1) Clocked in at 08:30.
+   2) Studied using a Go language Library related to WireGuard (such as `wgctrl-go`) for reading status and configuring the Interface / Peer automatically.
+   3) Experimented with configuring a WireGuard Tunnel in a test environment, and verified data transfer through the Interface.
+   4) Summarized the knowledge and planned the structure for developing the VPN control system in the Go language for the following week.
+
+3. Outcomes / Deliverables (What was completed or built)
+--------------------------------------------------------------------------------
+   - Understood concretely how to use the Go language to connect to and manage WireGuard Interface configuration, ready to start developing the core functions of the Mango VPN System.
+
+4. What I Learned Today
+--------------------------------------------------------------------------------
+   - Systems / Tools / Workflows: Using WireGuard together with the Go language (`wgctrl-go`), and checking Interface and Peer status with the `wg` command
+   - New Terms or Concepts: `wgctrl-go`, Netlink Interface
+
+5. Unclear Points / Questions
+--------------------------------------------------------------------------------
+   - None
+
+6. Issues / Blockers (if any)
+--------------------------------------------------------------------------------
+   - None
+
+7. AI Assistance Used (if any)
+--------------------------------------------------------------------------------
+   - Did not use AI today
+
+8. Evidence / References (if any)
+--------------------------------------------------------------------------------
+   - File / Commit / PR / Document:
+   - None yet
+
+9. Help Needed / Who to Ask (if any)
+--------------------------------------------------------------------------------
+   - None yet
+
+10. Plan for Tomorrow
+--------------------------------------------------------------------------------
+   - Start designing and developing Go code to manage WireGuard Peers dynamically in the Mango VPN System project in Week 3.
+
+================================================================================
+  Self-Reflection Score: 3/5
+  Reason: I can connect the knowledge of WireGuard and the Go language together at a level ready to start developing the actual system next week.
+================================================================================
+
+  Score Rubric:
+  1 = Do not understand yet
+  2 = Partially understand, still need a lot of help
+  3 = Understand well enough to continue working
+  4 = Understand well, can explain to others
+  5 = Understand very well, clear output, and can build upon it
+
+  Pre-Submission Checklist:
+  [x] Name / Date / Role / Related Project / Submission Time filled in
+  [x] Every section has content or "None" / "None yet" (no blank sections)
+  [ ] Outcomes are concrete (not just "studied")
+  [x] Verified facts separated from assumptions
+  [x] AI-generated output reviewed (if used)
+  [x] No secrets or credentials included
+================================================================================

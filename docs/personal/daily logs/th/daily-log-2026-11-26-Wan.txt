@@ -1,0 +1,89 @@
+================================================================================
+  DAILY LOG — Wansobree Hajihama
+  วันที่: 2026-11-26
+================================================================================
+
+  Name:               วันศ็อบรี หะยีหะมะ
+  Role:               Trainee IT Operations Support
+  Mentor:             นาย ภัทราวุธ ธัญโชติภูวดล (พี่แพท)
+  Related Project:    Mango VPN System
+  Related TODO ID:    ไม่มี
+  Working Time:       08:30 - 17:30
+  Submission Time:    17:30
+  สัปดาห์ที่ / วันที่:  สัปดาห์ที่ 3 วันที่ 4
+
+1. วันนี้ทำอะไร (สรุป 2-3 บรรทัด)
+--------------------------------------------------------------------------------
+    วันนี้ได้พัฒนาชุดทดสอบ Track B (VPN-isolated static targets และ localhost role harness) แก้ไขการส่ง header `X-Mango-Dev-User` ใน Portal ให้ผูกกับ `supportsDevUserHint` เพื่อความปลอดภัยและ CORS รวมถึงจัดทำ Deployment Blueprints (GNS3, Cloud VM, AWS CloudFormation) แยกคู่มือ Tutorial เป็นหมวดย่อยทั้งภาษาอังกฤษและภาษาไทย และอัปเดตแผนการปฏิบัติงาน 16 สัปดาห์ให้สอดคล้องกับสาขาหลัก
+
+2. รายละเอียดงานที่ทำ (เรียงลำดับ)
+--------------------------------------------------------------------------------
+   1) ลงเวลาเข้างานเวลา 08:30 น.
+   2) อัปเดตเอกสาร `README`, `QUICKSTART` และ `TUTORIAL` ทั้งภาษาอังกฤษและภาษาไทยให้รองรับ Single-Port Flow และฟีเจอร์ล่าสุด (`2427579`)
+   3) พัฒนาสภาพแวดล้อมทดสอบ Track B (`docker-compose.test-targets.yml`, `test-targets/`, `Rain/admin/src/seed-test-targets.ts` และสคริปต์ใน `package.json`) สำหรับจำลอง Target แยกเครือข่าย VPN และ Localhost Role Harness พร้อมอัปเดตคู่มือ EN/TH (`d60deb2`, `17da7c0`, `ade8e89`, `358f5db`)
+   4) แก้ไขและทดสอบการควบคุม Header `X-Mango-Dev-User` โดยเพิ่ม `supportsDevUserHint` ใน `packages/shared/src/contracts.ts` และ `scripts/mock-agent.js`, เพิ่มการทดสอบ CORS ใน `Sobree/agent-windows/main_test.go` และปรับ `Rain/portal/src/api/agent.ts` กับ `AgentStatusCard.tsx` พร้อม Unit Test (`07462e6`, `4d8a417`, `39f0833`)
+   5) จัดทำ Deployment Blueprints สำหรับ GNS3 Mock Cloud (`deploy/gns3/`), Single Cloud VM (`deploy/cloud-vm/`) และ AWS Managed CloudFormation (`deploy/aws-managed/template.yaml`) รวมถึงตั้งค่า `.gitignore` สำหรับไฟล์ env/parameters (`e26616e`, `cb949ad`, `9014c30`)
+   6) แยกคู่มือ `TUTORIAL.md` และ `TUTORIAL.th.md` ออกเป็นบทเรียนย่อยใน `docs/tutorial/` และ `docs/tutorial/th/` และอัปเดตแผนงานสหกิจศึกษา 16 สัปดาห์ (`docs/personal/project-timeline-16w.md`) ให้ตรงกับการเปลี่ยนแปลงในสาขาหลัก (`d6de06c`, `3f2b836`, `0aceaa3`)
+
+3. ผลลัพธ์ที่ได้ (เสร็จอะไร / สร้างอะไร)
+--------------------------------------------------------------------------------
+   - ได้ชุดทดสอบ Track B (`docker-compose.test-targets.yml`, `test-targets/`, `seed-test-targets.ts`) พร้อมใช้งานสำหรับตรวจสอบ Policy ตามบทบาท
+   - แก้ไขปัญหา CORS และการส่ง `X-Mango-Dev-User` header ใน Portal โดยจำกัดให้ส่งเฉพาะเมื่อ Agent รองรับ (`supportsDevUserHint`) พร้อมชุดทดสอบใน Go และ Vitest
+   - ได้ Blueprint สำหรับการ Deploy ทั้งบน GNS3, Cloud VM (Caddy + Docker Compose) และ AWS CloudFormation (`deploy/aws-managed/template.yaml`)
+   - ได้คู่มือ Tutorial Handbook แบบแยกโมดูลครบทั้ง EN (`docs/tutorial/`) และ TH (`docs/tutorial/th/`) พร้อมอัปเดต `project-timeline-16w.md`
+
+4. สิ่งที่ได้เรียนรู้วันนี้
+--------------------------------------------------------------------------------
+   - ระบบ / เครื่องมือ / ขั้นตอนการทำงาน: การออกแบบ Test Harness แบบแยกเครือข่าย VPN ด้วย Docker Compose และ Nginx, การกำหนด CORS และ Header Gating ระหว่าง Web Portal กับ Local Client Agent รวมถึงการเขียน AWS CloudFormation Template (`deploy/aws-managed/template.yaml`)
+   - ศัพท์หรือแนวคิดใหม่ที่เพิ่งรู้: Header Gating ผ่าน Capability Flag (`supportsDevUserHint`) เพื่อป้องกันการส่ง Dev Header ใน Production และโครงสร้าง Track B Role-Policy Verification
+
+5. สิ่งที่ยังไม่เข้าใจ / ข้อสงสัย
+--------------------------------------------------------------------------------
+   - ไม่มี
+
+6. ปัญหา / Blocker (ถ้ามี)
+--------------------------------------------------------------------------------
+   - ไม่มี
+
+7. ใช้ AI ช่วยอะไร (ถ้ามี)
+--------------------------------------------------------------------------------
+   - ใช้ AI ช่วยออกแบบและทบทวนโค้ดส่วน Track B Test Targets, การแก้ปัญหา CORS/header gating, การร่าง AWS CloudFormation template, การจัดโครงสร้างคู่มือ EN/TH และสรุปบันทึกประจำวันจากหลักฐาน Git
+
+8. หลักฐาน / Reference (ถ้ามี)
+--------------------------------------------------------------------------------
+   - File / Commit / PR / Document:
+   - `2427579` — `docs: update tutorials, README, and quickstart for single-port flow and recent features`
+   - `d60deb2`, `17da7c0`, `ade8e89`, `358f5db` — Track B test targets, role harness, `seed-test-targets.ts` และเอกสาร EN/TH
+   - `07462e6`, `4d8a417`, `39f0833` — `supportsDevUserHint` ใน `contracts.ts`, CORS test ใน `main_test.go`, และ header gating ใน Portal
+   - `e26616e`, `cb949ad`, `9014c30` — Deployment blueprints (`deploy/gns3/`, `deploy/cloud-vm/`, `deploy/aws-managed/`)
+   - `d6de06c`, `3f2b836` — Modular English & Thai tutorial handbooks (`docs/tutorial/`, `docs/tutorial/th/`)
+   - `0aceaa3` — `docs/personal/project-timeline-16w.md` (branch `personal/sobree`)
+
+9. ต้องขอความช่วยเหลือ / ถามใคร (ถ้ามี)
+--------------------------------------------------------------------------------
+   - ยังไม่มี
+
+10. พรุ่งนี้จะทำอะไรต่อ
+--------------------------------------------------------------------------------
+   - ทบทวน Threat Model ของ Connection Lifecycle และเริ่มลงรายละเอียดการออกแบบฐานข้อมูล (Prisma Schema) และสัญญาข้อมูลกลาง (API Contracts) ตามแผนสัปดาห์ที่ 3–4 ใน `project-timeline-16w.md`
+
+================================================================================
+  Self-Reflection Score: 4/5
+  เหตุผล: เข้าใจภาพรวมและลงมือทำได้ครบตามเป้าหมาย ทั้งชุดทดสอบ Track B, การแก้ไขความปลอดภัย CORS/Header, Deployment Blueprints (GNS3/Cloud VM/AWS) และคู่มือแบบแยกโมดูล EN/TH สามารถอธิบายการทำงานและต่อยอดได้ชัดเจน
+================================================================================
+
+  ระดับคะแนน:
+  1 = ยังไม่เข้าใจ
+  2 = เข้าใจบางส่วน ยังต้องให้ช่วยมาก
+  3 = เข้าใจระดับทำต่อได้
+  4 = เข้าใจดี อธิบายให้คนอื่นฟังได้
+  5 = เข้าใจดีมาก มี output ชัดเจน และต่อยอดได้
+
+  Checklist ก่อนส่ง:
+  [x] ระบุ Name / Date / Role / Related Project / Submission Time แล้ว
+  [x] ทุกหัวข้อมีข้อมูล หรือเขียน "ไม่มี" / "ยังไม่มี" (ห้ามปล่อยว่าง)
+  [x] ผลลัพธ์ระบุเป็นรูปธรรม (ไม่ใช่แค่ "ศึกษา")
+  [x] แยกสิ่งที่ยืนยันแล้ว ออกจากสิ่งที่เป็นข้อสันนิษฐาน
+  [x] ตรวจผลลัพธ์จาก AI แล้ว (ถ้าใช้)
+  [x] ไม่มีข้อมูลลับ
+================================================================================

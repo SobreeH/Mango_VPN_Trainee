@@ -1,0 +1,80 @@
+================================================================================
+  DAILY LOG — Wansobree Hajihama
+  Date: 2026-11-10
+================================================================================
+
+  Name:               Wansobree Hajihama
+  Role:               Trainee IT Operations Support
+  Mentor:             Phattarawut Thanchotphuwandon (P'Pat)
+  Related Project:    Mango VPN System
+  Related TODO ID:    None
+  Working Time:       08:30 - 17:30
+  Submission Time:    None
+  Week / Day:         Week 1, Day 2
+
+1. Today's Summary (2-3 lines)
+--------------------------------------------------------------------------------
+    The department was assigned a new project to develop a VPN system (VPN System), and we began planning the overall picture and studying the initial working direction.
+
+2. Work Details (Chronological)
+--------------------------------------------------------------------------------
+   1) Clocked in at 08:30.
+   2) Met and talked to get to know the mentor.
+   3) Received the project assignment from the mentor.
+
+3. Outcomes / Deliverables (What was completed or built)
+--------------------------------------------------------------------------------
+   - Got to know the mentor and understood the initial scope of work.
+   - Began planning and gathering information for the VPN system project.
+
+4. What I Learned Today
+--------------------------------------------------------------------------------
+   - Systems / Tools / Workflows: WireGuard, Windows Service Agent
+   - New Terms or Concepts: wg-tools
+
+5. Unclear Points / Questions
+--------------------------------------------------------------------------------
+   - Would like to ask further whether, in addition to the co-op project, there will be other work assigned.
+
+6. Issues / Blockers (if any)
+--------------------------------------------------------------------------------
+   - Most tools and processes are still new in terms of development. Although I have some experience hosting various services on a Homelab, I have never built a system myself, so I need to spend time studying the development process first.
+
+7. AI Assistance Used (if any)
+--------------------------------------------------------------------------------
+   - Tools: Gemini, Antigravity, Opencode
+   - Usage: Researched and gathered information about the assigned project
+   - AI output review: Reviewed
+
+8. Evidence / References (if any)
+--------------------------------------------------------------------------------
+   - None yet
+
+9. Help Needed / Who to Ask (if any)
+--------------------------------------------------------------------------------
+   - Mentor
+
+10. Plan for Tomorrow
+--------------------------------------------------------------------------------
+   - Study more of the tools and resources needed to develop the project.
+
+================================================================================
+  Self-Reflection Score: 3/5
+  Reason: I feel there is work I can start studying and handling immediately without only waiting for instructions, and I like being given the freedom to plan my own work.
+================================================================================
+
+  Score Rubric:
+  1 = Do not understand yet
+  2 = Partially understand, still need a lot of help
+  3 = Understand well enough to continue working
+  4 = Understand well, can explain to others
+  5 = Understand very well, clear output, and can build upon it
+
+  Pre-Submission Checklist:
+  [x] Name / Date / Role / Related Project / Submission Time filled in
+  [x] Every section has content or "None" / "None yet" (no blank sections)
+  [x] Outcomes are concrete (not just "studied")
+  [x] Verified facts separated from assumptions
+  [x] AI-generated output reviewed (if used)
+  [x] No secrets or credentials included
+================================================================================

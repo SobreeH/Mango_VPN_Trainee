@@ -1,0 +1,89 @@
+================================================================================
+  DAILY LOG — Wansobree Hajihama
+  Date: 2026-11-26
+================================================================================
+
+  Name:               Wansobree Hajihama
+  Role:               Trainee IT Operations Support
+  Mentor:             Phattarawut Thanchotphuwandon (P'Pat)
+  Related Project:    Mango VPN System
+  Related TODO ID:    None
+  Working Time:       08:30 - 17:30
+  Submission Time:    17:30
+  Week / Day:         Week 3, Day 4
+
+1. Today's Summary (2-3 lines)
+--------------------------------------------------------------------------------
+    Today I developed the Track B test suite (VPN-isolated static targets and a localhost role harness), fixed the sending of the `X-Mango-Dev-User` header in the Portal to be tied to `supportsDevUserHint` for security and CORS, created Deployment Blueprints (GNS3, Cloud VM, AWS CloudFormation), split the Tutorial guide into sub-sections in both English and Thai, and updated the 16-week work plan to align with the main branch.
+
+2. Work Details (Chronological)
+--------------------------------------------------------------------------------
+   1) Clocked in at 08:30.
+   2) Updated the `README`, `QUICKSTART`, and `TUTORIAL` documents in both English and Thai to support the Single-Port Flow and the latest features (`2427579`).
+   3) Developed the Track B test environment (`docker-compose.test-targets.yml`, `test-targets/`, `Rain/admin/src/seed-test-targets.ts`, and scripts in `package.json`) to simulate VPN-isolated Targets and a Localhost Role Harness, along with updated EN/TH guides (`d60deb2`, `17da7c0`, `ade8e89`, `358f5db`).
+   4) Fixed and tested the `X-Mango-Dev-User` header control by adding `supportsDevUserHint` in `packages/shared/src/contracts.ts` and `scripts/mock-agent.js`, adding a CORS test in `Sobree/agent-windows/main_test.go`, and adjusting `Rain/portal/src/api/agent.ts` with `AgentStatusCard.tsx`, along with Unit Tests (`07462e6`, `4d8a417`, `39f0833`).
+   5) Created Deployment Blueprints for the GNS3 Mock Cloud (`deploy/gns3/`), Single Cloud VM (`deploy/cloud-vm/`), and AWS Managed CloudFormation (`deploy/aws-managed/template.yaml`), including configuring `.gitignore` for env/parameter files (`e26616e`, `cb949ad`, `9014c30`).
+   6) Split the `TUTORIAL.md` and `TUTORIAL.th.md` guides into sub-lessons in `docs/tutorial/` and `docs/tutorial/th/`, and updated the 16-week co-op plan (`docs/personal/project-timeline-16w.md`) to match the changes in the main branch (`d6de06c`, `3f2b836`, `0aceaa3`).
+
+3. Outcomes / Deliverables (What was completed or built)
+--------------------------------------------------------------------------------
+   - Obtained the Track B test suite (`docker-compose.test-targets.yml`, `test-targets/`, `seed-test-targets.ts`) ready for verifying role-based Policies.
+   - Fixed the CORS issue and the sending of the `X-Mango-Dev-User` header in the Portal by limiting it to when the Agent supports it (`supportsDevUserHint`), with test suites in Go and Vitest.
+   - Obtained Blueprints for Deployment on GNS3, Cloud VM (Caddy + Docker Compose), and AWS CloudFormation (`deploy/aws-managed/template.yaml`).
+   - Obtained the Tutorial Handbook split by module in both EN (`docs/tutorial/`) and TH (`docs/tutorial/th/`), with an updated `project-timeline-16w.md`.
+
+4. What I Learned Today
+--------------------------------------------------------------------------------
+   - Systems / Tools / Workflows: Designing a VPN-isolated Test Harness with Docker Compose and Nginx, defining CORS and Header Gating between the Web Portal and the Local Client Agent, and writing an AWS CloudFormation Template (`deploy/aws-managed/template.yaml`)
+   - New Terms or Concepts: Header Gating via a Capability Flag (`supportsDevUserHint`) to prevent sending the Dev Header in Production, and the Track B Role-Policy Verification structure
+
+5. Unclear Points / Questions
+--------------------------------------------------------------------------------
+   - None
+
+6. Issues / Blockers (if any)
+--------------------------------------------------------------------------------
+   - None
+
+7. AI Assistance Used (if any)
+--------------------------------------------------------------------------------
+   - Used AI to help design and review the Track B Test Targets code, the CORS/header gating fix, drafting the AWS CloudFormation template, structuring the EN/TH guides, and summarizing the daily log from the Git evidence.
+
+8. Evidence / References (if any)
+--------------------------------------------------------------------------------
+   - File / Commit / PR / Document:
+   - `2427579` — `docs: update tutorials, README, and quickstart for single-port flow and recent features`
+   - `d60deb2`, `17da7c0`, `ade8e89`, `358f5db` — Track B test targets, role harness, `seed-test-targets.ts`, and EN/TH documentation
+   - `07462e6`, `4d8a417`, `39f0833` — `supportsDevUserHint` in `contracts.ts`, CORS test in `main_test.go`, and header gating in the Portal
+   - `e26616e`, `cb949ad`, `9014c30` — Deployment blueprints (`deploy/gns3/`, `deploy/cloud-vm/`, `deploy/aws-managed/`)
+   - `d6de06c`, `3f2b836` — Modular English & Thai tutorial handbooks (`docs/tutorial/`, `docs/tutorial/th/`)
+   - `0aceaa3` — `docs/personal/project-timeline-16w.md` (branch `personal/sobree`)
+
+9. Help Needed / Who to Ask (if any)
+--------------------------------------------------------------------------------
+   - None yet
+
+10. Plan for Tomorrow
+--------------------------------------------------------------------------------
+   - Review the Threat Model of the Connection Lifecycle and start elaborating the database design (Prisma Schema) and the shared data contracts (API Contracts) per the Week 3–4 plan in `project-timeline-16w.md`.
+
+================================================================================
+  Self-Reflection Score: 4/5
+  Reason: I understand the overall picture and delivered completely per target, including the Track B test suite, the CORS/Header security fix, the Deployment Blueprints (GNS3/Cloud VM/AWS), and the modular EN/TH guides, and can clearly explain how they work and build on them.
+================================================================================
+
+  Score Rubric:
+  1 = Do not understand yet
+  2 = Partially understand, still need a lot of help
+  3 = Understand well enough to continue working
+  4 = Understand well, can explain to others
+  5 = Understand very well, clear output, and can build upon it
+
+  Pre-Submission Checklist:
+  [x] Name / Date / Role / Related Project / Submission Time filled in
+  [x] Every section has content or "None" / "None yet" (no blank sections)
+  [x] Outcomes are concrete (not just "studied")
+  [x] Verified facts separated from assumptions
+  [x] AI-generated output reviewed (if used)
+  [x] No secrets or credentials included
+================================================================================

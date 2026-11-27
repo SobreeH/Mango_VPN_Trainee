@@ -1,0 +1,79 @@
+================================================================================
+  DAILY LOG — Wansobree Hajihama
+  Date: 2026-11-19
+================================================================================
+
+  Name:               Wansobree Hajihama
+  Role:               Trainee IT Operations Support
+  Mentor:             Phattarawut Thanchotphuwandon (P'Pat)
+  Related Project:    Mango VPN System
+  Related TODO ID:    None
+  Working Time:       08:30 - 17:30
+  Submission Time:    None
+  Week / Day:         Week 2, Day 4
+
+1. Today's Summary (2-3 lines)
+--------------------------------------------------------------------------------
+    The work focused on an in-depth study of the WireGuard protocol, continuing from yesterday, specifically the details of the encryption mechanism, Session management, and the Cryptokey Routing table, in order to lay the foundation for designing and developing the Mango VPN System.
+
+2. Work Details (Chronological)
+--------------------------------------------------------------------------------
+   1) Clocked in at 08:30.
+   2) Studied in depth the cryptographic key exchange mechanism (Noise Protocol Framework / Handshake) and the algorithms used in WireGuard (such as Curve25519, ChaCha20-Poly1305).
+   3) Studied the details of how Cryptokey Routing works, configuring AllowedIPs to control routing and packet transmission permissions, including the IP Roaming and PersistentKeepalive mechanisms.
+   4) Studied approaches to managing the WireGuard Interface and controlling Peers dynamically, to prepare for applying them together with the Go language in the Mango VPN System project.
+
+3. Outcomes / Deliverables (What was completed or built)
+--------------------------------------------------------------------------------
+   - Understood the in-depth security details, packet routing (AllowedIPs), and connection state management of WireGuard, in order to design the Peer control system in the project more precisely.
+
+4. What I Learned Today
+--------------------------------------------------------------------------------
+   - Systems / Tools / Workflows: The in-depth operation mechanisms of WireGuard (Noise Handshake, Cryptokey Routing, AllowedIPs, IP Roaming, PersistentKeepalive)
+   - New Terms or Concepts: Noise Protocol Framework, AllowedIPs, PersistentKeepalive, IP Roaming
+
+5. Unclear Points / Questions
+--------------------------------------------------------------------------------
+   - None
+
+6. Issues / Blockers (if any)
+--------------------------------------------------------------------------------
+   - None
+
+7. AI Assistance Used (if any)
+--------------------------------------------------------------------------------
+   - Did not use AI today
+
+8. Evidence / References (if any)
+--------------------------------------------------------------------------------
+   - File / Commit / PR / Document:
+   - None yet
+
+9. Help Needed / Who to Ask (if any)
+--------------------------------------------------------------------------------
+   - None yet
+
+10. Plan for Tomorrow
+--------------------------------------------------------------------------------
+   - Experiment with creating and testing a WireGuard Tunnel connection, and study using a Go (Golang) Library to control and manage the WireGuard Interface.
+
+================================================================================
+  Self-Reflection Score: 3/5
+  Reason: I understand the in-depth mechanisms of WireGuard better, at a level ready for experimenting with configuration and connecting it with Go code.
+================================================================================
+
+  Score Rubric:
+  1 = Do not understand yet
+  2 = Partially understand, still need a lot of help
+  3 = Understand well enough to continue working
+  4 = Understand well, can explain to others
+  5 = Understand very well, clear output, and can build upon it
+
+  Pre-Submission Checklist:
+  [x] Name / Date / Role / Related Project / Submission Time filled in
+  [x] Every section has content or "None" / "None yet" (no blank sections)
+  [ ] Outcomes are concrete (not just "studied")
+  [x] Verified facts separated from assumptions
+  [x] AI-generated output reviewed (if used)
+  [x] No secrets or credentials included
+================================================================================

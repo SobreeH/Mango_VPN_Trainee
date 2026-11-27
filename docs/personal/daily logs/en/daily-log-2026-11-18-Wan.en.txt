@@ -1,0 +1,79 @@
+================================================================================
+  DAILY LOG — Wansobree Hajihama
+  Date: 2026-11-18
+================================================================================
+
+  Name:               Wansobree Hajihama
+  Role:               Trainee IT Operations Support
+  Mentor:             Phattarawut Thanchotphuwandon (P'Pat)
+  Related Project:    Mango VPN System
+  Related TODO ID:    None
+  Working Time:       08:30 - 17:30
+  Submission Time:    None
+  Week / Day:         Week 2, Day 3
+
+1. Today's Summary (2-3 lines)
+--------------------------------------------------------------------------------
+    The work focused on studying in detail the operation, architecture, and configuration of WireGuard, to prepare for using the WireGuard protocol as the core of the Mango VPN System project, alongside reviewing how it connects with the other components of the system.
+
+2. Work Details (Chronological)
+--------------------------------------------------------------------------------
+   1) Clocked in at 08:30.
+   2) Studied the structure and operation of the WireGuard protocol, including Key Pair management (Public Key / Private Key) and Peer Configuration.
+   3) Studied how to configure the Network Interface, Routing, and Packet Forwarding for data transfer through the WireGuard Tunnel.
+   4) Analyzed and planned how to apply WireGuard together with the Go language and the architecture of the Mango VPN System project.
+
+3. Outcomes / Deliverables (What was completed or built)
+--------------------------------------------------------------------------------
+   - Understood the architecture, the handshake process, and WireGuard Tunnel configuration, in order to design and develop in the Mango VPN System project more clearly.
+
+4. What I Learned Today
+--------------------------------------------------------------------------------
+   - Systems / Tools / Workflows: How the WireGuard Protocol works, cryptographic key exchange (Cryptographic Key Routing), and Interface / Peer configuration
+   - New Terms or Concepts: WireGuard Tunnel, Cryptographic Key Routing, Peer Configuration
+
+5. Unclear Points / Questions
+--------------------------------------------------------------------------------
+   - None
+
+6. Issues / Blockers (if any)
+--------------------------------------------------------------------------------
+   - None
+
+7. AI Assistance Used (if any)
+--------------------------------------------------------------------------------
+   - Did not use AI today
+
+8. Evidence / References (if any)
+--------------------------------------------------------------------------------
+   - File / Commit / PR / Document:
+   - None yet
+
+9. Help Needed / Who to Ask (if any)
+--------------------------------------------------------------------------------
+   - None yet
+
+10. Plan for Tomorrow
+--------------------------------------------------------------------------------
+   - Experiment with configuring and testing a WireGuard connection alongside developing code with the Go (Golang) language for the Mango VPN System project.
+
+================================================================================
+  Self-Reflection Score: 3/5
+  Reason: I understand the operation and configuration structure of WireGuard at a level where I can experiment with it and continue developing in the project.
+================================================================================
+
+  Score Rubric:
+  1 = Do not understand yet
+  2 = Partially understand, still need a lot of help
+  3 = Understand well enough to continue working
+  4 = Understand well, can explain to others
+  5 = Understand very well, clear output, and can build upon it
+
+  Pre-Submission Checklist:
+  [x] Name / Date / Role / Related Project / Submission Time filled in
+  [x] Every section has content or "None" / "None yet" (no blank sections)
+  [ ] Outcomes are concrete (not just "studied")
+  [x] Verified facts separated from assumptions
+  [x] AI-generated output reviewed (if used)
+  [x] No secrets or credentials included
+================================================================================

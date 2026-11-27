@@ -1,0 +1,86 @@
+================================================================================
+  DAILY LOG — Wansobree Hajihama
+  Date: 2026-11-24
+================================================================================
+
+  Name:               Wansobree Hajihama
+  Role:               Trainee IT Operations Support
+  Mentor:             Phattarawut Thanchotphuwandon (P'Pat)
+  Related Project:    Mango VPN System
+  Related TODO ID:    None
+  Working Time:       08:30 - 17:30
+  Submission Time:    17:00
+  Week / Day:         Week 3, Day 2
+
+1. Today's Summary (2-3 lines)
+--------------------------------------------------------------------------------
+    Today I improved the Cross-Platform (Windows and Linux) development tooling and documentation and opened PR #32, then designed and developed the Multi-Provider VPN architecture (supporting WireGuard, Fortinet, and Cisco) from the Shared Contracts, Prisma database, Control Plane API, and VPN Daemon, through the Client Agent, to the Web Portal, along with recording ADR-0001 and opening PR #33.
+
+2. Work Details (Chronological)
+--------------------------------------------------------------------------------
+   1) Clocked in at 08:30.
+   2) Developed the `scripts/init-env.mjs` script to generate the `.env` file and WireGuard X25519 keys automatically, supporting both Windows and Linux (PR #32).
+   3) Added an OpenCode runner for Linux and Cross-Platform (`dispatch-opencode.mjs`, `dispatch-opencode.sh`) and updated the English and Thai guides (`README`, `QUICKSTART`, `TUTORIAL`, `AGENTS`, `PROGRESS`) to be consistent.
+   4) Created the domain glossary document (`GLOSSARY.md`) and the architecture decision record (`docs/adr/0001-multi-provider-vpn-architecture.md`) for the Multi-Provider VPN concept (PR #33).
+   5) Extended the Shared Contracts (`packages/shared/src/contracts.ts`) and updated the Prisma Schema (`VpnGateway` model, migration, and seed) to support Gateways from multiple providers.
+   6) Developed the Backend API (`/api/gateways` CRUD, per-gateway CIDR IPAM, multi-provider connect) and updated the `@mango/rain-admin` plugin.
+   7) Developed the `ProviderDriver` plugin in `Sobree/vpn-daemon` and the `TunnelRunner` + OpenConnect stdin runner in `Sobree/agent-windows`, along with updating the `mock-daemon.js` and `mock-agent.js` simulators.
+   8) Developed the Admin Gateways tab screen (`GatewaysTab.tsx`) and the VPN provider selector in `AgentStatusCard.tsx` on the Web Portal, along with accompanying tests.
+
+3. Outcomes / Deliverables (What was completed or built)
+--------------------------------------------------------------------------------
+   - Opened Pull Request #32 (`feature/sobree-cross-platform-docs-and-tooling`) with 3 commits for the automatic `.env` setup tooling, the OpenCode dispatcher, and the Thai/English Cross-Platform guides.
+   - Opened Pull Request #33 (`feature/sobree-multi-vpn-providers`) with 7 commits for the full Multi-Provider VPN system at every layer (Shared, DB, API/Admin, Daemon, Agent, Portal), along with tests and the `GLOSSARY.md`, `ADR-0001` documents.
+
+4. What I Learned Today
+--------------------------------------------------------------------------------
+   - Systems / Tools / Workflows: Architecture Decision Record (ADR) design, implementing the Pluggable Driver Pattern in Go (`ProviderDriver` and `TunnelRunner`), managing Per-Gateway CIDR IPAM, and writing Cross-Platform scripts with Node.js
+   - New Terms or Concepts: Pluggable Provider Driver, OpenConnect stdin runner, ADR (Architecture Decision Record)
+
+5. Unclear Points / Questions
+--------------------------------------------------------------------------------
+   - Real connection testing with Fortinet / Cisco endpoint devices or servers still needs further verification in a real environment (currently tested via unit tests and the mock runner)
+
+6. Issues / Blockers (if any)
+--------------------------------------------------------------------------------
+   - None
+
+7. AI Assistance Used (if any)
+--------------------------------------------------------------------------------
+   - Used AI to help draft the Multi-Provider VPN code structure, review the consistency of the Thai and English documentation, and summarize the daily log from the Git history and PRs.
+
+8. Evidence / References (if any)
+--------------------------------------------------------------------------------
+   - File / Commit / PR / Document:
+   - PR #32 (`feature/sobree-cross-platform-docs-and-tooling`): commits `cc82a91`, `de71d29`, `9cae22e`
+   - PR #33 (`feature/sobree-multi-vpn-providers`): commits `fe8e93d`, `6f266fe`, `b953081`, `52a9e54`, `38a0ef1`, `6eb285e`, `b3a2a34`
+   - Documents: `GLOSSARY.md`, `docs/adr/0001-multi-provider-vpn-architecture.md`
+
+9. Help Needed / Who to Ask (if any)
+--------------------------------------------------------------------------------
+   - Waiting for the review of PR #32 and PR #33 from the mentor (`P'Pat`) and the team
+
+10. Plan for Tomorrow
+--------------------------------------------------------------------------------
+   - Follow up on the review results of PR #32 and PR #33 and make revisions per the suggestions (if any), including reviewing the security flow and Threat Model per the Week 3 plan.
+
+================================================================================
+  Self-Reflection Score: 4/5
+  Reason: I was able to design and develop the Multi-Provider VPN feature at every layer, from the architecture documentation to the code and tests, and open both PRs as planned.
+================================================================================
+
+  Score Rubric:
+  1 = Do not understand yet
+  2 = Partially understand, still need a lot of help
+  3 = Understand well enough to continue working
+  4 = Understand well, can explain to others
+  5 = Understand very well, clear output, and can build upon it
+
+  Pre-Submission Checklist:
+  [x] Name / Date / Role / Related Project / Submission Time filled in
+  [x] Every section has content or "None" / "None yet" (no blank sections)
+  [x] Outcomes are concrete (not just "studied")
+  [x] Verified facts separated from assumptions
+  [x] AI-generated output reviewed (if used)
+  [x] No secrets or credentials included
+================================================================================

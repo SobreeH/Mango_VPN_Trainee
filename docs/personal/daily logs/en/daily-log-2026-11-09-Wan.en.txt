@@ -1,0 +1,84 @@
+================================================================================
+  DAILY LOG — Wansobree Hajihama
+  Date: 2026-11-09
+================================================================================
+
+  Name:               Wansobree Hajihama
+  Role:               Trainee IT Operations Support
+  Mentor:             [Not yet specified]
+  Related Project:    None
+  Related TODO ID:    None
+  Working Time:       09:00 - 17:30
+  Submission Time:    17:30
+  Week / Day:         Week 1, Day 1
+
+1. Today's Summary (2-3 lines)
+--------------------------------------------------------------------------------
+    Reported in for the first day of the internship and completed the onboarding documents with HR, introduced myself to the IT Operations Support team, observed the real working process (workflow), studied basic system information as advised by senior team members, and prepared to brainstorm ideas for the co-operative education project topic.
+
+2. Work Details (Chronological)
+--------------------------------------------------------------------------------
+   1) Clocked in at 08:30. Contacted HR to report in, handled the internship contract documents, and attended the orientation covering the overview, rules, company culture, and coordination of the central work area.
+   2) Met and introduced myself to the team members in the IT Operations Support department.
+   3) Observed the working atmosphere, communication style, and the flow of handling problem cases of the actual team.
+   4) Gathered information and studied the systems and tools used in the department on my own while waiting for the team's work briefing.
+   5) Researched and brainstormed directions for a co-operative education project (Co-op Project) topic related to IT Operations Support work, to prepare a direction to propose together with the mentor.
+
+3. Outcomes / Deliverables (What was completed or built)
+--------------------------------------------------------------------------------
+   - The first-day reporting process and submission of the internship documents were completed.
+   - A summary document of the initial list of ideas and directions for the co-operative education project (Co-op Project), 1 set, prepared for discussion with the mentor.
+   - A summary note of the basic systems and tools used in the department from self-study.
+
+4. What I Learned Today
+--------------------------------------------------------------------------------
+   - Systems / Tools / Workflows: Overview of company culture and the basic coordination flow of the IT Operations Support team
+   - New Terms or Concepts: The order of receiving and dispatching cases (Ticket / Incident Workflow) within the IT Operations Support team
+
+5. Unclear Points / Questions
+--------------------------------------------------------------------------------
+   - The scope of work, main responsibilities, and specific systems I will be assigned to handle in IT Operations Support.
+   - The company's approach and criteria for the co-operative education project (whether the company provides a specific problem or the student must develop the proposal themselves).
+
+6. Issues / Blockers (if any)
+--------------------------------------------------------------------------------
+   - Recording the first-day clock-in in the system was later than the actual start time (08:30) because I was still coordinating the reporting documents with HR.
+   - The team was busy handling urgent cases, so I had not yet received an in-depth system overview briefing (still waiting for a suitable appointment time).
+
+7. AI Assistance Used (if any)
+--------------------------------------------------------------------------------
+   - Did not use AI today
+
+8. Evidence / References (if any)
+--------------------------------------------------------------------------------
+   - None yet
+
+9. Help Needed / Who to Ask (if any)
+--------------------------------------------------------------------------------
+   - Ask: Mentor / department supervisor. Topic: the briefing on the assigned work scope and the approach for the co-operative education project submitted to the university.
+
+10. Plan for Tomorrow
+--------------------------------------------------------------------------------
+   - Meet the mentor to receive the briefing on work scope, systems, and daily roles and responsibilities.
+   - Present the initial set of co-op project ideas to request advice and feasibility direction from the mentor.
+
+================================================================================
+  Self-Reflection Score: 3/5
+  Reason: Completed the first-day reporting documents and prepared project ideas in advance as planned, but the in-depth system and workflow aspects are still at the initial observation stage. I still need to receive the briefing and advice from the mentor to better understand the actual role.
+================================================================================
+
+  Score Rubric:
+  1 = Do not understand yet
+  2 = Partially understand, still need a lot of help
+  3 = Understand well enough to continue working
+  4 = Understand well, can explain to others
+  5 = Understand very well, clear output, and can build upon it
+
+  Pre-Submission Checklist:
+  [x] Name / Date / Role / Related Project / Submission Time filled in
+  [x] Every section has content or "None" / "None yet" (no blank sections)
+  [x] Outcomes are concrete (not just "studied")
+  [x] Verified facts separated from assumptions
+  [x] AI-generated output reviewed (if used)
+  [x] No secrets or credentials included
+================================================================================

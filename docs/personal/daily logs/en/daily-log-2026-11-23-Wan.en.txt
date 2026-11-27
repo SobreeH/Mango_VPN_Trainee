@@ -1,0 +1,83 @@
+================================================================================
+  DAILY LOG — Wansobree Hajihama
+  Date: 2026-11-23
+================================================================================
+
+  Name:               Wansobree Hajihama
+  Role:               Trainee IT Operations Support
+  Mentor:             Phattarawut Thanchotphuwandon (P'Pat)
+  Related Project:    Mango VPN System
+  Related TODO ID:    None
+  Working Time:       08:30 - 17:30
+  Submission Time:    None
+  Week / Day:         Week 3, Day 1
+
+1. Today's Summary (2-3 lines)
+--------------------------------------------------------------------------------
+    Started Week 3 by focusing on the System Architecture and Security Flow design of the Mango VPN System project according to the 16-week plan, and organized the personal documents and internship plan on a personal branch into a structured system.
+
+2. Work Details (Chronological)
+--------------------------------------------------------------------------------
+   1) Clocked in at 08:30.
+   2) Separated the personal document storage area (`docs/personal`) by configuring `.gitignore` and created the branch `personal/sobree` to store Daily Logs, Weekly Reports, the 16-week plan, and learning resources.
+   3) Designed the Monorepo structure and the division of responsibilities between the system's main components: the Web Portal, the Control Plane API (`Rain/`), the Local Client Agent, and the VPN Gateway Daemon (`Sobree/`), including the shared data contracts (`packages/shared/`).
+   4) Drafted the end-to-end Connection Lifecycle flow, from Login, TOTP MFA, Rotating JWT, and One-Time Connect Ticket through to instructing the Loopback Agent to connect WireGuard and enforce policies via `nftables`.
+   5) Analyzed risks and drafted an initial Threat Model for the key interfaces between the Client Agent, Control Plane, and Gateway Daemon.
+
+3. Outcomes / Deliverables (What was completed or built)
+--------------------------------------------------------------------------------
+   - Obtained the system architecture structure and the responsibility boundaries of each module (`Rain/`, `Sobree/`, `packages/shared/`), including the Connection Lifecycle flow and an initial Threat Model to serve as a design guideline in the next step.
+   - Organized the personal document repository on branch `personal/sobree` and configured `.gitignore` (`chore/ignore-personal-docs`) successfully.
+
+4. What I Learned Today
+--------------------------------------------------------------------------------
+   - Systems / Tools / Workflows: Monorepo architecture design, the separation of duties between the Control Plane and Data Plane in a Zero-Trust VPN system, and preliminary Threat Model assessment
+   - New Terms or Concepts: Connection Lifecycle, One-Time Connect Ticket, Rotating JWT, Threat Modeling
+
+5. Unclear Points / Questions
+--------------------------------------------------------------------------------
+   - Still have some questions about the details of the responsibility boundaries and Edge Cases between the Control Plane API, Local Client Agent, and VPN Gateway Daemon in cases where the connection drops or a Token expires mid-way (pending review and confirmation in the next design step)
+
+6. Issues / Blockers (if any)
+--------------------------------------------------------------------------------
+   - There was a minor challenge in deciding the Security Flow design approach to balance security and usability, but there was no Blocker that halted work.
+
+7. AI Assistance Used (if any)
+--------------------------------------------------------------------------------
+   - Used AI to help brainstorm and review the System Architecture design approach, the Monorepo structure, the Connection Lifecycle flow, and the initial Threat Model concepts, and then verified alignment with the project plan myself.
+
+8. Evidence / References (if any)
+--------------------------------------------------------------------------------
+   - File / Commit / PR / Document:
+   - Commit `1d3b2aea` (`chore/ignore-personal-docs`): `chore: ignore docs/personal directory` (`.gitignore`)
+   - Commit `e263577c` (`personal/sobree`): `docs(personal): initialize personal branch with logs, reports, and learning resources`
+   - Document: `docs/personal/project-timeline-16w.md` (Week 3 plan: System Architecture & Security Flow)
+
+9. Help Needed / Who to Ask (if any)
+--------------------------------------------------------------------------------
+   - None yet (I can study and continue designing on my own for now; if there are points needing deeper confirmation, I will summarize them to consult P'Pat later)
+
+10. Plan for Tomorrow
+--------------------------------------------------------------------------------
+   - Elaborate the Threat Model design and review the security flow of the Connection Lifecycle to be more comprehensive, in order to prepare for the database design (Prisma Schema) and API Contracts.
+
+================================================================================
+  Self-Reflection Score: 4/5
+  Reason: I understand the overall architecture and security flow of the system well and can plan and perform design work on my own confidently.
+================================================================================
+
+  Score Rubric:
+  1 = Do not understand yet
+  2 = Partially understand, still need a lot of help
+  3 = Understand well enough to continue working
+  4 = Understand well, can explain to others
+  5 = Understand very well, clear output, and can build upon it
+
+  Pre-Submission Checklist:
+  [x] Name / Date / Role / Related Project / Submission Time filled in
+  [x] Every section has content or "None" / "None yet" (no blank sections)
+  [x] Outcomes are concrete (not just "studied")
+  [x] Verified facts separated from assumptions
+  [x] AI-generated output reviewed (if used)
+  [x] No secrets or credentials included
+================================================================================

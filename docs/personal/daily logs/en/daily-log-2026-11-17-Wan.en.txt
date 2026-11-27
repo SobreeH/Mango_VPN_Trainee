@@ -1,0 +1,79 @@
+================================================================================
+  DAILY LOG — Wansobree Hajihama
+  Date: 2026-11-17
+================================================================================
+
+  Name:               Wansobree Hajihama
+  Role:               Trainee IT Operations Support
+  Mentor:             Phattarawut Thanchotphuwandon (P'Pat)
+  Related Project:    Mango VPN System
+  Related TODO ID:    None
+  Working Time:       08:30 - 17:30
+  Submission Time:    None
+  Week / Day:         Week 2, Day 2
+
+1. Today's Summary (2-3 lines)
+--------------------------------------------------------------------------------
+    The overall work continued from studying cryptography concepts (Cryptography) for the VPN project, with additional study of the Go (Golang) language to prepare for developing components of the Mango VPN System.
+
+2. Work Details (Chronological)
+--------------------------------------------------------------------------------
+   1) Clocked in at 08:30.
+   2) Studied and reviewed content about cryptography (Cryptography) for VPN systems.
+   3) Studied the basics and structure of the Go (Golang) language to prepare for system development.
+   4) Reviewed approaches to applying Cryptography and the Go language together in the Mango VPN System project.
+
+3. Outcomes / Deliverables (What was completed or built)
+--------------------------------------------------------------------------------
+   - Gained a better understanding of the basic concepts of Cryptography and the fundamentals of the Go (Golang) language for use in the VPN project.
+
+4. What I Learned Today
+--------------------------------------------------------------------------------
+   - Systems / Tools / Workflows: How Cryptography works for network and VPN systems, including the basics of programming in Go (Golang)
+   - New Terms or Concepts: Cryptography, Go / Golang
+
+5. Unclear Points / Questions
+--------------------------------------------------------------------------------
+   - None
+
+6. Issues / Blockers (if any)
+--------------------------------------------------------------------------------
+   - None
+
+7. AI Assistance Used (if any)
+--------------------------------------------------------------------------------
+   - Did not use AI today
+
+8. Evidence / References (if any)
+--------------------------------------------------------------------------------
+   - File / Commit / PR / Document:
+   - None yet
+
+9. Help Needed / Who to Ask (if any)
+--------------------------------------------------------------------------------
+   - None yet
+
+10. Plan for Tomorrow
+--------------------------------------------------------------------------------
+   - Study WireGuard and the Go (Golang) language further, to begin applying Cryptography concepts in continued system development.
+
+================================================================================
+  Self-Reflection Score: 3/5
+  Reason: I am still in the process of learning and continuously studying additional information, both in Cryptography and the Go language.
+================================================================================
+
+  Score Rubric:
+  1 = Do not understand yet
+  2 = Partially understand, still need a lot of help
+  3 = Understand well enough to continue working
+  4 = Understand well, can explain to others
+  5 = Understand very well, clear output, and can build upon it
+
+  Pre-Submission Checklist:
+  [x] Name / Date / Role / Related Project / Submission Time filled in
+  [x] Every section has content or "None" / "None yet" (no blank sections)
+  [ ] Outcomes are concrete (not just "studied")
+  [x] Verified facts separated from assumptions
+  [x] AI-generated output reviewed (if used)
+  [x] No secrets or credentials included
+================================================================================

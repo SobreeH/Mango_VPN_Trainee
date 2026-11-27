@@ -1,0 +1,82 @@
+================================================================================
+  DAILY LOG — Wansobree Hajihama
+  Date: 2026-11-25
+================================================================================
+
+  Name:               Wansobree Hajihama
+  Role:               Trainee IT Operations Support
+  Mentor:             Phattarawut Thanchotphuwandon (P'Pat)
+  Related Project:    Mango VPN System
+  Related TODO ID:    None
+  Working Time:       08:30 - 17:30
+  Submission Time:    17:37
+  Week / Day:         Week 3, Day 3
+
+1. Today's Summary (2-3 lines)
+--------------------------------------------------------------------------------
+    Today I reviewed and merged Pull Request #32 (the Cross-Platform guides and tooling) and PR #33 (the Multi-Provider VPN architecture) into the main branch successfully. I then spent time studying AWS to strengthen my understanding of cloud infrastructure and deploying the system in practice, and reviewed the overall architecture per the Week 3 plan.
+
+2. Work Details (Chronological)
+--------------------------------------------------------------------------------
+   1) Clocked in at 08:30.
+   2) Reviewed and merged PR #32 (`docs & tooling: cross-platform Windows/Linux guides, env:init, and Linux OpenCode dispatcher`) at 09:13.
+   3) Reviewed and merged PR #33 (`feat(vpn): multi-provider VPN gateway & agent support (WireGuard, Fortinet, Cisco)`) at 09:24.
+   4) Studied the fundamentals and various Amazon Web Services (AWS) services, such as networking concepts, security, permission management, and preparing cloud infrastructure.
+   5) Reviewed the overall Monorepo architecture and the security flow of the Mango VPN system per the Week 3 plan.
+
+3. Outcomes / Deliverables (What was completed or built)
+--------------------------------------------------------------------------------
+   - Merged PR #32 and PR #33 into the main repository successfully (status confirmed as `MERGED` on GitHub), making the Multi-Provider VPN code and the Cross-Platform tooling available in the main branch.
+   - Summarized my understanding of the main AWS services and how they can be applied to the VPN system and cloud infrastructure.
+
+4. What I Learned Today
+--------------------------------------------------------------------------------
+   - Systems / Tools / Workflows: The process of reviewing and merging Pull Requests on GitHub, as well as the overview of the AWS architecture and cloud services
+   - New Terms or Concepts: Cloud infrastructure management concepts on AWS (such as IAM, VPC, EC2/Containers) for deploying the system in a cloud environment
+
+5. Unclear Points / Questions
+--------------------------------------------------------------------------------
+   - None
+
+6. Issues / Blockers (if any)
+--------------------------------------------------------------------------------
+   - None
+
+7. AI Assistance Used (if any)
+--------------------------------------------------------------------------------
+   - Used AI to explain AWS concepts and services, and to help summarize and prepare the daily log from the Git and PR evidence.
+
+8. Evidence / References (if any)
+--------------------------------------------------------------------------------
+   - File / Commit / PR / Document:
+   - PR #32 (`docs & tooling: cross-platform Windows/Linux guides, env:init, and Linux OpenCode dispatcher`) — status `MERGED` (2026-11-25 09:13 +07:00)
+   - PR #33 (`feat(vpn): multi-provider VPN gateway & agent support (WireGuard, Fortinet, Cisco)`) — status `MERGED` (2026-11-25 09:24 +07:00)
+
+9. Help Needed / Who to Ask (if any)
+--------------------------------------------------------------------------------
+   - None
+
+10. Plan for Tomorrow
+--------------------------------------------------------------------------------
+   - Review and elaborate the Threat Model of the Connection Lifecycle, and prepare for the database design (Prisma Schema) and API Contracts per the Week 3–4 plan.
+
+================================================================================
+  Self-Reflection Score: 4/5
+  Reason: I was able to close out PR #32 and #33 into the main branch as planned and build on my AWS knowledge to prepare for upcoming infrastructure work.
+================================================================================
+
+  Score Rubric:
+  1 = Do not understand yet
+  2 = Partially understand, still need a lot of help
+  3 = Understand well enough to continue working
+  4 = Understand well, can explain to others
+  5 = Understand very well, clear output, and can build upon it
+
+  Pre-Submission Checklist:
+  [x] Name / Date / Role / Related Project / Submission Time filled in
+  [x] Every section has content or "None" / "None yet" (no blank sections)
+  [x] Outcomes are concrete (not just "studied")
+  [x] Verified facts separated from assumptions
+  [x] AI-generated output reviewed (if used)
+  [x] No secrets or credentials included
+================================================================================

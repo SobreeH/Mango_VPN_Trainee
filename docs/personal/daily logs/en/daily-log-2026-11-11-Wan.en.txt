@@ -1,0 +1,77 @@
+================================================================================
+  DAILY LOG — Wansobree Hajihama
+  Date: 2026-11-11
+================================================================================
+
+  Name:               Wansobree Hajihama
+  Role:               Trainee IT Operations Support
+  Mentor:             Phattarawut Thanchotphuwandon (P'Pat)
+  Related Project:    Mango VPN System
+  Related TODO ID:    None
+  Working Time:       08:30 - 17:30
+  Submission Time:    None
+  Week / Day:         Week 1, Day 3
+
+1. Today's Summary (2-3 lines)
+--------------------------------------------------------------------------------
+    Attended a course to understand the project scope more clearly, alongside observing and studying the daily operations workflow of team members.
+
+2. Work Details (Chronological)
+--------------------------------------------------------------------------------
+   1) Clocked in at 08:30.
+   2) Started a course on Docker and AWS.
+   3) Observed and studied the workflow of team members.
+
+3. Outcomes / Deliverables (What was completed or built)
+--------------------------------------------------------------------------------
+   - Created a GitHub repository for the project to work together with fellow intern students.
+
+4. What I Learned Today
+--------------------------------------------------------------------------------
+   - Systems / Tools / Workflows: AWS, Docker, Containers
+   - New Terms or Concepts: Buckets, IAM User Management, E3 VMs (or EC2 VMs)
+
+5. Unclear Points / Questions
+--------------------------------------------------------------------------------
+   - None
+
+6. Issues / Blockers (if any)
+--------------------------------------------------------------------------------
+   - None
+
+7. AI Assistance Used (if any)
+--------------------------------------------------------------------------------
+   - Did not use AI today
+
+8. Evidence / References (if any)
+--------------------------------------------------------------------------------
+   - File / Commit / PR / Document: Commit of the project README.md file on the GitHub repository
+
+9. Help Needed / Who to Ask (if any)
+--------------------------------------------------------------------------------
+   - None yet
+
+10. Plan for Tomorrow
+--------------------------------------------------------------------------------
+   - Continue studying and understanding various concepts to apply them to the project.
+
+================================================================================
+  Self-Reflection Score: 3/5
+  Reason: I am still confident that I can research and learn on my own to complete the project, relying on the mentor for support as little as possible.
+================================================================================
+
+  Score Rubric:
+  1 = Do not understand yet
+  2 = Partially understand, still need a lot of help
+  3 = Understand well enough to continue working
+  4 = Understand well, can explain to others
+  5 = Understand very well, clear output, and can build upon it
+
+  Pre-Submission Checklist:
+  [x] Name / Date / Role / Related Project / Submission Time filled in
+  [x] Every section has content or "None" / "None yet" (no blank sections)
+  [x] Outcomes are concrete (not just "studied")
+  [x] Verified facts separated from assumptions
+  [x] AI-generated output reviewed (if used)
+  [x] No secrets or credentials included
+================================================================================
