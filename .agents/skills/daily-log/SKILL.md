@@ -3,9 +3,11 @@ name: daily-log
 description: Document a daily internship log (บันทึกประจำวัน) for MANGO VPN in both Thai and English, driven primarily by the 16-week co-op plan (project-timeline-16w.md) and supported by git commit snippets. Use when asked to write, backfill, or update a daily log.
 ---
 
-Create two verified daily log files for the target date in `/mnt/nvme/Projects/Trainee/Mango_VPN_Personal/docs/personal/daily logs/`:
-- **Thai version**: `th/daily-log-YYYY-MM-DD-Wan.txt` using [`TEMPLATE.txt`](TEMPLATE.txt)
-- **English version**: `en/daily-log-YYYY-MM-DD-Wan.en.txt` using [`TEMPLATE.en.txt`](TEMPLATE.en.txt)
+Create two verified daily log files for the target date under `/mnt/nvme/Projects/Trainee/Mango_VPN_Personal/docs/personal/daily logs/`:
+- **Thai version**: save to `th/daily-log-YYYY-MM-DD-Wan.txt` using [`TEMPLATE.txt`](TEMPLATE.txt)
+- **English version**: save to `en/daily-log-YYYY-MM-DD-Wan.en.txt` using [`TEMPLATE.en.txt`](TEMPLATE.en.txt)
+
+Always keep the Thai log in the `th/` subdirectory and the English log in the `en/` subdirectory.
 
 ## Paths and Constants
 
@@ -21,7 +23,7 @@ Create two verified daily log files for the target date in `/mnt/nvme/Projects/T
 Determine the target date `YYYY-MM-DD` (default: today) and compute `สัปดาห์ที่ X วันที่ Y`. Collect:
 
 1. **16-week timeline (main driver)**: Read the matching week (`สัปดาห์ที่ X`) and monthly table row in `project-timeline-16w.md` to establish the day's core tasks, deliverables, and learning scope.
-2. **Previous day's continuity**: Read Section 10 (`10. Plan for Tomorrow`) of the most recent English daily log `daily logs/en/daily-log-YYYY-MM-DD-Wan.en.txt` when present; if no `.en.txt` file exists yet, fall back to `daily logs/th/` (supporting both `daily-log-YYYY-MM-DD-Wan.txt` and legacy `daily-log-DD-MM-YYYY-wan.txt`) and read its `10. พรุ่งนี้จะทำอะไรต่อ` section.
+2. **Previous day's continuity**: Find the most recent file in `daily logs/th/` (supporting both `daily-log-YYYY-MM-DD-Wan.txt` and the legacy `daily-log-DD-MM-YYYY-wan.txt` naming) and read its `10. พรุ่งนี้จะทำอะไรต่อ` section. When a matching English log `daily logs/en/daily-log-YYYY-MM-DD-Wan.en.txt` exists for the same date, read its `10. Plan for Tomorrow` section as well.
 3. **Git commit snippets (supporting evidence)**: Run a concise log query for the target date (and optionally nearby commits if backfilling):
    ```bash
    git -C /mnt/nvme/Projects/Trainee/Mango_VPN_Trainee log --all --author="sobreeh\|SobreeH\|Wansobree" --since="YYYY-MM-DD 00:00:00" --until="YYYY-MM-DD 23:59:59" --oneline --no-merges
@@ -40,7 +42,7 @@ Then ask one concise numbered batch **in English** for details not in the timeli
 1. **Timeline focus**: Which tasks from Week `X` should be emphasized today (plus any extra/shifted items)?
 2. **Non-git work**: Meetings, research, reviews, or mentor discussions (`พี่แพท`) today?
 3. **Blockers / Questions**: Any doubts (Section 5), blockers (Section 6), or help needed (Section 9)?
-4. **AI usage & Hours**: What AI helped with today (Section 7), working hours if different from `08:30 - 17:30`, and `Submission Time` (default: current `HH:MM` for same-day, `ไม่มี` for backfill).
+4. **AI usage & Hours**: What AI helped with today (Section 7), working hours if different from `08:30 - 17:30`, and `Submission Time`. `Submission Time` **always** defaults to the end of `Working Time` (e.g., `17:30` when `Working Time` is `08:30 - 17:30`, or else the end time of any custom working hours) for **both same-day and backfill logs**.
 5. **Self-reflection**: Score `1–5` and a short reason.
 
 Wait for the user's reply before writing the file.
@@ -55,6 +57,7 @@ For both files:
 - Structure Sections `1`–`4` and `10` primarily around the week's planned milestones in `project-timeline-16w.md`, weaving in concrete commit snippets (changed files, commit hashes, implemented modules) for Sections `2`, `3`, and `8`.
 - Populate every section (`1`–`10`) — write `"ไม่มี"` / `"ยังไม่มี"` (Thai) or `"None"` / `"None yet"` (English) when empty, leaving zero blank sections.
 - Distinguish verified commit/file facts from planned or unverified items.
+- Always set `Submission Time` to the end of `Working Time` (`17:30` for the default `08:30 - 17:30`, or the end time of any custom working hours), including for backfilled logs.
 - Scan both drafts for secrets, tokens, keys, `.env` values, or private credentials.
 - Check `[x]` on every item in the checklist (`Checklist ก่อนส่ง` / `Pre-Submission Checklist`) that passes verification.
 - Leave both files unstaged in `Mango_VPN_Personal` for the user to review, commit, or push.

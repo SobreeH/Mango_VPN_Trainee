@@ -1,0 +1,84 @@
+================================================================================
+  DAILY LOG — Wansobree Hajihama
+  Date: 2026-11-27
+================================================================================
+
+  Name:               Wansobree Hajihama
+  Role:               Trainee IT Operations Support
+  Mentor:             Phattarawut Thanchotphuwandon (P'Pat)
+  Related Project:    Mango VPN System
+  Related TODO ID:    None
+  Working Time:       08:30 - 17:30
+  Submission Time:    17:30
+  Week / Day:         Week 3, Day 5
+
+1. Today's Summary (2-3 lines)
+--------------------------------------------------------------------------------
+    Today, the last day of Week 3, I reviewed and consolidated the Week 3 system architecture, security flow, and connection lifecycle threat model work (self-study and architecture review only, with no formal meetings or mentor check-in) to prepare for the transition into Week 4 (database and contract design). I also updated the AWS managed CloudFormation blueprint under `deploy/aws-managed/` (template, parameters, and README) and organized the personal daily logs into separate EN/TH folders with a daily-log skill.
+
+2. Work Details (Chronological)
+--------------------------------------------------------------------------------
+   1) Clocked in at 08:30.
+   2) Reviewed and consolidated the Week 3 design work per `docs/personal/project-timeline-16w.md`, including the Monorepo structure, the Multi-Provider VPN architecture, the Connection Lifecycle (Login -> TOTP MFA -> Rotating JWT -> One-Time Connect Ticket -> Loopback Agent -> Multi-Provider Tunnel/nftables), and the initial Threat Model. This was self-study and architecture review only, with no meeting or mentor check-in with P'Pat today.
+   3) Updated the AWS managed CloudFormation blueprint in commit `5031be4` (`chore(deploy): update AWS managed CloudFormation template, parameters, and README`, branch `feature/sobree-tutorial-handbook` in `Mango_VPN_Trainee`), modifying `deploy/aws-managed/template.yaml`, `deploy/aws-managed/parameters.example.json`, and `deploy/aws-managed/README.md` (`+1073 / -383` lines): a 2-AZ VPC (`10.50.0.0/16`, non-overlapping with WireGuard `10.13.13.0/24`) with public/private subnets and an optional NAT Gateway (`EnableNatGateway`), a private RDS PostgreSQL 16 instance (`DbInstanceClass`), Secrets Manager secrets, ECR repositories (`api`, `portal`, `vpn-daemon`), ECS Fargate for the API and Portal (`ApiDesiredCount=0` / `PortalDesiredCount=0`), an HTTP/HTTPS Application Load Balancer with an optional ACM `CertificateArn`, an EC2 WireGuard Gateway in the public subnet (`GatewayInstanceType`, `WgListenPort`), an added `Environment` parameter (`dev`/`staging`/`prod`), `com.aws.cloudformation.Context` resource metadata (`why`/`must`), and expanded `README.md` sections (Prerequisites, Quick Start, Architecture, Cost Considerations, Cleanup and Stack Deletion, Troubleshooting, Security Notes).
+   4) Reviewed preparation for Week 4 (database design ER Diagram / Prisma Schema and the shared API Contracts) per `project-timeline-16w.md`.
+   5) Noted the minor commit `8dddfb9` (`docs(personal): add English daily logs, separate en/th directories, and add daily-log skill`, branch `personal/sobree` in `Mango_VPN_Personal`), which separated the personal daily logs into `th/` and `en/` subdirectories, added English daily logs (`2026-11-09`-`2026-11-26`), and set up `.agents/skills/daily-log/`, and wrote today's daily log in both Thai and English.
+
+3. Outcomes / Deliverables (What was completed or built)
+--------------------------------------------------------------------------------
+   - Completed the Week 3 design review (system architecture, security flow, and Connection Lifecycle Threat Model), ready for the Week 4 handoff.
+   - Updated `deploy/aws-managed/template.yaml`, `deploy/aws-managed/parameters.example.json`, and `deploy/aws-managed/README.md` in commit `5031be4` (verified in Git; live AWS stack deployment and HTTPS/ACM testing have not been executed in a live AWS account yet).
+   - Established the EN/TH daily log structure and `.agents/skills/daily-log/` in commit `8dddfb9`, plus today's Thai and English daily logs.
+
+4. What I Learned Today
+--------------------------------------------------------------------------------
+   - Systems / Tools / Workflows: Structuring infrastructure with AWS CloudFormation (the `com.aws.cloudformation.Context` resource metadata, multi-AZ CIDR planning that avoids overlapping with `10.13.13.0/24`, staged ECS Fargate deployment with `DesiredCount=0`, parameter validation, and operational runbooks), and connecting the Week 3 Threat Model / Connection Lifecycle controls to the cloud infrastructure boundaries.
+   - New Terms or Concepts: CloudFormation Context Metadata (`com.aws.cloudformation.Context`), Zero-Task Staged ECS Deployment (`DesiredCount=0`), and CIDR Non-Overlap Planning between the VPC (`10.50.0.0/16`) and the VPN Overlay (`10.13.13.0/24`).
+
+5. Unclear Points / Questions
+--------------------------------------------------------------------------------
+   - None
+
+6. Issues / Blockers (if any)
+--------------------------------------------------------------------------------
+   - None
+
+7. AI Assistance Used (if any)
+--------------------------------------------------------------------------------
+   - Used AI to help refine and document the AWS managed CloudFormation blueprint (`template.yaml`, `parameters.example.json`, `README.md`), review the alignment between the Week 3-4 architecture and the Connection Lifecycle Threat Model, and structure and draft the EN/TH daily logs from the Git evidence.
+
+8. Evidence / References (if any)
+--------------------------------------------------------------------------------
+   - File / Commit / PR / Document:
+   - `5031be4` — `chore(deploy): update AWS managed CloudFormation template, parameters, and README` (`deploy/aws-managed/template.yaml`, `deploy/aws-managed/parameters.example.json`, `deploy/aws-managed/README.md`, branch `feature/sobree-tutorial-handbook` in `Mango_VPN_Trainee`)
+   - `8dddfb9` — `docs(personal): add English daily logs, separate en/th directories, and add daily-log skill` (branch `personal/sobree` in `Mango_VPN_Personal`)
+   - `docs/personal/project-timeline-16w.md` (Week 3-4 milestones)
+
+9. Help Needed / Who to Ask (if any)
+--------------------------------------------------------------------------------
+   - None yet
+
+10. Plan for Tomorrow
+--------------------------------------------------------------------------------
+   - Start the Week 4 tasks per `project-timeline-16w.md` on the next working day (Monday `2026-11-30`, Week 4 Day 1): design the ER Diagram / Prisma Schema (`User`, `Device`, `Session`, `Policy`, `AuditLog`, `ConnectTicket`, `VpnGateway`), specify the shared API Contracts (`packages/shared/src/contracts.ts`, including `AgentHealthResponse` and `supportsDevUserHint`), and draft the role-based UI Wireframes (`ADMIN`, `STAFF`, `CLIENT`).
+
+================================================================================
+  Self-Reflection Score: 4/5
+  Reason: I have a solid understanding of the Week 3 system architecture, the Connection Lifecycle Threat Model, and the AWS CloudFormation blueprint, and I can explain the design and transition cleanly into the Week 4 database/contract design, while the live AWS stack deployment remains to be verified later in an AWS account.
+================================================================================
+
+  Score Rubric:
+  1 = Do not understand yet
+  2 = Partially understand, still need a lot of help
+  3 = Understand well enough to continue working
+  4 = Understand well, can explain to others
+  5 = Understand very well, clear output, and can build upon it
+
+  Pre-Submission Checklist:
+  [x] Name / Date / Role / Related Project / Submission Time filled in
+  [x] Every section has content or "None" / "None yet" (no blank sections)
+  [x] Outcomes are concrete (not just "studied")
+  [x] Verified facts separated from assumptions
+  [x] AI-generated output reviewed (if used)
+  [x] No secrets or credentials included
+================================================================================

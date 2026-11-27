@@ -1,0 +1,84 @@
+================================================================================
+  DAILY LOG — Wansobree Hajihama
+  วันที่: 2026-11-27
+================================================================================
+
+  Name:               วันศ็อบรี หะยีหะมะ
+  Role:               Trainee IT Operations Support
+  Mentor:             นาย ภัทราวุธ ธัญโชติภูวดล (พี่แพท)
+  Related Project:    Mango VPN System
+  Related TODO ID:    ไม่มี
+  Working Time:       08:30 - 17:30
+  Submission Time:    17:30
+  สัปดาห์ที่ / วันที่:  สัปดาห์ที่ 3 วันที่ 5
+
+1. วันนี้ทำอะไร (สรุป 2-3 บรรทัด)
+--------------------------------------------------------------------------------
+    วันนี้เป็นวันสุดท้ายของสัปดาห์ที่ 3 ได้ทบทวนและสรุปงานออกแบบสถาปัตยกรรมระบบ (System Architecture) โฟลว์ความปลอดภัย (Security Flow) และ Threat Model ของ Connection Lifecycle ให้พร้อมส่งต่อเข้าสู่สัปดาห์ที่ 4 (การออกแบบฐานข้อมูลและสัญญาข้อมูล) พร้อมทั้งอัปเดต AWS Managed CloudFormation Blueprint (`deploy/aws-managed/`) ทั้งเทมเพลต พารามิเตอร์ และคู่มือ README และจัดระเบียบบันทึกประจำวันแยกโฟลเดอร์ EN/TH พร้อมตั้งค่า Skill สำหรับเขียนบันทึกประจำวัน
+
+2. รายละเอียดงานที่ทำ (เรียงลำดับ)
+--------------------------------------------------------------------------------
+   1) ลงเวลาเข้างานเวลา 08:30 น.
+   2) ทบทวนและสรุปงานออกแบบสัปดาห์ที่ 3 ตามแผนใน `docs/personal/project-timeline-16w.md` ได้แก่ โครงสร้าง Monorepo, สถาปัตยกรรม Multi-Provider VPN, Connection Lifecycle (Login → TOTP MFA → Rotating JWT → One-Time Connect Ticket → Loopback Agent → Multi-Provider Tunnel/nftables) และ Threat Model เบื้องต้น โดยเป็นการทบทวนและศึกษาด้วยตนเอง ไม่มีประชุมหรือตรวจงานร่วมกับพี่แพทในวันนี้
+   3) อัปเดต AWS Managed CloudFormation Blueprint ในคอมมิต `5031be4` (`chore(deploy): update AWS managed CloudFormation template, parameters, and README`, สาขา `feature/sobree-tutorial-handbook` ใน `Mango_VPN_Trainee`) โดยแก้ไข `deploy/aws-managed/template.yaml`, `deploy/aws-managed/parameters.example.json` และ `deploy/aws-managed/README.md` (`+1073 / -383` บรรทัด) ประกอบด้วย VPC แบบ 2 AZ (`10.50.0.0/16` ไม่ทับซ้อนกับ WireGuard `10.13.13.0/24`) พร้อม public/private subnet และ NAT Gateway แบบเลือกเปิด (`EnableNatGateway`), RDS PostgreSQL 16 แบบ private (`DbInstanceClass`), Secrets Manager, ECR repositories (`api`, `portal`, `vpn-daemon`), ECS Fargate สำหรับ API และ Portal (`ApiDesiredCount=0` / `PortalDesiredCount=0`), ALB HTTP/HTTPS พร้อม ACM `CertificateArn` แบบเลือกใช้, EC2 WireGuard Gateway ใน public subnet (`GatewayInstanceType`, `WgListenPort`), เพิ่มพารามิเตอร์ `Environment` (`dev`/`staging`/`prod`), ใส่ resource metadata `com.aws.cloudformation.Context` (`why`/`must`) และขยายหัวข้อ `README.md` (Prerequisites, Quick Start, Architecture, Cost Considerations, Cleanup and Stack Deletion, Troubleshooting, Security Notes)
+   4) ทบทวนการเตรียมเข้าสู่สัปดาห์ที่ 4 (การออกแบบฐานข้อมูล ER Diagram / Prisma Schema และสัญญาข้อมูลกลาง API Contracts) ตามแผนใน `project-timeline-16w.md`
+   5) งานย่อยด้านเอกสารส่วนตัว: จัดระเบียบบันทึกประจำวันแยกโฟลเดอร์ `th/` และ `en/`, เพิ่มบันทึกภาษาอังกฤษ (`2026-11-09`–`2026-11-26`) และตั้งค่า `.agents/skills/daily-log/` ในคอมมิต `8dddfb9` (`docs(personal): add English daily logs, separate en/th directories, and add daily-log skill`, สาขา `personal/sobree` ใน `Mango_VPN_Personal`) พร้อมจัดทำบันทึกประจำวันของวันนี้ทั้งภาษาไทยและภาษาอังกฤษ
+
+3. ผลลัพธ์ที่ได้ (เสร็จอะไร / สร้างอะไร)
+--------------------------------------------------------------------------------
+   - สรุปงานออกแบบสัปดาห์ที่ 3 (System Architecture, Security Flow และ Connection Lifecycle Threat Model) เสร็จสมบูรณ์ พร้อมส่งต่อเข้าสู่สัปดาห์ที่ 4
+   - อัปเดต `deploy/aws-managed/template.yaml`, `deploy/aws-managed/parameters.example.json` และ `deploy/aws-managed/README.md` ในคอมมิต `5031be4` แล้วใน Git (ยืนยันใน Git แล้ว ส่วนการ deploy stack จริงและการทดสอบ HTTPS/ACM บนบัญชี AWS จริงยังไม่ได้ดำเนินการ)
+   - โครงสร้างบันทึกประจำวันแยก `th/` และ `en/` พร้อม `.agents/skills/daily-log/` ในคอมมิต `8dddfb9` และบันทึกประจำวันของวันนี้ทั้งภาษาไทยและภาษาอังกฤษ
+
+4. สิ่งที่ได้เรียนรู้วันนี้
+--------------------------------------------------------------------------------
+   - ระบบ / เครื่องมือ / ขั้นตอนการทำงาน: การจัดโครงสร้าง Infrastructure ด้วย AWS CloudFormation (resource metadata `com.aws.cloudformation.Context`, การวางแผน CIDR แบบ multi-AZ ที่ไม่ทับซ้อนกับ `10.13.13.0/24`, การ deploy ECS Fargate แบบ staged ด้วย `DesiredCount=0`, การ validate พารามิเตอร์ และการจัดทำ runbook สำหรับปฏิบัติการ) รวมถึงการเชื่อมโยงการควบคุมใน Threat Model / Connection Lifecycle ของสัปดาห์ที่ 3 เข้ากับขอบเขตของ Infrastructure บนคลาวด์
+   - ศัพท์หรือแนวคิดใหม่ที่เพิ่งรู้: CloudFormation Context Metadata (`com.aws.cloudformation.Context`), Zero-Task Staged ECS Deployment (`DesiredCount=0`) และ CIDR Non-Overlap Planning ระหว่าง VPC (`10.50.0.0/16`) กับ VPN Overlay (`10.13.13.0/24`)
+
+5. สิ่งที่ยังไม่เข้าใจ / ข้อสงสัย
+--------------------------------------------------------------------------------
+   - ไม่มี
+
+6. ปัญหา / Blocker (ถ้ามี)
+--------------------------------------------------------------------------------
+   - ไม่มี
+
+7. ใช้ AI ช่วยอะไร (ถ้ามี)
+--------------------------------------------------------------------------------
+   - ใช้ AI ช่วยปรับปรุงและจัดทำเอกสาร AWS Managed CloudFormation Blueprint (`template.yaml`, `parameters.example.json`, `README.md`), ทบทวนความสอดคล้องของสถาปัตยกรรมสัปดาห์ที่ 3–4 และ Connection Lifecycle Threat Model และจัดโครงสร้าง/ร่างบันทึกประจำวันทั้ง EN/TH จากหลักฐาน Git
+
+8. หลักฐาน / Reference (ถ้ามี)
+--------------------------------------------------------------------------------
+   - File / Commit / PR / Document:
+   - `5031be4` — `chore(deploy): update AWS managed CloudFormation template, parameters, and README` (`deploy/aws-managed/template.yaml`, `deploy/aws-managed/parameters.example.json`, `deploy/aws-managed/README.md`, สาขา `feature/sobree-tutorial-handbook` ใน `Mango_VPN_Trainee`)
+   - `8dddfb9` — `docs(personal): add English daily logs, separate en/th directories, and add daily-log skill` (สาขา `personal/sobree` ใน `Mango_VPN_Personal`)
+   - `docs/personal/project-timeline-16w.md` (เป้าหมายสัปดาห์ที่ 3–4)
+
+9. ต้องขอความช่วยเหลือ / ถามใคร (ถ้ามี)
+--------------------------------------------------------------------------------
+   - ยังไม่มี
+
+10. พรุ่งนี้จะทำอะไรต่อ
+--------------------------------------------------------------------------------
+   - เริ่มงานสัปดาห์ที่ 4 ตาม `project-timeline-16w.md` ในวันทำการถัดไป (วันจันทร์ที่ `2026-11-30` สัปดาห์ที่ 4 วันที่ 1): ออกแบบ ER Diagram / Prisma Schema (`User`, `Device`, `Session`, `Policy`, `AuditLog`, `ConnectTicket`, `VpnGateway`), กำหนดสเปกสัญญาข้อมูลกลาง (`packages/shared/src/contracts.ts` รวมถึง `AgentHealthResponse` และ `supportsDevUserHint`) และร่าง UI Wireframe ตามบทบาท (`ADMIN`, `STAFF`, `CLIENT`)
+
+================================================================================
+  Self-Reflection Score: 4/5
+  เหตุผล: เข้าใจสถาปัตยกรรมระบบสัปดาห์ที่ 3, Connection Lifecycle Threat Model และ AWS CloudFormation Blueprint ได้ดี สามารถอธิบายการออกแบบและส่งต่อเข้าสู่การออกแบบฐานข้อมูล/สัญญาข้อมูลของสัปดาห์ที่ 4 ได้อย่างราบรื่น ขณะที่การ deploy stack จริงบนบัญชี AWS ยังต้องตรวจสอบในภายหลัง
+================================================================================
+
+  ระดับคะแนน:
+  1 = ยังไม่เข้าใจ
+  2 = เข้าใจบางส่วน ยังต้องให้ช่วยมาก
+  3 = เข้าใจระดับทำต่อได้
+  4 = เข้าใจดี อธิบายให้คนอื่นฟังได้
+  5 = เข้าใจดีมาก มี output ชัดเจน และต่อยอดได้
+
+  Checklist ก่อนส่ง:
+  [x] ระบุ Name / Date / Role / Related Project / Submission Time แล้ว
+  [x] ทุกหัวข้อมีข้อมูล หรือเขียน "ไม่มี" / "ยังไม่มี" (ห้ามปล่อยว่าง)
+  [x] ผลลัพธ์ระบุเป็นรูปธรรม (ไม่ใช่แค่ "ศึกษา")
+  [x] แยกสิ่งที่ยืนยันแล้ว ออกจากสิ่งที่เป็นข้อสันนิษฐาน
+  [x] ตรวจผลลัพธ์จาก AI แล้ว (ถ้าใช้)
+  [x] ไม่มีข้อมูลลับ
+================================================================================

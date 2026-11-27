@@ -9,7 +9,7 @@
   Related Project:    Mango VPN System
   Related TODO ID:    ไม่มี
   Working Time:       08:30 - 17:30
-  Submission Time:    HH:MM
+  Submission Time:    17:30
   สัปดาห์ที่ / วันที่:  สัปดาห์ที่ X วันที่ Y
 
 1. วันนี้ทำอะไร (สรุป 2-3 บรรทัด)
