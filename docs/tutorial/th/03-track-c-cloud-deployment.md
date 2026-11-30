@@ -20,11 +20,11 @@ Track C พา MANGO VPN ออกจากโน้ตบุ๊กขึ้น�
 | **รูปร่าง** | VM Ubuntu 24.04 หนึ่งเครื่องรัน `postgres`, `vpn-gateway`, `api`, `portal` และ `caddy` ผ่าน Compose | VPC ที่มี RDS ส่วนตัว + ECS Fargate ส่วนตัว (`api`, `portal`) + ALB ที่หันสู่อินเทอร์เน็ต + EC2 WireGuard gateway เฉพาะทาง |
 | **ค่าใช้จ่ายโดยเปรียบเทียบ** | ต่ำสุด - อินสแตนซ์เล็กหนึ่งเครื่อง | สูงกว่า - NAT Gateway, RDS, Fargate, EC2, EIP, CloudWatch Logs, พื้นที่จัดเก็บ ECR |
 | **เวลาในการตั้งค่า** | ไม่กี่นาที | นานกว่า: ตรวจสอบสแตก, Push สามอิมเมจ, เติมสอง Secret, เริ่ม Gateway, Scale บริการ, Seed |
-| **กลไก HTTPS** | Caddy ขอและต่ออายุ Let's Encrypt อัตโนมัติบนพอร์ต `80`/`443` | ใบรับรอง ACM บน ALB (`CertificateArn` + `CustomDomainName`) หรือ dev แบบ HTTP-only หรือ CloudFront distribution สำหรับ TLS แบบไม่มีโดเมน |
+| **กลไก HTTPS** | Caddy ขอและต่ออายุ Let's Encrypt อัตโนมัติบนพอร์ต `80`/`443` | ARN ของใบรับรอง ACM บน ALB (`CertificateArn`) หรือ dev แบบ HTTP-only โดยเว้น `CertificateArn` ว่าง |
 | **ฐานข้อมูล** | คอนเทนเนอร์ PostgreSQL 16 บน VM เดียวกัน (Docker network ส่วนตัว) | RDS PostgreSQL 16 แบบส่วนตัวและเข้ารหัส เข้าถึงได้เฉพาะจาก security group ของ API |
 | **เหมาะที่สุดสำหรับ** | เดโมเร็ว, ผู้ฝึกงาน, การ Deploy ขนาดเล็กหนึ่งชุด | การสาธิตโครงสร้างระดับโปรดักชันแบบ Managed และ least-privilege |
 
-> **ทำไม HTTPS จึงไม่ใช่ตัวเลือกเสริมสำหรับ Chromium:** Portal เรียก Agent ในเครื่องที่ `http://127.0.0.1:47821` กฎ **Private Network Access** ของ Chromium จะบล็อกหน้าที่ให้บริการจาก origin `http://` ระยะไกลธรรมดา ไม่ให้เข้าถึง loopback origin **HTTPS** ที่เชื่อถือได้ (Let's Encrypt บน VM, ACM บน ALB หรือชื่อ `https://*.cloudfront.net` ของ CloudFront) คือสิ่งที่ทำให้เบราว์เซอร์จับคู่กับ Agent ได้ ไม่มีทางเลี่ยง ให้ origin TLS จริงแก่ Portal
+> **ทำไม HTTPS จึงไม่ใช่ตัวเลือกเสริมสำหรับ Chromium:** Portal เรียก Agent ในเครื่องที่ `http://127.0.0.1:47821` กฎ **Private Network Access** ของ Chromium จะบล็อกหน้าที่ให้บริการจาก origin `http://` ระยะไกลธรรมดา ไม่ให้เข้าถึง loopback origin **HTTPS** ที่เชื่อถือได้ (Let's Encrypt บน VM หรือใบรับรอง ACM บน ALB) คือสิ่งที่ทำให้เบราว์เซอร์จับคู่กับ Agent ได้ ไม่มีทางเลี่ยง ให้ origin TLS จริงแก่ Portal C2 ให้บริการเฉพาะ HTTP จนกว่าคุณจะใส่ ARN ของใบรับรอง ดังนั้นให้ใช้ C1 หรือเพิ่มใบรับรองก่อนทดสอบ Agent จากเบราว์เซอร์ระยะไกล
 
 ---
 
@@ -228,266 +228,180 @@ docker compose -f deploy/cloud-vm/docker-compose.cloud.yml --env-file .env.cloud
 
 # Part C2: สแตก AWS แบบ Managed
 
-เส้นทางนี้ Deploy `deploy/aws-managed/template.yaml` มันสร้าง VPC, RDS PostgreSQL 16 แบบส่วนตัว, Secret ของ Secrets Manager, repository ECR สามแห่ง (`api`, `portal`, `vpn-daemon`), บริการ ECS Fargate แบบส่วนตัวสำหรับ API และ Portal, ALB ที่หันสู่อินเทอร์เน็ต และ EC2 WireGuard gateway เฉพาะทาง บริการ API และ Portal ตั้งค่าเริ่มต้นเป็น **ศูนย์** Task เพื่อให้สแตกสร้างเสร็จอย่างสะอาดก่อนที่จะมีอิมเมจถูก Push
+ขั้นตอนนี้ Deploy ไฟล์ `deploy/aws-managed/template.yaml` ด้วย CloudFormation โดยจะสร้าง VPC, RDS PostgreSQL 16 แบบ private, Secret ใน Secrets Manager, ECR repository สามตัว (`api`, `portal`, `vpn-daemon`), ECS Fargate services สำหรับ API และ portal, Application Load Balancer แบบเข้าถึงจากอินเทอร์เน็ต และ EC2 WireGuard gateway ที่มี Elastic IP
 
-## C2.0 สถาปัตยกรรม
+เอกสารอ้างอิงฉบับเต็มแบบทีละคำสั่งอยู่ที่ [`deploy/aws-managed/README.md`](../../../deploy/aws-managed/README.md) บทนี้เดินตามขั้นตอนเดียวกันพร้อมจุดตรวจสอบ หากต้องการตารางพารามิเตอร์ บันทึกสถาปัตยกรรม หรือรายการแก้ไขปัญหา ให้ดูที่ README
 
-```mermaid
-flowchart TB
-    Client["Client Laptop<br/>เบราว์เซอร์ + Go Agent<br/>127.0.0.1:47821"]
+## C2.0 สิ่งที่คุณจะได้เมื่อทำเสร็จ
 
-    Internet((อินเทอร์เน็ต))
+- Stack ชื่อ `mango-vpn-prod` (หรือชื่อที่คุณเลือก) ใน Region ของคุณ
+- API และ portal ทำงานบน ECS Fargate หลัง ALB
+- RDS PostgreSQL อยู่ใน private subnet และ API container จะรัน migration ตอนเริ่มทำงาน
+- WireGuard gateway เป็น EC2 (`t4g.micro`, arm64) ที่รันคอนเทนเนอร์ `vpn-daemon`
+- บัญชี admin หนึ่งบัญชีที่ seed ไว้ สำหรับล็อกอินผ่าน portal (ผ่าน HTTP หรือ HTTPS หากคุณใส่ใบรับรอง ACM)
 
-    subgraph VPC["VPC 10.50.0.0/16"]
-        ALB["Application Load Balancer (public)<br/>HTTPS:443 (ACM) หรือ HTTP:80 dev"]
+API และ portal เริ่มที่ **ศูนย์ task** คุณจะเพิ่มจำนวนได้หลังจากมี image, Secret และ key ของ gateway ครบแล้วเท่านั้น
 
-        subgraph PRIV["ซับเน็ตส่วนตัว 10.50.10.0/24, 10.50.20.0/24"]
-            Portal["portal :3000 (ECS Fargate)"]
-            API["api :4000 (ECS Fargate)"]
-            RDS[("RDS PostgreSQL 16<br/>ส่วนตัว, เข้ารหัส")]
-        end
+## C2.1 เตรียมพารามิเตอร์
 
-        subgraph PUB["ซับเน็ตสาธารณะ A 10.50.1.0/24"]
-            GW["WireGuard Gateway EC2 (t4g.micro)<br/>EIP, UDP 51820<br/>SourceDestCheck: false, IMDSv2"]
-        end
-
-        RT["PrivateRouteTable<br/>VpnReturnRoute 10.13.13.0/24 -> GatewayInstance"]
-    end
-
-    SM["Secrets Manager<br/>DB / JWT / refresh / daemon / TOTP / WG keys"]
-
-    Client --> Internet --> ALB
-    ALB -->|"/"| Portal
-    ALB -->|"/api/*, /health"| API
-    API -->|SQL 5432| RDS
-    API -. injects .-> SM
-    API -->|"private TCP 50051"| GW
-    GW -. uses .-> RT
-    Client -. "WireGuard UDP 51820 to EIP" .-> GW
-```
-
-รายละเอียดสำคัญของเทมเพลตที่ควรรู้:
-
-- **`VpnReturnRoute`** (`PrivateRouteTable`, `DestinationCidrBlock: 10.13.13.0/24`, `InstanceId: !Ref WireGuardGatewayInstance`) ส่งคำตอบกลับของ Client VPN กลับผ่านอินสแตนซ์ EC2 ของ Gateway
-- **`WireGuardGatewayInstance`** ตั้งค่า `SourceDestCheck: false` เพื่อให้ Route ทราฟฟิก VPN ได้ และต้องใช้ **IMDSv2** (`HttpTokens: required`)
-- **ไม่มีการสร้าง SSH ingress** การดูแล Gateway ทำผ่าน **SSM Session Manager** (`AmazonSSMManagedInstanceCore`)
-- API เข้าถึง Gateway daemon บนพอร์ตส่วนตัว `50051` เท่านั้น และ Secret ของ daemon ไม่เคยถูกเขียนลงใน parameters
-
-## C2.1 ทางเลือกแบบไม่มีโดเมนและ HTTPS
-
-- **โปรดักชันที่แนะนำ:** ระบุ `CertificateArn` (ใบรับรอง ACM) **และ** `CustomDomainName` ที่ตรงกัน (ตัวอย่าง `vpn.example.com`) จากนั้น ALB จะรัน listener HTTPS (`AlbHttpsListener`, นโยบาย TLS 1.3) และ output `PortalUrl` จะเป็น `https://<CustomDomainName>`
-- **dev แบบ HTTP-only:** ปล่อย**ทั้งสอง**ว่างไว้ ALB จะรัน listener HTTP สำหรับ dev (`AlbHttpDevListener`) และ `PortalUrl` เป็น `http://<ALB-DNS>` เนื่องจากเป็น origin `http://` ธรรมดา Chromium PNA อาจบล็อกการเรียก Agent ให้ใช้ SSH/SSM port forwarding หรือวาง distribution หน้า ALB - ดูหัวข้อถัดไป
-- **TLS แบบไม่มีโดเมนผ่าน CloudFront:** วาง **AWS CloudFront distribution** ไว้หน้า ALB CloudFront ให้บริการ `https://<distribution>.cloudfront.net` ทำให้คุณได้ origin TLS ที่เชื่อถือได้โดยไม่มีโดเมนและไม่มีใบรับรองให้จัดการ ดังนั้น Chromium PNA จึงอนุญาต `127.0.0.1:47821`
-
-## C2.2 ขั้นตอนที่ 1 - เตรียม `parameters.json`
-
-```sh
+```bash
 cp deploy/aws-managed/parameters.example.json deploy/aws-managed/parameters.json
 ```
 
-แก้ไข `parameters.json` และแทนที่ `<YOUR_PUBLIC_IP>/32` ใน**ทั้ง** `AllowedWebCidr` และ `AllowedWireGuardCidr` ด้วย CIDR สาธารณะ/สำนักงานจริงของคุณ **อย่า**ทิ้งค่า `203.0.113.0/24` ตัวอย่างไว้ในบัญชีจริง หากต้องการ HTTPS ให้ตั้งค่า `CertificateArn` และ `CustomDomainName` ตามต้องการ เก็บ `ApiDesiredCount=0` และ `PortalDesiredCount=0` ไว้ก่อน ค่าเริ่มต้นยังใช้ `DBInstanceClass=db.t4g.micro`, `GatewayInstanceType=t4g.micro` และเส้นทาง SSM AMI ของ Ubuntu 24.04 arm64
+แก้ไข `parameters.json` ตั้งค่า `AllowedWebCidr` เป็น IP สาธารณะของแล็ปท็อปคุณ (เช่น `203.0.113.5/32`) และตั้ง `AllowedWireGuardCidr` เป็นช่วง IP ที่ครอบคลุมไคลเอนต์ของคุณ เว้น `CertificateArn` ว่างไว้สำหรับ HTTP ในสภาพแวดล้อมพัฒนา และเว้น `WgServerPublicKey` ว่างไว้ก่อน ตารางพารามิเตอร์ใน README อธิบายแต่ละค่า
 
-## C2.3 ขั้นตอนที่ 2 - ตรวจสอบและสร้างสแตก
+**จุดตรวจสอบ:** มีไฟล์ `parameters.json` ในเครื่อง และไม่ได้ commit ขึ้น version control
 
-```sh
-aws cloudformation validate-template \
-  --template-body file://deploy/aws-managed/template.yaml
-
-aws cloudformation create-stack \
-  --stack-name mango-vpn-managed \
-  --template-body file://deploy/aws-managed/template.yaml \
-  --parameters file://deploy/aws-managed/parameters.json \
-  --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM
-
-aws cloudformation wait stack-create-complete --stack-name mango-vpn-managed
-```
-
-> `create-stack` ใช้รูปแบบ JSON array ที่ `parameters.example.json` ใช้ ส่วน `deploy` ใช้การ override แบบ `Key=Value` แทน
-
-เก็บ Output ที่คุณจะต้องใช้:
-
-```sh
-aws cloudformation describe-stacks --stack-name mango-vpn-managed \
-  --query 'Stacks[0].Outputs' --output table
-```
-
-**สิ่งที่ควรเห็น:** Output รวมถึง `PortalUrl`, `AlbDnsName`, `ApiEcrRepository`, `PortalEcrRepository`, `DaemonEcrRepository`, `EcsClusterName`, `WireGuardGatewayInstanceId`, `WireGuardGatewayPublicIp`, `WireGuardKeySecretArn` และ `TotpEncryptionSecretArn`
-
-## C2.4 ขั้นตอนที่ 3 - Build และ Push สามอิมเมจ
-
-`api` และ `portal` เป็น `linux/amd64` สำหรับ Fargate ส่วน `vpn-daemon` เป็น `linux/arm64` ให้ตรงกับ Gateway `t4g.micro` เริ่มต้น (ใช้ `linux/amd64` หากคุณเปลี่ยนไปใช้ Gateway `t3.micro`)
-
-```sh
-REGION=$(aws configure get region)
-ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
-
-API_REPO=$(aws cloudformation describe-stacks --stack-name mango-vpn-managed \
-  --query 'Stacks[0].Outputs[?OutputKey==`ApiEcrRepository`].OutputValue' --output text)
-PORTAL_REPO=$(aws cloudformation describe-stacks --stack-name mango-vpn-managed \
-  --query 'Stacks[0].Outputs[?OutputKey==`PortalEcrRepository`].OutputValue' --output text)
-DAEMON_REPO=$(aws cloudformation describe-stacks --stack-name mango-vpn-managed \
-  --query 'Stacks[0].Outputs[?OutputKey==`DaemonEcrRepository`].OutputValue' --output text)
-
-aws ecr get-login-password --region "$REGION" \
-  | docker login --username AWS --password-stdin "$ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com"
-
-docker buildx build --platform linux/amd64 -f Sobree/api/Dockerfile        -t "$API_REPO:latest"    --push .
-docker buildx build --platform linux/amd64 -f Rain/portal/Dockerfile      -t "$PORTAL_REPO:latest" --push .
-docker buildx build --platform linux/arm64 -f Sobree/vpn-daemon/Dockerfile -t "$DAEMON_REPO:latest" --push .
-```
-
-**สิ่งที่ควรเห็น:** การ Push สำเร็จสามครั้งไปยัง repository ของสแตกทั้งสาม
-
-## C2.5 ขั้นตอนที่ 4 - เติม Secret และเริ่ม WireGuard gateway
-
-สแตกจะสร้าง Secret ของ RDS master, JWT, refresh และ daemon ให้อัตโนมัติ คุณต้องเติมคีย์ **TOTP** ขนาด 64 hex:
-
-```sh
-TOTP_ARN=$(aws cloudformation describe-stacks --stack-name mango-vpn-managed \
-  --query 'Stacks[0].Outputs[?OutputKey==`TotpEncryptionSecretArn`].OutputValue' --output text)
-TOTP_KEY=$(openssl rand -hex 32)
-aws secretsmanager put-secret-value --secret-id "$TOTP_ARN" --secret-string "$TOTP_KEY"
-unset TOTP_KEY
-```
-
-ตอนนี้เชื่อมต่อกับอินสแตนซ์ Gateway ผ่าน **SSM Session Manager** (ไม่ต้องเปิดพอร์ต 22) และเริ่มต้นคู่กุญแจ WireGuard เข้าไปใน Secret ของมัน แล้วเริ่ม daemon:
-
-```sh
-GW_ID=$(aws cloudformation describe-stacks --stack-name mango-vpn-managed \
-  --query 'Stacks[0].Outputs[?OutputKey==`WireGuardGatewayInstanceId`].OutputValue' --output text)
-WG_SECRET_ARN=$(aws cloudformation describe-stacks --stack-name mango-vpn-managed \
-  --query 'Stacks[0].Outputs[?OutputKey==`WireGuardKeySecretArn`].OutputValue' --output text)
-echo "GW_ID=$GW_ID WG_SECRET_ARN=$WG_SECRET_ARN"
-
-aws ssm start-session --target "$GW_ID"
-```
-
-ภายในเซสชัน SSM บนอินสแตนซ์ Gateway:
-
-```sh
-PRIVATE_KEY=$(wg genkey)
-PUBLIC_KEY=$(printf '%s' "$PRIVATE_KEY" | wg pubkey)
-aws secretsmanager put-secret-value --region "<AWS_REGION>" --secret-id "<WG_SECRET_ARN>" \
-  --secret-string "$(jq -cn --arg privateKey "$PRIVATE_KEY" --arg publicKey "$PUBLIC_KEY" \
-    '{privateKey:$privateKey,publicKey:$publicKey}')"
-unset PRIVATE_KEY
-sudo /usr/local/bin/mango-gateway-start.sh
-docker ps && sudo wg show
-```
-
-**สิ่งที่ควรเห็น:** คอนเทนเนอร์ `mango-vpn-daemon` ทำงานอยู่และ `wg show` แสดงอินเทอร์เฟซ `wg0` จนกว่า `WireGuardKeySecret` จะมีคีย์จริง สคริปต์เริ่มทำงานจะตรวจพบ placeholder และข้ามการเริ่ม daemon แทนที่จะล้มเหลว
-
-## C2.6 ขั้นตอนที่ 5 - Scale บริการ ECS และ Seed ADMIN คนแรก
-
-Scale บริการทั้งสองเป็น `1`:
-
-```sh
-aws cloudformation update-stack \
-  --stack-name mango-vpn-managed \
-  --use-previous-template \
-  --parameters \
-    ParameterKey=AllowedWebCidr,UsePreviousValue=true \
-    ParameterKey=AllowedWireGuardCidr,UsePreviousValue=true \
-    ParameterKey=CertificateArn,UsePreviousValue=true \
-    ParameterKey=CustomDomainName,UsePreviousValue=true \
-    ParameterKey=EnableNatGateway,UsePreviousValue=true \
-    ParameterKey=ApiDesiredCount,ParameterValue=1 \
-    ParameterKey=PortalDesiredCount,ParameterValue=1 \
-    ParameterKey=ApiImageTag,UsePreviousValue=true \
-    ParameterKey=PortalImageTag,UsePreviousValue=true \
-    ParameterKey=DaemonImageTag,UsePreviousValue=true \
-    ParameterKey=DBInstanceClass,UsePreviousValue=true \
-    ParameterKey=GatewayInstanceType,UsePreviousValue=true \
-    ParameterKey=UbuntuAmiId,UsePreviousValue=true \
-    ParameterKey=WgListenPort,UsePreviousValue=true \
-  --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM
-
-aws ecs wait services-stable --cluster mango-vpn-managed-ecs \
-  --services mango-vpn-managed-api mango-vpn-managed-portal
-```
-
-เมื่อ `ApiService` ทำงานแล้ว ให้ Seed `ADMIN` คนแรกผ่าน **ECS Exec** (อีกครั้ง โดยไม่ต้องมีพอร์ตฐานข้อมูลสาธารณะ):
-
-```sh
-TASK_ARN=$(aws ecs list-tasks --cluster mango-vpn-managed-ecs \
-  --service-name mango-vpn-managed-api --query 'taskArns[0]' --output text)
-aws ecs execute-command --cluster mango-vpn-managed-ecs \
-  --task "$TASK_ARN" --container api --interactive --command "/bin/sh"
-```
-
-ภายในเชลล์ของคอนเทนเนอร์:
-
-```sh
-export DATABASE_URL="postgresql://mango:${DB_PASSWORD}@${DB_HOST}:5432/mangovpn?schema=public"
-SEED_ADMIN_USERNAME=admin SEED_ADMIN_PASSWORD='<Choose-12+-Char-Password>' node Rain/admin/dist/seed.js
-```
-
-**สิ่งที่ควรเห็น:** `Seeded roles [ADMIN, STAFF, CLIENT] and ADMIN user "admin".` (`DB_PASSWORD` และ `DB_HOST` ถูกฉีดเข้าไปในสภาพแวดล้อมของ Task โดยเทมเพลต)
-
-## C2.7 ขั้นตอนที่ 6 - เชื่อมต่อ Agent บนโน้ตบุ๊กและตรวจสอบ
-
-อ่าน `PortalUrl` จาก Output แล้วรัน Agent บนเครื่องของคุณเอง:
-
-**Windows (Administrator PowerShell):**
-
-```powershell
-$env:AGENT_LISTEN_ADDR="127.0.0.1:47821"
-$env:AGENT_ALLOWED_ORIGINS="<PortalUrl>"
-$env:AGENT_PAIRING_TOKEN="managed-demo-pairing-token-01"
-$env:API_URL="<PortalUrl>"
-cd <path-to>\Mango_VPN_Trainee\Sobree\agent-windows
-go run .
-```
-
-**Linux (Bash):**
+## C2.2 Deploy stack
 
 ```bash
-export AGENT_LISTEN_ADDR="127.0.0.1:47821"
-export AGENT_ALLOWED_ORIGINS="<PortalUrl>"
-export AGENT_PAIRING_TOKEN="managed-demo-pairing-token-01"
-export API_URL="<PortalUrl>"
-cd <path-to>/Mango_VPN_Trainee/Sobree/agent-windows
-sudo -E "$(command -v go)" run .
+aws cloudformation create-stack \
+  --region <AWS_REGION> \
+  --stack-name mango-vpn-prod \
+  --template-body file://deploy/aws-managed/template.yaml \
+  --parameters file://deploy/aws-managed/parameters.json \
+  --capabilities CAPABILITY_IAM
+
+aws cloudformation wait stack-create-complete --region <AWS_REGION> --stack-name mango-vpn-prod
 ```
 
-ลงชื่อเข้าใช้ที่ `PortalUrl` ลงทะเบียน TOTP จับคู่ด้วยโทเคน และเชื่อมต่อ จากนั้นตรวจสอบบน Gateway ผ่าน SSM:
+การ Deploy ครั้งแรกใช้เวลาประมาณ 15 ถึง 25 นาที เมื่อเสร็จให้แสดง outputs คุณจะต้องใช้ `ApiEcrRepoUri`, `PortalEcrRepoUri`, `VpnDaemonEcrRepoUri`, `AlbDnsName`, `WireGuardGatewayInstanceId`, `WireGuardKeySecretArn`, `DatabaseUrlSecretArn`, `TotpEncryptionSecretArn`, `ApiServiceName`, `PortalServiceName` และ `EcsClusterName`:
 
-```sh
-# ภายในเซสชัน SSM บนอินสแตนซ์ Gateway:
-sudo wg show
-sudo nft list table inet mango_vpn
+```bash
+aws cloudformation describe-stacks --region <AWS_REGION> --stack-name mango-vpn-prod \
+  --query 'Stacks[0].Outputs[].[OutputKey,OutputValue]' --output table
 ```
 
-**สิ่งที่ควรเห็น:** `wg show` แสดง Peer ของ Client ส่วน `nft` แสดงตาราง `inet mango_vpn` พร้อมกฎตามบทบาท ใช้ `<PortalUrl>` ตรงตามที่เป็น origin allowlist ของ Agent - อย่าใช้ wildcard
+**จุดตรวจสอบ:** สถานะ Stack เป็น `CREATE_COMPLETE` และตาราง outputs แสดง ECR URI กับ ID ของอินสแตนซ์ gateway
 
-## C2.8 รายการตรวจสอบค่าใช้จ่าย AWS และการรื้อถอน
+## C2.3 ใส่ค่า Secret
 
-ค่าใช้จ่ายต่อเนื่องที่ต้องเฝ้าดู: **NAT Gateway**, **RDS PostgreSQL**, **Task ของ Fargate**, **อินสแตนซ์ EC2 ของ Gateway**, **Elastic IP**, **CloudWatch Logs** และ**พื้นที่จัดเก็บ ECR** RDS, repository ECR และ log group ของ CloudWatch ใช้ `DeletionPolicy: Retain` / `Snapshot` ดังนั้นมันจะอยู่รอดหลังลบสแตกและต้องล้างแยกต่างหากเมื่อตรวจสอบแล้ว
+มี Secret สองตัวที่เป็นค่า placeholder ต้องใส่ค่าจริง อย่าพิมพ์ค่าเหล่านี้ออกทางเทอร์มินัลหรือวางลงในประวัติคำสั่ง
 
-```sh
-aws cloudformation delete-stack --stack-name mango-vpn-managed
-aws cloudformation wait stack-delete-complete --stack-name mango-vpn-managed
+**TOTP encryption key** สร้าง key hex 64 ตัวอักษรใหม่จากไฟล์ชั่วคราว แล้วลบไฟล์:
 
-# Repository ECR ที่ยังคงอยู่ อ่านชื่อจริงจาก Output ของสแตก แล้ว:
-#   API_REPO_NAME=$(aws cloudformation describe-stacks --stack-name mango-vpn-managed \
-#     --query 'Stacks[0].Outputs[?OutputKey==`ApiEcrRepository`].OutputValue' --output text | cut -d/ -f2)
-aws ecr delete-repository --repository-name "<api-repo-name>"    --force
-aws ecr delete-repository --repository-name "<portal-repo-name>" --force
-aws ecr delete-repository --repository-name "<daemon-repo-name>" --force
-
-# Snapshot ของ RDS และ log group ที่ยังคงอยู่:
-aws rds describe-db-snapshots --snapshot-type manual \
-  --query 'DBSnapshots[?contains(DBSnapshotIdentifier, `mango-vpn-managed`)].DBSnapshotIdentifier' --output text
-aws logs describe-log-groups \
-  --log-group-name-prefix "/mango/mango-vpn-managed" --query 'logGroups[].logGroupName' --output text
-
-# ยืนยันว่าไม่มี Elastic IP ที่ยังไม่ถูกเชื่อมโยงหลงเหลือ:
-aws ec2 describe-addresses \
-  --query 'Addresses[?AssociationId==null].[PublicIp,AllocationId]' --output text
+```bash
+umask 077
+jq -n --arg k "$(openssl rand -hex 32)" '{key:$k}' > /tmp/totp-secret.json
+aws secretsmanager put-secret-value --region <AWS_REGION> \
+  --secret-id <TotpEncryptionSecretArn> \
+  --secret-string file:///tmp/totp-secret.json
+shred -u /tmp/totp-secret.json
 ```
 
-ลบ Snapshot ของ RDS และ log group ที่คุณไม่ต้องการแล้ว และ**ปล่อย Elastic IP ที่ยังไม่ถูกเชื่อมโยง** เพื่อไม่ให้มีอะไรคิดค่าบริการต่อหลังเดโม
+**Database URL** เปิด `DbMasterSecret` ใน AWS Management Console เลือก **Retrieve secret value** แล้วคัดลอกฟิลด์ `password` จากนั้นเปิด `DatabaseUrlSecret` เลือก **Edit** แล้วตั้งค่าเป็น:
 
----
+```json
+{"url":"postgresql://mango:<DB_PASSWORD>@<RDS_ENDPOINT>:5432/mangovpn?schema=public"}
+```
 
-← ก่อนหน้า: [Track B: GNS3 Mock Cloud](02-track-b-gns3-mock-cloud.md) | 📚 [สารบัญคู่มือ](../../../TUTORIAL.th.md) | ถัดไป: [คู่มือการทดสอบระบบ](04-testing-playbook.md) →
+`<RDS_ENDPOINT>` คือ output `RdsEndpoint` หากรหัสผ่านมี `:`, `#`, `%` หรือ `?` ให้เข้ารหัส percent สำหรับอักขระเหล่านั้นใน URL
+
+**จุดตรวจสอบ:** Secret ทั้งสองมีรูปแบบที่ถูกต้อง key ของ WireGuard ยังเป็น placeholder จนกว่าจะทำ C2.5
+
+## C2.4 Build และ push image สามตัว
+
+ล็อกอิน ECR แล้ว build จากรากของ repository สำหรับ API และ portal ให้ build เป็น `linux/amd64` เพราะเทมเพลตไม่ได้ตั้ง runtime platform ของ Fargate ส่วน VPN daemon ให้ build เป็น `linux/arm64` เพราะ gateway เป็น arm64:
+
+```bash
+ECR=<ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com
+aws ecr get-login-password --region <AWS_REGION> | docker login --username AWS --password-stdin $ECR
+
+docker buildx build --platform linux/amd64 -f Sobree/api/Dockerfile \
+  -t $ECR/mango-vpn-prod-api:latest --push .
+
+docker buildx build --platform linux/amd64 -f Rain/portal/Dockerfile \
+  --build-arg VITE_API_URL=http://<AlbDnsName> \
+  -t $ECR/mango-vpn-prod-portal:latest --push .
+
+docker buildx build --platform linux/arm64 -f Sobree/vpn-daemon/Dockerfile \
+  -t $ECR/mango-vpn-prod-vpn-daemon:latest --push .
+```
+
+`VITE_API_URL` ใช้เฉพาะ origin ของ ALB โดยไม่มี `/api` ต่อท้าย ให้ใช้ `https://` หากคุณตั้ง `CertificateArn`
+
+**จุดตรวจสอบ:** ECR repository ทั้งสามแต่ละตัวมี image แท็ก `latest`
+
+## C2.5 เริ่ม WireGuard gateway
+
+เปิด shell บน gateway ผ่าน Session Manager เทมเพลตไม่ได้เปิด SSH:
+
+```bash
+aws ssm start-session --region <AWS_REGION> --target <WireGuardGatewayInstanceId>
+```
+
+บน gateway ให้สร้าง keypair เก็บ private key ไว้ในไฟล์ที่จำกัดสิทธิ์:
+
+```bash
+umask 077
+wg genkey > /tmp/wg.key
+wg pubkey < /tmp/wg.key
+```
+
+คำสั่งสุดท้ายแสดง **public key** เก็บไว้ใช้ในขั้นตอนถัดไป
+
+เก็บ private key ใน `WireGuardKeySecret` แล้วลบไฟล์ชั่วคราว แทนที่ placeholder ด้วย Region และค่า output `WireGuardKeySecretArn`:
+
+```bash
+jq -Rn --arg k "$(cat /tmp/wg.key)" '{privateKey:$k}' > /tmp/wg-secret.json
+aws secretsmanager put-secret-value --region <AWS_REGION> \
+  --secret-id <WireGuardKeySecretArn> --secret-string file:///tmp/wg-secret.json
+shred -u /tmp/wg.key /tmp/wg-secret.json
+```
+
+เริ่ม daemon สคริปต์จะดึง image `vpn-daemon`, โหลด Secret เข้า tmpfs และเริ่มคอนเทนเนอร์:
+
+```bash
+sudo /opt/mango-gateway/start-daemon.sh
+sudo docker exec mango-vpn-daemon wg show
+```
+
+`wg show` แสดง `wg0` พร้อม public key ที่คุณสร้าง ต่อไป บนเครื่องผู้ดูแลระบบ ให้ใส่ public key นั้นลงใน `WgServerPublicKey` ใน `parameters.json` แล้วอัปเดต stack ด้วย `--use-previous-template`:
+
+```bash
+aws cloudformation update-stack --region <AWS_REGION> --stack-name mango-vpn-prod \
+  --use-previous-template --parameters file://deploy/aws-managed/parameters.json \
+  --capabilities CAPABILITY_IAM
+aws cloudformation wait stack-update-complete --region <AWS_REGION> --stack-name mango-vpn-prod
+```
+
+**จุดตรวจสอบ:** `wg show` แสดง `wg0` และ stack มี public key ใน `WgServerPublicKey` ทำขั้นนี้ให้เสร็จก่อนเพิ่มจำนวน API
+
+## C2.6 เริ่ม API, seed admin และเริ่ม portal
+
+เพิ่ม API เป็นหนึ่ง task คอนเทนเนอร์ของ API จะรัน database migration ตอนเริ่มทำงาน:
+
+```bash
+aws ecs update-service --region <AWS_REGION> --cluster <EcsClusterName> --service <ApiServiceName> --desired-count 1
+aws ecs wait services-stable --region <AWS_REGION> --cluster <EcsClusterName> --services <ApiServiceName>
+curl -s http://<AlbDnsName>/health
+```
+
+Seed admin คนแรกด้วย Fargate task แบบ one-off คำสั่งทีละขั้น รวมวิธีที่ไม่เขียนรหัสผ่านลงประวัติคำสั่ง อยู่ในหัวข้อ **Seed the first admin** ของ README จากนั้นเพิ่ม portal:
+
+```bash
+aws ecs update-service --region <AWS_REGION> --cluster <EcsClusterName> --service <PortalServiceName> --desired-count 1
+aws ecs wait services-stable --region <AWS_REGION> --cluster <EcsClusterName> --services <PortalServiceName>
+```
+
+**จุดตรวจสอบ:** `curl` ได้การตอบสนองที่สุขภาพดีจาก API, seed task จบการทำงานสำเร็จ และ portal เปิดได้ที่ `http://<AlbDnsName>`
+
+## C2.7 เชื่อมต่อและตรวจสอบ
+
+1. เปิด `http://<AlbDnsName>` (หรือ `https://` หากมีใบรับรอง) จากช่าง IP ที่คุณอนุญาตใน `AllowedWebCidr`
+2. ล็อกอินด้วยบัญชี admin ที่ seed ไว้ และทำการลงทะเบียน TOTP ให้เสร็จ
+3. บนแล็ปท็อป Windows ให้รัน Go agent จาก `Sobree/agent-windows` แล้วเชื่อมต่อผ่าน portal agent จะได้รับ connect ticket ที่ใช้ได้ครั้งเดียว
+4. บน gateway ให้ยืนยันว่ามี peer ปรากฏ:
+
+   ```bash
+   sudo docker exec mango-vpn-daemon wg show
+   sudo docker exec mango-vpn-daemon nft list table inet mango_vpn
+   ```
+
+Gateway จะแสดง peer และ allowed IP ของมัน อุโมงค์จริงจะมีก็ต่อเมื่อ agent ทำงานบนแล็ปท็อปและ WireGuard handshake สำเร็จ
+
+## C2.8 ค่าใช้จ่ายและการล้างข้อมูล
+
+Stack มีค่าใช้จ่ายจาก NAT gateway, ALB, อินสแตนซ์ gateway กับ Elastic IP, RDS, ECS tasks, พื้นที่ ECR และ Secrets Manager ตรวจสอบราคาปัจจุบันใน AWS Pricing Calculator
+
+หากต้องการรื้อ stack ให้ทำตาม [Cleanup and Stack Deletion](../../../deploy/aws-managed/README.md#cleanup-and-stack-deletion) ใน README ลำดับสำคัญ: ปรับ services เป็นศูนย์ ลบ image ใน ECR (เทมเพลตไม่ได้ตั้ง `EmptyOnDelete`) แล้วจึงลบ stack RDS จะเก็บ snapshot สุดท้ายไว้

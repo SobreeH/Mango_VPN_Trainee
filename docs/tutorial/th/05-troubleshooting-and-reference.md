@@ -29,8 +29,8 @@
 | `wg-quick` แจ้ง `resolvconf: command not found` (Linux) | ไฟล์คอนฟิกที่สร้างมีบรรทัด `DNS =` และ `wg-quick` ต้องใช้ตัวจัดการ DNS เพื่อนำค่าไปใช้ | ติดตั้งตัวจัดการ DNS เช่น `openresolv` (`sudo apt install -y openresolv`) หรือใช้ `systemd-resolved` แล้วลองใหม่ |
 | `mango0` หรือ `wg show mango0` ไม่แสดงอินเทอร์เฟซหรือไม่มี handshake (Track B) | Agent จริงอาจไม่มีสิทธิ์ระดับสูง ขาดเครื่องมือ WireGuard หรือ public key หรือ endpoint ของ Gateway ไม่ถูกต้อง | **Windows:** รัน Go ใน Administrator PowerShell ติดตั้ง WireGuard for Windows และตรวจว่า `WG_PRIVATE_KEY`, `WG_SERVER_PUBLIC_KEY` และ `WG_SERVER_ENDPOINT` สอดคล้องกัน **Linux:** รันด้วย `sudo -E` ตรวจด้วย `sudo wg show mango0` และยืนยันว่า UDP `51820` เข้าถึงได้ อ่าน error ที่แน่นอนของ Go agent ในเทอร์มินัลของมัน |
 | พอร์ทัลที่ `http://` ระยะไกลเข้าถึง Agent ไม่ได้ | Private Network Access ของเบราว์เซอร์บล็อกหน้าที่ไม่ได้อยู่ในเครื่องจากการเรียก `127.0.0.1:47821` | ใช้ `http://localhost:3000` สำหรับงานในเครื่อง เชื่อถือใบรับรอง Internal CA ของ Caddy สำหรับ `https://vpn.mango.lab` ใน[บทที่ 02](02-track-b-gns3-mock-cloud.md) หรือให้บริการ Track C ผ่าน HTTPS (`<IP>.sslip.io` / โดเมนกำหนดเอง / ACM / SSH tunnel) ตาม[บทที่ 03](03-track-c-cloud-deployment.md) |
-| ไคลเอนต์ GNS3 ข้าม VPN หรือเข้าถึงเป้าหมายได้ก่อนเชื่อมต่อ (Track B) | WAN router มี static route สำหรับ `10.13.13.0/24` หรือ `10.99/10.20/10.30` โดยไม่ตั้งใจ | รัน `deploy/gns3/setup-wan-router.sh` ใหม่ แล้วยืนยันด้วย `ip route` บน WAN router ว่ารู้จักเพียง `192.168.50.0/24` และ `203.0.113.0/24` |
-| เป้าหมาย GNS3 timeout แม้ WireGuard เชื่อมต่อแล้ว (Track B) | ไม่มี return route บน VPC Private Router หรือ Ubuntu control-plane VM หรือ `forward` ของ `nft` ทิ้งทราฟฟิก | ยืนยัน `10.13.13.0/24 via 172.28.0.2` บน Private Router (`setup-private-router.sh`), `10.99/10.20/10.30 via 172.28.0.1` บน Ubuntu VM และตรวจ `nft list table inet mango_vpn` ภายใน `vpn-gateway` |
+| ไคลเอนต์ GNS3 เข้าถึงโซนเป้าหมายได้ก่อนเชื่อมต่อ (Track B) | ISP router มี route ไปยังโซนส่วนตัว หรือเริ่ม lab จากโปรเจกต์เก่า | ตรวจ route บน ISP router ควรมีเพียง LAN และ default route ไม่มี `10.13.13.0/24`, `10.99.0.0/24`, `10.20.0.0/16` หรือ `10.30.0.0/24` หากไม่แน่ใจ ให้จัดเตรียม lab ใหม่ด้วย `provision-gns3-lab.py --lab <b1\|b2> --recreate` |
+| เป้าหมาย GNS3 timeout แม้ WireGuard เชื่อมต่อแล้ว (Track B) | ไม่มี return route บน `vpc-router` หรือ `forward` ของ gateway ทิ้งทราฟฟิก | ยืนยันว่า `vpc-router` มี route กลับ `10.13.13.0/24` ไปยัง gateway (Lab 1: ผ่าน `172.28.0.2`) จากนั้นตรวจ `nft list table inet mango_vpn` ภายในคอนเทนเนอร์ gateway (`mango-b1-vpn-gateway` หรือ `mango-b2-vpn-gateway`) รัน `./deploy/gns3/sync-lab.sh <b1\|b2>` อีกครั้งหากการตั้งค่า gateway ล้าสมัย |
 | Caddy ออกใบรับรอง Let's Encrypt บน `sslip.io` หรือโดเมนกำหนดเองไม่สำเร็จ (Track C1) | พอร์ต `80` หรือ `443` ถูกบล็อกใน Security Group ของคลาวด์ หรือ DNS ชี้ไปยัง IP ผิด | อนุญาต TCP ขาเข้า `80` และ `443` ใน Security Group ของ VM ยืนยันว่า `MANGO_DOMAIN` resolve ไปยัง IP สาธารณะของ VM หรือใช้ SSH tunnel + fallback พอร์ต `:80` ตามที่ระบุใน `deploy/cloud-vm/Caddyfile` |
 | สแต็ก AWS แบบ Managed ไม่สามารถเริ่ม API task หรือ Gateway ทิ้งทราฟฟิกที่ส่งต่อ (Track C2) | `TotpEncryptionSecret` ยังเป็นค่า placeholder, `ApiDesiredCount` ถูกตั้งเป็น `1` ก่อนที่จะ push image ECR หรือ `SourceDestCheck` ยังเปิดอยู่ | กรอก `TotpEncryptionSecret` (`openssl rand -hex 32`) และ `WireGuardKeySecret` ก่อน push image ECR ทั้ง 3 รายการ แล้วจึงตั้ง `ApiDesiredCount=1` และ `PortalDesiredCount=1` ตั้งค่า `SourceDestCheck: false` บน `WireGuardGatewayInstance` และ `VpnReturnRoute` (`10.13.13.0/24`) ใน `PrivateRouteTable` |
 | Agent แสดง `Agent Unreachable` | ไม่มี process ของ Agent ฟังอยู่บนพอร์ต loopback | เริ่ม `npm run mock:agent` หรือ Go agent แล้วตรวจว่ามีการ log `127.0.0.1:47821` หยุดโปรเซสอื่นที่ใช้พอร์ตนั้น: `lsof -i :47821` บน Linux, `netstat -ano \| findstr 47821` บน Windows |
@@ -121,7 +121,13 @@
 
 ### Track B (GNS3)
 
-ทำตามขั้นตอนการปิดระบบใน[บทที่ 02](02-track-b-gns3-mock-cloud.md) โดยทั่วไปให้คลิก **Disconnect** ในพอร์ทัลก่อนหยุด Go agent เพื่อให้ API และ Gateway ลบ Peer ออกอย่างถูกต้อง
+คลิก **Disconnect** ในพอร์ทัลก่อนหยุด Go agent เพื่อให้ API และ Gateway ลบ Peer ออกอย่างถูกต้อง จากนั้น:
+
+1. หยุดโปรเจกต์ GNS3 ใน GUI
+2. ถอด pseudo-ISP ออกจาก Host: `sudo ./deploy/gns3/host-pseudo-isp.sh down` คำสั่งนี้ลบตาราง nftables `mango_pseudo_isp`, ที่อยู่ `203.0.113.1/24` บน `virbr-gns3` และ TAP `mango-inet0`
+3. ลบ `deploy/gns3/.local/` เมื่อไม่ต้องการ lab แล้ว โฟลเดอร์นี้เก็บ key ของ CA ของ lab, รหัสผ่าน admin ที่ seed ไว้ และ WireGuard key
+
+เอกสารอ้างอิง lab ฉบับเต็มอยู่ใน [`deploy/gns3/README.md`](../../../deploy/gns3/README.md)
 
 ### Track C1 (VM คลาวด์เครื่องเดียว)
 
@@ -137,16 +143,15 @@ docker compose -f deploy/cloud-vm/docker-compose.cloud.yml --env-file .env.cloud
 
 ### Track C2 (สแต็ก AWS แบบ Managed)
 
-ลบ CloudFormation Stack ก่อน แล้วจึงลบ ECR repository ที่ถูกเก็บไว้ ตามที่ระบุใน [`deploy/aws-managed/README.md`](../../../deploy/aws-managed/README.md#7-teardown):
+ทำตามหัวข้อ [Cleanup and Stack Deletion](../../../deploy/aws-managed/README.md#cleanup-and-stack-deletion) ใน `deploy/aws-managed/README.md` โดยสรุปคือ:
 
-```bash
-aws cloudformation delete-stack --stack-name mango-vpn-managed
-aws cloudformation wait stack-delete-complete --stack-name mango-vpn-managed
-```
+1. ปรับบริการ API และ portal ให้เหลือ `0`
+2. ลบ image ใน ECR repository `api`, `portal` และ `vpn-daemon` เทมเพลตไม่ได้ตั้งค่า `EmptyOnDelete` CloudFormation จึงลบ repository ที่ยังมี image ไม่ได้
+3. ลบ Stack ด้วย `aws cloudformation delete-stack --stack-name mango-vpn-prod` แล้วรอจน `stack-delete-complete`
 
-RDS instance ที่มีสถานะ, ECR repository และ CloudWatch log group ใช้ `DeletionPolicy: Retain` หรือ `Snapshot` จึงยังคงอยู่หลังลบ Stack ให้ลบเฉพาะเมื่อคุณตรวจสอบแล้วว่าไม่ต้องการข้อมูลเหล่านั้นอีก README ระบุคำสั่ง `aws ecr delete-repository --force` สำหรับ repository ที่ถูกเก็บไว้
+RDS ใช้ `DeletionPolicy: Snapshot` CloudFormation จึงเก็บ snapshot สุดท้ายไว้ ลบ snapshot นั้นเองหากไม่ต้องการแล้ว
 
-**สิ่งที่ควรเห็น:** Stack ไปถึงสถานะ `DELETE_COMPLETE` ทรัพยากรที่ถูกเก็บไว้ยังคงอยู่จนกว่าคุณจะลบเอง
+**สิ่งที่ควรเห็น:** Stack ไปถึงสถานะ `DELETE_COMPLETE` snapshot ของ RDS ยังคงอยู่จนกว่าคุณจะลบเอง
 
 ### ภาคผนวก: Docker Smoke Test ในเครื่อง
 

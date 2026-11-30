@@ -27,16 +27,18 @@ Track C takes MANGO VPN off the laptop and onto the real Internet, two ways:
 | **Shape** | One Ubuntu 24.04 VM runs `postgres`, `vpn-gateway`, `api`, `portal`, and `caddy` via Compose. | VPC with private RDS + private ECS Fargate (`api`, `portal`) + internet-facing ALB + dedicated EC2 WireGuard gateway. |
 | **Relative cost** | Lowest - one small instance. | Higher - NAT Gateway, RDS, Fargate, EC2, EIP, CloudWatch Logs, ECR storage. |
 | **Setup time** | Minutes. | Longer: validate stack, push three images, populate two secrets, start the gateway, scale services, seed. |
-| **HTTPS mechanism** | Caddy obtains and renews Let's Encrypt automatically on `80`/`443`. | ACM certificate on the ALB (`CertificateArn` + `CustomDomainName`), or HTTP-only dev, or a CloudFront distribution for zero-domain TLS. |
+| **HTTPS mechanism** | Caddy obtains and renews Let's Encrypt automatically on `80`/`443`. | An ACM certificate ARN on the ALB (`CertificateArn`), or HTTP-only dev with `CertificateArn` left empty. |
 | **Database** | PostgreSQL 16 container on the same VM (private Docker network). | RDS PostgreSQL 16, private and encrypted, reachable only from the API security group. |
 | **Best for** | Quick demos, trainees, a single small deployment. | Demonstrating a production-grade, managed, least-privilege layout. |
 
 > **Why HTTPS is not optional for Chromium:** the portal calls the local agent at
 > `http://127.0.0.1:47821`. Chromium's **Private Network Access** rules block a
 > page served from a plain remote `http://` origin from reaching loopback. A
-> trusted **HTTPS** origin (Let's Encrypt on the VM, ACM on the ALB, or a
-> CloudFront `https://*.cloudfront.net` name) is what lets the browser pair with
-> the agent. There is no bypass; give the portal a real TLS origin.
+> trusted **HTTPS** origin (Let's Encrypt on the VM, or an ACM certificate on
+> the ALB) is what lets the browser pair with the agent. There is no bypass;
+> give the portal a real TLS origin. C2 serves HTTP only until you supply a
+> certificate ARN, so use C1 or add a certificate before you test the agent
+> from a remote browser.
 
 ---
 
@@ -279,313 +281,180 @@ IP** so it stops billing.
 
 # Part C2: Managed AWS Stack
 
-This path deploys `deploy/aws-managed/template.yaml`. It creates a VPC, private
-RDS PostgreSQL 16, Secrets Manager secrets, three ECR repositories (`api`,
-`portal`, `vpn-daemon`), private ECS Fargate services for the API and portal, an
-internet-facing ALB, and a dedicated EC2 WireGuard gateway. The API and portal
-services default to **zero** tasks so the stack creates cleanly before any image
-is pushed.
+This path deploys `deploy/aws-managed/template.yaml` with CloudFormation. It creates a VPC, a private RDS PostgreSQL 16 instance, Secrets Manager secrets, three ECR repositories (`api`, `portal`, `vpn-daemon`), ECS Fargate services for the API and portal, an internet-facing Application Load Balancer, and an EC2 WireGuard gateway with an Elastic IP.
 
-## C2.0 Architecture
+The full, command-by-command reference is [`deploy/aws-managed/README.md`](../../deploy/aws-managed/README.md). This chapter walks you through the same steps with checkpoints. Use the README when you need the parameter table, the architecture notes, or the troubleshooting list.
 
-```mermaid
-flowchart TB
-    Client["Client Laptop<br/>Browser + Go Agent<br/>127.0.0.1:47821"]
+## C2.0 What you will have when you finish
 
-    Internet((Internet))
+- A stack named `mango-vpn-prod` (or the name you choose) in your Region.
+- The API and portal running on ECS Fargate behind the ALB.
+- RDS PostgreSQL in private subnets, with migrations applied by the API container on start.
+- A WireGuard gateway EC2 instance (`t4g.micro`, arm64) running the `vpn-daemon` container.
+- One seeded admin account, signed in through the portal over HTTP (or HTTPS if you supply an ACM certificate).
 
-    subgraph VPC["VPC 10.50.0.0/16"]
-        ALB["Application Load Balancer (public)<br/>HTTPS:443 (ACM) or HTTP:80 dev"]
+The API and portal start at **zero tasks**. You scale them up only after the images, the secrets, and the gateway key are in place.
 
-        subgraph PRIV["Private subnets 10.50.10.0/24, 10.50.20.0/24"]
-            Portal["portal :3000 (ECS Fargate)"]
-            API["api :4000 (ECS Fargate)"]
-            RDS[("RDS PostgreSQL 16<br/>private, encrypted")]
-        end
+## C2.1 Prepare the parameters
 
-        subgraph PUB["Public subnet A 10.50.1.0/24"]
-            GW["WireGuard Gateway EC2 (t4g.micro)<br/>EIP, UDP 51820<br/>SourceDestCheck: false, IMDSv2"]
-        end
-
-        RT["PrivateRouteTable<br/>VpnReturnRoute 10.13.13.0/24 -> GatewayInstance"]
-    end
-
-    SM["Secrets Manager<br/>DB / JWT / refresh / daemon / TOTP / WG keys"]
-
-    Client --> Internet --> ALB
-    ALB -->|"/"| Portal
-    ALB -->|"/api/*, /health"| API
-    API -->|SQL 5432| RDS
-    API -. injects .-> SM
-    API -->|"private TCP 50051"| GW
-    GW -. uses .-> RT
-    Client -. "WireGuard UDP 51820 to EIP" .-> GW
-```
-
-Key template details worth knowing:
-
-- **`VpnReturnRoute`** (`PrivateRouteTable`, `DestinationCidrBlock: 10.13.13.0/24`,
-  `InstanceId: !Ref WireGuardGatewayInstance`) sends VPN client replies back
-  through the gateway EC2 instance.
-- **`WireGuardGatewayInstance`** sets `SourceDestCheck: false` so it can route
-  VPN traffic, and requires **IMDSv2** (`HttpTokens: required`).
-- **No SSH ingress** is created. Gateway administration is via **SSM Session
-  Manager** (`AmazonSSMManagedInstanceCore`).
-- The API reaches the gateway daemon on private port `50051` only, and the daemon
-  secret is never written into parameters.
-
-## C2.1 Zero-domain & HTTPS options
-
-- **Recommended production:** supply `CertificateArn` (an ACM certificate) **and**
-  a matching `CustomDomainName` (for example `vpn.example.com`). The ALB then runs
-  an HTTPS listener (`AlbHttpsListener`, TLS 1.3 policy) and the `PortalUrl`
-  output is `https://<CustomDomainName>`.
-- **HTTP-only dev:** leave **both** empty. The ALB runs the HTTP dev listener
-  (`AlbHttpDevListener`) and `PortalUrl` is `http://<ALB-DNS>`. Because that is a
-  plain `http://` origin, Chromium PNA may block the agent call. Use SSH/SSM port
-  forwarding, or front the ALB with a distribution - see the next bullet.
-- **Zero-domain TLS via CloudFront:** place an **AWS CloudFront distribution** in
-  front of the ALB. CloudFront serves `https://<distribution>.cloudfront.net`,
-  giving you a trusted TLS origin with no domain and no certificate you manage,
-  so Chromium PNA allows `127.0.0.1:47821`.
-
-## C2.2 Step 1 - Prepare `parameters.json`
-
-```sh
+```bash
 cp deploy/aws-managed/parameters.example.json deploy/aws-managed/parameters.json
 ```
 
-Edit `parameters.json` and replace `<YOUR_PUBLIC_IP>/32` in **both**
-`AllowedWebCidr` and `AllowedWireGuardCidr` with your real public/office CIDR.
-Do **not** leave the `203.0.113.0/24` example value in a live account. Optionally
-set `CertificateArn` and `CustomDomainName` for HTTPS. Keep `ApiDesiredCount=0`
-and `PortalDesiredCount=0` for now. The defaults also use
-`DBInstanceClass=db.t4g.micro`, `GatewayInstanceType=t4g.micro`, and the Ubuntu
-24.04 arm64 SSM AMI path.
+Edit `parameters.json`. Set `AllowedWebCidr` to your laptop's public IP (for example `203.0.113.5/32`), and set `AllowedWireGuardCidr` to a range that covers your clients. Leave `CertificateArn` empty for HTTP-only dev. Leave `WgServerPublicKey` empty for now. The README's parameter table explains each value.
 
-## C2.3 Step 2 - Validate and create the stack
+**Checkpoint:** `parameters.json` exists locally and is not committed to version control.
 
-```sh
-aws cloudformation validate-template \
-  --template-body file://deploy/aws-managed/template.yaml
-
-aws cloudformation create-stack \
-  --stack-name mango-vpn-managed \
-  --template-body file://deploy/aws-managed/template.yaml \
-  --parameters file://deploy/aws-managed/parameters.json \
-  --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM
-
-aws cloudformation wait stack-create-complete --stack-name mango-vpn-managed
-```
-
-> `create-stack` takes the JSON array format used by `parameters.example.json`;
-> `deploy` uses `Key=Value` overrides instead.
-
-Collect the outputs you will need:
-
-```sh
-aws cloudformation describe-stacks --stack-name mango-vpn-managed \
-  --query 'Stacks[0].Outputs' --output table
-```
-
-**What you should see:** Outputs including `PortalUrl`, `AlbDnsName`,
-`ApiEcrRepository`, `PortalEcrRepository`, `DaemonEcrRepository`,
-`EcsClusterName`, `WireGuardGatewayInstanceId`, `WireGuardGatewayPublicIp`,
-`WireGuardKeySecretArn`, and `TotpEncryptionSecretArn`.
-
-## C2.4 Step 3 - Build and push the three images
-
-`api` and `portal` are `linux/amd64` for Fargate; `vpn-daemon` is `linux/arm64`
-to match the default `t4g.micro` gateway (use `linux/amd64` if you switch to a
-`t3.micro` gateway).
-
-```sh
-REGION=$(aws configure get region)
-ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
-
-API_REPO=$(aws cloudformation describe-stacks --stack-name mango-vpn-managed \
-  --query 'Stacks[0].Outputs[?OutputKey==`ApiEcrRepository`].OutputValue' --output text)
-PORTAL_REPO=$(aws cloudformation describe-stacks --stack-name mango-vpn-managed \
-  --query 'Stacks[0].Outputs[?OutputKey==`PortalEcrRepository`].OutputValue' --output text)
-DAEMON_REPO=$(aws cloudformation describe-stacks --stack-name mango-vpn-managed \
-  --query 'Stacks[0].Outputs[?OutputKey==`DaemonEcrRepository`].OutputValue' --output text)
-
-aws ecr get-login-password --region "$REGION" \
-  | docker login --username AWS --password-stdin "$ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com"
-
-docker buildx build --platform linux/amd64 -f Sobree/api/Dockerfile        -t "$API_REPO:latest"    --push .
-docker buildx build --platform linux/amd64 -f Rain/portal/Dockerfile      -t "$PORTAL_REPO:latest" --push .
-docker buildx build --platform linux/arm64 -f Sobree/vpn-daemon/Dockerfile -t "$DAEMON_REPO:latest" --push .
-```
-
-**What you should see:** Three successful pushes to the three stack
-repositories.
-
-## C2.5 Step 4 - Populate secrets and start the WireGuard gateway
-
-The stack auto-generates the RDS master, JWT, refresh, and daemon secrets. You
-must populate the 64-hex **TOTP** key:
-
-```sh
-TOTP_ARN=$(aws cloudformation describe-stacks --stack-name mango-vpn-managed \
-  --query 'Stacks[0].Outputs[?OutputKey==`TotpEncryptionSecretArn`].OutputValue' --output text)
-TOTP_KEY=$(openssl rand -hex 32)
-aws secretsmanager put-secret-value --secret-id "$TOTP_ARN" --secret-string "$TOTP_KEY"
-unset TOTP_KEY
-```
-
-Now connect to the gateway instance via **SSM Session Manager** (no open port 22)
-and initialize the WireGuard keypair into its secret, then start the daemon:
-
-```sh
-GW_ID=$(aws cloudformation describe-stacks --stack-name mango-vpn-managed \
-  --query 'Stacks[0].Outputs[?OutputKey==`WireGuardGatewayInstanceId`].OutputValue' --output text)
-WG_SECRET_ARN=$(aws cloudformation describe-stacks --stack-name mango-vpn-managed \
-  --query 'Stacks[0].Outputs[?OutputKey==`WireGuardKeySecretArn`].OutputValue' --output text)
-echo "GW_ID=$GW_ID WG_SECRET_ARN=$WG_SECRET_ARN"
-
-aws ssm start-session --target "$GW_ID"
-```
-
-Inside the SSM session on the gateway instance:
-
-```sh
-PRIVATE_KEY=$(wg genkey)
-PUBLIC_KEY=$(printf '%s' "$PRIVATE_KEY" | wg pubkey)
-aws secretsmanager put-secret-value --region "<AWS_REGION>" --secret-id "<WG_SECRET_ARN>" \
-  --secret-string "$(jq -cn --arg privateKey "$PRIVATE_KEY" --arg publicKey "$PUBLIC_KEY" \
-    '{privateKey:$privateKey,publicKey:$publicKey}')"
-unset PRIVATE_KEY
-sudo /usr/local/bin/mango-gateway-start.sh
-docker ps && sudo wg show
-```
-
-**What you should see:** The `mango-vpn-daemon` container is up and `wg show`
-lists interface `wg0`. Until `WireGuardKeySecret` holds a real key, the startup
-script detects the placeholder and skips the daemon start instead of failing.
-
-## C2.6 Step 5 - Scale the ECS services and seed the first ADMIN
-
-Scale both services to `1`:
-
-```sh
-aws cloudformation update-stack \
-  --stack-name mango-vpn-managed \
-  --use-previous-template \
-  --parameters \
-    ParameterKey=AllowedWebCidr,UsePreviousValue=true \
-    ParameterKey=AllowedWireGuardCidr,UsePreviousValue=true \
-    ParameterKey=CertificateArn,UsePreviousValue=true \
-    ParameterKey=CustomDomainName,UsePreviousValue=true \
-    ParameterKey=EnableNatGateway,UsePreviousValue=true \
-    ParameterKey=ApiDesiredCount,ParameterValue=1 \
-    ParameterKey=PortalDesiredCount,ParameterValue=1 \
-    ParameterKey=ApiImageTag,UsePreviousValue=true \
-    ParameterKey=PortalImageTag,UsePreviousValue=true \
-    ParameterKey=DaemonImageTag,UsePreviousValue=true \
-    ParameterKey=DBInstanceClass,UsePreviousValue=true \
-    ParameterKey=GatewayInstanceType,UsePreviousValue=true \
-    ParameterKey=UbuntuAmiId,UsePreviousValue=true \
-    ParameterKey=WgListenPort,UsePreviousValue=true \
-  --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM
-
-aws ecs wait services-stable --cluster mango-vpn-managed-ecs \
-  --services mango-vpn-managed-api mango-vpn-managed-portal
-```
-
-Once `ApiService` is running, seed the initial `ADMIN` via **ECS Exec** (again, no
-public database port):
-
-```sh
-TASK_ARN=$(aws ecs list-tasks --cluster mango-vpn-managed-ecs \
-  --service-name mango-vpn-managed-api --query 'taskArns[0]' --output text)
-aws ecs execute-command --cluster mango-vpn-managed-ecs \
-  --task "$TASK_ARN" --container api --interactive --command "/bin/sh"
-```
-
-Inside the container shell:
-
-```sh
-export DATABASE_URL="postgresql://mango:${DB_PASSWORD}@${DB_HOST}:5432/mangovpn?schema=public"
-SEED_ADMIN_USERNAME=admin SEED_ADMIN_PASSWORD='<Choose-12+-Char-Password>' node Rain/admin/dist/seed.js
-```
-
-**What you should see:** `Seeded roles [ADMIN, STAFF, CLIENT] and ADMIN user
-"admin".` (`DB_PASSWORD` and `DB_HOST` are injected into the task environment by
-the template.)
-
-## C2.7 Step 6 - Connect the laptop agent and verify
-
-Read `PortalUrl` from the outputs, then run the agent on your own machine:
-
-**Windows (Administrator PowerShell):**
-
-```powershell
-$env:AGENT_LISTEN_ADDR="127.0.0.1:47821"
-$env:AGENT_ALLOWED_ORIGINS="<PortalUrl>"
-$env:AGENT_PAIRING_TOKEN="managed-demo-pairing-token-01"
-$env:API_URL="<PortalUrl>"
-cd <path-to>\Mango_VPN_Trainee\Sobree\agent-windows
-go run .
-```
-
-**Linux (Bash):**
+## C2.2 Deploy the stack
 
 ```bash
-export AGENT_LISTEN_ADDR="127.0.0.1:47821"
-export AGENT_ALLOWED_ORIGINS="<PortalUrl>"
-export AGENT_PAIRING_TOKEN="managed-demo-pairing-token-01"
-export API_URL="<PortalUrl>"
-cd <path-to>/Mango_VPN_Trainee/Sobree/agent-windows
-sudo -E "$(command -v go)" run .
+aws cloudformation create-stack \
+  --region <AWS_REGION> \
+  --stack-name mango-vpn-prod \
+  --template-body file://deploy/aws-managed/template.yaml \
+  --parameters file://deploy/aws-managed/parameters.json \
+  --capabilities CAPABILITY_IAM
+
+aws cloudformation wait stack-create-complete --region <AWS_REGION> --stack-name mango-vpn-prod
 ```
 
-Sign in at `PortalUrl`, enroll TOTP, pair with the token, and connect. Then verify
-on the gateway through SSM:
+The first deploy takes roughly 15 to 25 minutes. When it finishes, list the outputs. You will need `ApiEcrRepoUri`, `PortalEcrRepoUri`, `VpnDaemonEcrRepoUri`, `AlbDnsName`, `WireGuardGatewayInstanceId`, `WireGuardKeySecretArn`, `DatabaseUrlSecretArn`, `TotpEncryptionSecretArn`, `ApiServiceName`, `PortalServiceName`, and `EcsClusterName`:
 
-```sh
-# Inside the SSM session on the gateway instance:
-sudo wg show
-sudo nft list table inet mango_vpn
+```bash
+aws cloudformation describe-stacks --region <AWS_REGION> --stack-name mango-vpn-prod \
+  --query 'Stacks[0].Outputs[].[OutputKey,OutputValue]' --output table
 ```
 
-**What you should see:** `wg show` lists the client peer; `nft` shows the
-`inet mango_vpn` table with the role-based rules. Use `<PortalUrl>` exactly as the
-agent origin allowlist - do not use a wildcard.
+**Checkpoint:** The stack status is `CREATE_COMPLETE`, and the outputs table lists the ECR URIs and the gateway instance ID.
 
-## C2.8 AWS cost & teardown checklist
+## C2.3 Fill in the secrets
 
-Ongoing costs to watch: **NAT Gateway**, **RDS PostgreSQL**, **Fargate tasks**,
-the **gateway EC2 instance**, **Elastic IPs**, **CloudWatch Logs**, and **ECR
-storage**. RDS, ECR repositories, and CloudWatch log groups use
-`DeletionPolicy: Retain` / `Snapshot`, so they survive stack deletion and must be
-cleaned up separately once verified.
+Two secrets are placeholders you must fill in. Never print their values to the terminal or paste them into shell history.
 
-```sh
-aws cloudformation delete-stack --stack-name mango-vpn-managed
-aws cloudformation wait stack-delete-complete --stack-name mango-vpn-managed
+**TOTP encryption key.** Write a fresh 64-character hex key from a temporary file, then delete the file:
 
-# Retained ECR repositories. Read the real names from the stack outputs, then:
-#   API_REPO_NAME=$(aws cloudformation describe-stacks --stack-name mango-vpn-managed \
-#     --query 'Stacks[0].Outputs[?OutputKey==`ApiEcrRepository`].OutputValue' --output text | cut -d/ -f2)
-aws ecr delete-repository --repository-name "<api-repo-name>"    --force
-aws ecr delete-repository --repository-name "<portal-repo-name>" --force
-aws ecr delete-repository --repository-name "<daemon-repo-name>" --force
-
-# Retained RDS snapshots and log groups:
-aws rds describe-db-snapshots --snapshot-type manual \
-  --query 'DBSnapshots[?contains(DBSnapshotIdentifier, `mango-vpn-managed`)].DBSnapshotIdentifier' --output text
-aws logs describe-log-groups \
-  --log-group-name-prefix "/mango/mango-vpn-managed" --query 'logGroups[].logGroupName' --output text
-
-# Confirm no Elastic IPs are left unassociated:
-aws ec2 describe-addresses \
-  --query 'Addresses[?AssociationId==null].[PublicIp,AllocationId]' --output text
+```bash
+umask 077
+jq -n --arg k "$(openssl rand -hex 32)" '{key:$k}' > /tmp/totp-secret.json
+aws secretsmanager put-secret-value --region <AWS_REGION> \
+  --secret-id <TotpEncryptionSecretArn> \
+  --secret-string file:///tmp/totp-secret.json
+shred -u /tmp/totp-secret.json
 ```
 
-Delete the RDS snapshots and log groups you no longer need, and **release any
-unassociated Elastic IPs**, so nothing keeps billing after the demo.
+**Database URL.** Open `DbMasterSecret` in the AWS Management Console, choose **Retrieve secret value**, and copy the `password` field. Then open `DatabaseUrlSecret`, choose **Edit**, and set the value to:
 
----
+```json
+{"url":"postgresql://mango:<DB_PASSWORD>@<RDS_ENDPOINT>:5432/mangovpn?schema=public"}
+```
 
-← Previous: [Track B: GNS3 Mock Cloud](02-track-b-gns3-mock-cloud.md) | 📚 [Tutorial Index](../../TUTORIAL.md) | Next: [Testing Playbook](04-testing-playbook.md) →
+`<RDS_ENDPOINT>` is the `RdsEndpoint` output. If the password contains `:`, `#`, `%`, or `?`, percent-encode those characters in the URL.
+
+**Checkpoint:** Both secrets hold the expected shape. The WireGuard key secret is still a placeholder until C2.5.
+
+## C2.4 Build and push the three images
+
+Log in to ECR, then build from the repository root. Build for `linux/amd64` for the API and portal, because the template does not set a Fargate runtime platform. Build for `linux/arm64` for the VPN daemon, because the gateway is arm64:
+
+```bash
+ECR=<ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com
+aws ecr get-login-password --region <AWS_REGION> | docker login --username AWS --password-stdin $ECR
+
+docker buildx build --platform linux/amd64 -f Sobree/api/Dockerfile \
+  -t $ECR/mango-vpn-prod-api:latest --push .
+
+docker buildx build --platform linux/amd64 -f Rain/portal/Dockerfile \
+  --build-arg VITE_API_URL=http://<AlbDnsName> \
+  -t $ECR/mango-vpn-prod-portal:latest --push .
+
+docker buildx build --platform linux/arm64 -f Sobree/vpn-daemon/Dockerfile \
+  -t $ECR/mango-vpn-prod-vpn-daemon:latest --push .
+```
+
+`VITE_API_URL` takes the ALB origin only, with no `/api` suffix. Use `https://` if you set `CertificateArn`.
+
+**Checkpoint:** The three repositories each list a `latest` image.
+
+## C2.5 Start the WireGuard gateway
+
+Open a shell on the gateway through Session Manager. The template does not open SSH:
+
+```bash
+aws ssm start-session --region <AWS_REGION> --target <WireGuardGatewayInstanceId>
+```
+
+On the gateway, generate the keypair. Keep the private key in a file with restricted permissions:
+
+```bash
+umask 077
+wg genkey > /tmp/wg.key
+wg pubkey < /tmp/wg.key
+```
+
+The last command prints the **public key**. Keep it for the next step.
+
+Store the private key in `WireGuardKeySecret`, then shred the temporary files. Replace the placeholders with your Region and the `WireGuardKeySecretArn` output:
+
+```bash
+jq -Rn --arg k "$(cat /tmp/wg.key)" '{privateKey:$k}' > /tmp/wg-secret.json
+aws secretsmanager put-secret-value --region <AWS_REGION> \
+  --secret-id <WireGuardKeySecretArn> --secret-string file:///tmp/wg-secret.json
+shred -u /tmp/wg.key /tmp/wg-secret.json
+```
+
+Start the daemon. The script pulls the `vpn-daemon` image, loads the secrets into tmpfs, and starts the container:
+
+```bash
+sudo /opt/mango-gateway/start-daemon.sh
+sudo docker exec mango-vpn-daemon wg show
+```
+
+`wg show` lists `wg0` with the public key you generated. Next, on your admin machine, put that public key into `WgServerPublicKey` in `parameters.json`, and update the stack with `--use-previous-template`:
+
+```bash
+aws cloudformation update-stack --region <AWS_REGION> --stack-name mango-vpn-prod \
+  --use-previous-template --parameters file://deploy/aws-managed/parameters.json \
+  --capabilities CAPABILITY_IAM
+aws cloudformation wait stack-update-complete --region <AWS_REGION> --stack-name mango-vpn-prod
+```
+
+**Checkpoint:** `wg show` lists `wg0`, and the stack has the public key in `WgServerPublicKey`. Do this before you scale the API.
+
+## C2.6 Start the API, seed the admin, start the portal
+
+Scale the API to one task. Its container runs database migrations on start:
+
+```bash
+aws ecs update-service --region <AWS_REGION> --cluster <EcsClusterName> --service <ApiServiceName> --desired-count 1
+aws ecs wait services-stable --region <AWS_REGION> --cluster <EcsClusterName> --services <ApiServiceName>
+curl -s http://<AlbDnsName>/health
+```
+
+Seed the first admin with a one-off Fargate task. The step-by-step command, including how it avoids writing the password to shell history, is in the README under **Seed the first admin**. Then scale the portal:
+
+```bash
+aws ecs update-service --region <AWS_REGION> --cluster <EcsClusterName> --service <PortalServiceName> --desired-count 1
+aws ecs wait services-stable --region <AWS_REGION> --cluster <EcsClusterName> --services <PortalServiceName>
+```
+
+**Checkpoint:** `curl` returns a healthy response from the API, the seed task exits successfully, and the portal loads at `http://<AlbDnsName>`.
+
+## C2.7 Connect and verify
+
+1. Open `http://<AlbDnsName>` (or `https://` with a certificate) from the IP range you allowed in `AllowedWebCidr`.
+2. Sign in as the seeded admin and finish TOTP enrollment.
+3. On your Windows laptop, run the Go agent from `Sobree/agent-windows`, and connect through the portal. The agent receives a one-time connect ticket.
+4. On the gateway, confirm the peer appears:
+
+   ```bash
+   sudo docker exec mango-vpn-daemon wg show
+   sudo docker exec mango-vpn-daemon nft list table inet mango_vpn
+   ```
+
+The gateway shows the peer and its allowed IP. A real tunnel exists only when the agent is running on your laptop and the WireGuard handshake completes.
+
+## C2.8 Costs and cleanup
+
+The stack bills for the NAT gateway, the ALB, the gateway instance and its Elastic IP, RDS, ECS tasks, ECR storage, and Secrets Manager. Check current prices in the AWS Pricing Calculator.
+
+To tear the stack down, follow [Cleanup and Stack Deletion](../../deploy/aws-managed/README.md#cleanup-and-stack-deletion) in the README. The order matters: scale the services to zero, delete the ECR images (the template does not set `EmptyOnDelete`), then delete the stack. RDS keeps a final snapshot.
