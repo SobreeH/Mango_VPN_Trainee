@@ -42,5 +42,13 @@
   {
     "ParameterKey": "EnableNatGateway",
     "ParameterValue": "true"
+  },
+  {
+    "ParameterKey": "WgServerPublicKey",
+    "ParameterValue": ""
+  },
+  {
+    "ParameterKey": "WgDns",
+    "ParameterValue": "1.1.1.1"
   }
 ]
