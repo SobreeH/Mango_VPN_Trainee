@@ -1,7 +1,17 @@
 #!/bin/sh
 set -eu
 
-db_host=${DB_HOST:-10.50.10.20}
+if [ -n "${NODE_IP:-}" ]; then
+  for _ in $(seq 1 20); do ip link show eth0 >/dev/null 2>&1 && break; sleep 1; done
+  ip link set up dev eth0; ip addr replace "$NODE_IP" dev eth0
+  [ -z "${NODE_GW:-}" ] || ip route replace default via "$NODE_GW" dev eth0
+fi
+if [ -n "${EXTRA_ROUTES:-}" ]; then
+  oldifs=$IFS; IFS=';,'; set -- $EXTRA_ROUTES; IFS=$oldifs
+  for route; do [ -n "$route" ] && ip route replace $route; done
+fi
+
+db_host=${DB_HOST:-10.50.10.13}
 db_port=${DB_PORT:-5432}
 if [ -n "${DATABASE_URL:-}" ]; then
   db_target=$(node -e 'const u = new URL(process.argv[1]); process.stdout.write(`${u.hostname}:${u.port || "5432"}`)' "$DATABASE_URL")
@@ -29,5 +39,10 @@ while :; do
   attempt=$((attempt + 1))
   sleep 3
 done
+
+if [ "${SEED_ON_BOOT:-false}" = true ]; then
+  node Rain/admin/dist/seed.js
+  node Rain/admin/dist/seed-test-targets.js
+fi
 
 exec node Sobree/api/dist/server.js

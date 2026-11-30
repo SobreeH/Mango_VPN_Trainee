@@ -1,5 +1,6 @@
 services:
   postgres:
+    container_name: mango-b1-postgres
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
@@ -19,6 +20,7 @@ services:
       - mango-gns3-net
 
   vpn-gateway:
+    container_name: mango-b1-vpn-gateway
     build:
       context: ../..
       dockerfile: Sobree/vpn-daemon/Dockerfile
@@ -35,10 +37,6 @@ services:
       WG_LISTEN_PORT: ${WG_LISTEN_PORT:-51820}
       WG_GATEWAY_CIDR: ${WG_GATEWAY_CIDR:-10.13.13.1/24}
       WG_PRIVATE_KEY: ${WG_PRIVATE_KEY:?Set WG_PRIVATE_KEY}
-      FORTIGATE_API_URL: ${FORTIGATE_API_URL:-}
-      FORTIGATE_API_TOKEN: ${FORTIGATE_API_TOKEN:-}
-      CISCO_API_URL: ${CISCO_API_URL:-}
-      CISCO_API_TOKEN: ${CISCO_API_TOKEN:-}
     ports:
       - "${WG_LISTEN_PORT:-51820}:51820/udp"
     entrypoint: ["/bin/sh", "-c"]
@@ -60,6 +58,7 @@ services:
         ipv4_address: 172.29.0.10
 
   api:
+    container_name: mango-b1-api
     build:
       context: ../..
       dockerfile: Sobree/api/Dockerfile
@@ -77,6 +76,8 @@ services:
       WG_SERVER_ENDPOINT: ${WG_SERVER_ENDPOINT:-203.0.113.10:51820}
       WG_DNS: ${WG_DNS:-1.1.1.1}
       CORS_ORIGIN: ${CORS_ORIGIN:-https://vpn.mango.lab}
+      SEED_ADMIN_USERNAME: ${SEED_ADMIN_USERNAME:-admin}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?Set SEED_ADMIN_PASSWORD}
     depends_on:
       postgres:
         condition: service_healthy
@@ -92,6 +93,7 @@ services:
       - mango-gns3-net
 
   portal:
+    container_name: mango-b1-portal
     build:
       context: ../..
       dockerfile: Rain/portal/Dockerfile
@@ -106,6 +108,7 @@ services:
       - mango-gns3-net
 
   caddy:
+    container_name: mango-b1-caddy
     image: caddy:2.8-alpine
     restart: unless-stopped
     ports:
@@ -114,8 +117,9 @@ services:
       - "443:443/udp"
     volumes:
       - ./Caddyfile.gns3:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
+      - ./.local/lab-server.crt:/etc/caddy/certs/lab-server.crt:ro
+      - ./.local/lab-server.key:/etc/caddy/certs/lab-server.key:ro
+      - ./.local/lab-setup:/srv/lab-setup:ro
     depends_on:
       - api
       - portal
@@ -124,8 +128,6 @@ services:
 
 volumes:
   postgres_data:
-  caddy_data:
-  caddy_config:
 
 networks:
   mango-gns3-net:

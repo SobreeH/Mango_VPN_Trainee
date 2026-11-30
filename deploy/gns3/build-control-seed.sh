@@ -128,7 +128,7 @@ network:
       addresses: [203.0.113.10/24]
       optional: true
       routes:
-        - to: 192.168.50.0/24
+        - to: default
           via: 203.0.113.1
     ${nic1}:
       addresses: [172.28.0.2/24]
@@ -154,7 +154,7 @@ C1_PKGS='  - git
   - nodejs
   - npm'
 
-make_seed ubuntu-control-c1-seed.iso ubuntu-control "$C1_BOOTCMD" "$C1_PKGS"
+make_seed cloud-ec2-b1-seed.iso cloud-ec2-server "$C1_BOOTCMD" "$C1_PKGS"
 
 C2_BOOTCMD='set -eu
 nics=$(for d in /sys/class/net/*; do
@@ -174,6 +174,8 @@ network:
       addresses: [10.50.1.20/24]
       optional: true
       routes:
+        - to: 203.0.113.0/24
+          via: 10.50.1.1
         - to: 10.50.0.0/16
           via: 10.50.1.1
         - to: 10.99.0.0/24
@@ -181,8 +183,6 @@ network:
         - to: 10.20.0.0/16
           via: 10.50.1.1
         - to: 10.30.0.0/24
-          via: 10.50.1.1
-        - to: 192.168.50.0/24
           via: 10.50.1.1
     ${nic1}:
       dhcp4: true
@@ -198,6 +198,7 @@ C2_COMPOSE_FILE="$(mktemp)"
 cat >"$C2_COMPOSE_FILE" <<'YAML'
 services:
   vpn-gateway:
+    container_name: mango-b2-vpn-gateway
     image: mango-gns3-gateway:local
     restart: unless-stopped
     env_file: /opt/mango-gateway/.env
@@ -230,7 +231,7 @@ C2_EXTRA="  - path: /opt/mango-gateway/docker-compose.yml
     content: |
 $(sed 's/^/      /' "$C2_COMPOSE_FILE")"
 
-make_seed ec2-wg-gateway-c2-seed.iso ec2-wg-gateway "$C2_BOOTCMD" "" "$C2_EXTRA"
+make_seed ec2-wg-gateway-b2-seed.iso ec2-wg-gateway "$C2_BOOTCMD" "" "$C2_EXTRA"
 rm -f "$C2_COMPOSE_FILE"
 
 echo "Created $DISK and both seed ISOs in $QEMU_DIR"

@@ -1,10 +1,28 @@
-vpn.mango.lab {
-  tls internal
+:80 {
+  @setup path /lab-setup /lab-setup/*
+  handle @setup {
+    root * /srv
+    file_server
+  }
+  handle {
+    redir https://vpn.mango.lab{uri} permanent
+  }
+}
+
+vpn.mango.lab:443 {
+  tls /etc/caddy/certs/lab-server.crt /etc/caddy/certs/lab-server.key
+
+  @setup path /lab-setup /lab-setup/*
+  handle @setup {
+    root * /srv
+    file_server
+  }
 
   @api path /api/* /health
   handle @api {
     reverse_proxy api:4000
   }
+
   handle {
     reverse_proxy portal:3000
   }
