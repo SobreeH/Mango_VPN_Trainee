@@ -35,6 +35,8 @@ The complete reference, including every address, script flag, and container name
 - **Cloud side**: Lab 1 is one Linux server running Docker Compose. Lab 2 is a VPC with an ALB, a WireGuard gateway, ECS-style API and portal nodes, and an RDS-style Postgres node.
 - **Zones**: `target-admin` (`10.99.0.10`), `target-staff` (`10.20.0.10`), and `target-client` (`10.30.0.10`) behind `vpc-router`.
 
+The routers (`isp-a-router`, `isp-b-router`, `vpc-router`, and Lab 2's `aws-igw`) run **MikroTik CHR** (RouterOS 7). Each one is configured from a checked-in `.rsc` file in `deploy/gns3/mikrotik/`.
+
 Each role has one desktop per operating system, on different ISPs:
 
 | Role | Windows desktop | Linux desktop |
@@ -50,6 +52,7 @@ The ISP routers resolve `vpn.mango.lab`, `admin.internal.mango.lab`, `staff.inte
 - A Linux host with GNS3 Server and GUI, Docker, QEMU/KVM, `xorriso`, `qemu-img`, `ssh-keygen`, `openssl`, and `rsync`.
 - The GNS3 built-in templates `Cloud`, `Ethernet switch`, and `NAT`.
 - An Ubuntu 24.04 cloud image at `~/GNS3/images/QEMU/ubuntu-24.04-cloudimg-amd64.qcow2`.
+- A **MikroTik CHR** QEMU template in GNS3 (`mikrotik-chr-*.qcow2`, with 4 `virtio-net-pci` adapters). The provisioner finds it by name, matching `mikrotik` or `chr`. Pass `--mikrotik-template` if auto-discovery fails.
 - Six desktop QEMU templates in GNS3: Windows 11 (`tiny11-lite`), Windows 10 (`Windows 10 Edu/Pro`), Debian 13.7 Desktop, Lubuntu 26.04 Desktop, and Linux Mint 22.3 Cinnamon. The provisioner finds them by name. Pass the matching override flag if auto-discovery fails.
 - Root access on the host for `host-pseudo-isp.sh`.
 
@@ -57,7 +60,7 @@ The ISP routers resolve `vpn.mango.lab`, `admin.internal.mango.lab`, `staff.inte
 
 Run these from the repository root, in this order:
 
-1. **Build the images.** `./deploy/gns3/build-images.sh` builds the nine `:local` images. It also builds the lab assets if they are missing.
+1. **Build the images.** `./deploy/gns3/build-images.sh` builds the eight `:local` images. It also builds the lab assets if they are missing.
 2. **Build the lab assets.** `./deploy/gns3/build-lab-assets.sh` creates the lab root CA, the `vpn.mango.lab` certificate, and the `lab-setup/` bundle with the agent binaries and bootstrap scripts.
 3. **Build the cloud seeds.** `./deploy/gns3/build-control-seed.sh` builds the cloud VM seed ISOs, the lab disk, and the SSH key used by `sync-lab.sh`.
 4. **Bring up the pseudo-ISP.** `sudo ./deploy/gns3/host-pseudo-isp.sh up`, then `sudo ./deploy/gns3/host-pseudo-isp.sh status`. This gives the host the `203.0.113.1/24` address on `virbr-gns3`, creates the `mango-inet0` TAP, and sets up NAT for the lab.
@@ -70,7 +73,9 @@ Run these from the repository root, in this order:
 
    For Lab 2, use `--lab b2` and `./deploy/gns3/sync-lab.sh b2`. Lab 2's `ecs-api` node seeds itself on boot, so `sync-lab.sh b2` does not run a seed step.
 
-   If auto-discovery picks the wrong desktop template, pass its override flag, for example `--lubuntu-template "Lubuntu 26.04 Desktop"`. The flags are `--win11-template`, `--win10-template`, `--debian-template`, `--lubuntu-template`, and `--mint-template`.
+   If auto-discovery picks the wrong desktop template, pass its override flag, for example `--lubuntu-template "Lubuntu 26.04 Desktop"`. The flags are `--win11-template`, `--win10-template`, `--debian-template`, `--lubuntu-template`, and `--mint-template`. Use `--mikrotik-template` alongside them if auto-discovery picks the wrong CHR template.
+
+   The provisioner also configures the MikroTik CHR routers over each router's GNS3 telnet console. On first boot it completes the license and password setup, using `mikrotik_admin_password` from `deploy/gns3/.local/lab-secrets.json`. It then pushes each router's `.rsc` file, checks the identity and addresses, and disables the unused IP services. If you pass neither `--start-core` nor `--start-clients`, it stops the routers and closes the project afterward, so the saved configs are ready for a later GUI start. To re-apply the `.rsc` files to an existing lab, run `python3 deploy/gns3/provision-gns3-lab.py --lab <b1|b2> --configure-routers`.
 
 6. **Start the nodes.** `--start-core` starts the routers and cloud nodes, and `--start-clients` starts all six desktops.
 
@@ -81,6 +86,8 @@ On a fresh build the provisioner reports `18 nodes, 17 links` for Lab 1 and `25 
 ## 5. Bootstrap the client desktops
 
 On each desktop, run the command for its operating system.
+
+> **MikroTik CHR Free license:** the unlicensed CHR Free tier limits each router interface to 1 Mbps. That is enough for every PoC test in this chapter, but the agent download (about 10 MB) takes roughly one minute at that speed.
 
 **Windows desktops** (`admin-win11`, `staff-win10`, `client-win11`). Open **PowerShell as Administrator** and run:
 
@@ -167,7 +174,7 @@ To tear down:
 1. Stop the GNS3 project.
 2. Remove the pseudo-ISP: `sudo ./deploy/gns3/host-pseudo-isp.sh down`.
 
-Generated secrets and keys remain in `deploy/gns3/.local/`. Delete that directory when you no longer need the lab. It holds the lab CA key, the seed admin password, and the WireGuard keys.
+Generated secrets and keys remain in `deploy/gns3/.local/`. Delete that directory when you no longer need the lab. It holds the lab CA key, the seed admin password, the MikroTik admin password (`mikrotik_admin_password`), and the WireGuard keys.
 
 For the troubleshooting table and the full shutdown steps, see [chapter 05](05-troubleshooting-and-reference.md#track-b-gns3).
 

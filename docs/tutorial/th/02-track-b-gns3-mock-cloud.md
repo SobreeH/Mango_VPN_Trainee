@@ -35,6 +35,8 @@ Track B รันเส้นทางการเข้าถึงระยะ
 - **ฝั่ง Cloud**: Lab 1 เป็นเซิร์ฟเวอร์ Linux หนึ่งเครื่องที่รัน Docker Compose Lab 2 เป็น VPC ที่มี ALB, WireGuard gateway, โหนด API และ portal แบบ ECS และโหนด Postgres แบบ RDS
 - **โซน**: `target-admin` (`10.99.0.10`), `target-staff` (`10.20.0.10`) และ `target-client` (`10.30.0.10`) อยู่หลัง `vpc-router`
 
+เราเตอร์ (`isp-a-router`, `isp-b-router`, `vpc-router` และ `aws-igw` ของ Lab 2) รันด้วย **MikroTik CHR** (RouterOS 7) แต่ละตัวตั้งค่าจากไฟล์ `.rsc` ที่เก็บไว้ใน `deploy/gns3/mikrotik/`
+
 แต่ละบทบาทมีเดสก์ท็อปหนึ่งเครื่องต่อระบบปฏิบัติการ และอยู่คนละ ISP:
 
 | บทบาท | เดสก์ท็อป Windows | เดสก์ท็อป Linux |
@@ -50,6 +52,7 @@ Track B รันเส้นทางการเข้าถึงระยะ
 - เครื่อง Host ที่เป็น Linux พร้อม GNS3 Server และ GUI, Docker, QEMU/KVM, `xorriso`, `qemu-img`, `ssh-keygen`, `openssl` และ `rsync`
 - Template ที่มาพร้อม GNS3 ได้แก่ `Cloud`, `Ethernet switch` และ `NAT`
 - ไฟล์ cloud image ของ Ubuntu 24.04 ที่ `~/GNS3/images/QEMU/ubuntu-24.04-cloudimg-amd64.qcow2`
+- Template QEMU ของ **MikroTik CHR** ใน GNS3 (`mikrotik-chr-*.qcow2` มี adapter แบบ `virtio-net-pci` 4 ตัว) สคริปต์จัดเตรียมจะค้นหาด้วยชื่อที่มี `mikrotik` หรือ `chr` หากค้นหาไม่ได้ให้ส่ง `--mikrotik-template`
 - Template QEMU ของเดสก์ท็อปหกแบบใน GNS3 ได้แก่ Windows 11 (`tiny11-lite`), Windows 10 (`Windows 10 Edu/Pro`), Debian 13.7 Desktop, Lubuntu 26.04 Desktop และ Linux Mint 22.3 Cinnamon สคริปต์จัดเตรียมจะค้นหาด้วยชื่อ หากค้นหาไม่ได้ให้ใช้แฟล็กแทนที่ที่ตรงกัน
 - สิทธิ์ root บน Host สำหรับ `host-pseudo-isp.sh`
 
@@ -57,7 +60,7 @@ Track B รันเส้นทางการเข้าถึงระยะ
 
 รันคำสั่งเหล่านี้จากรากของ repository ตามลำดับ:
 
-1. **Build image** `./deploy/gns3/build-images.sh` จะ build image แท็ก `:local` ทั้งเก้าตัว และ build lab assets หากยังไม่มี
+1. **Build image** `./deploy/gns3/build-images.sh` จะ build image แท็ก `:local` ทั้งแปดตัว และ build lab assets หากยังไม่มี
 2. **Build lab assets** `./deploy/gns3/build-lab-assets.sh` สร้าง root CA ของ lab, ใบรับรอง `vpn.mango.lab` และชุด `lab-setup/` ที่มีไฟล์ agent และสคริปต์ bootstrap
 3. **Build seed ของ cloud** `./deploy/gns3/build-control-seed.sh` สร้าง seed ISO ของ cloud VM, ดิสก์ของ lab และ SSH key ที่ `sync-lab.sh` ใช้
 4. **เปิด pseudo-ISP** `sudo ./deploy/gns3/host-pseudo-isp.sh up` แล้วตามด้วย `sudo ./deploy/gns3/host-pseudo-isp.sh status` คำสั่งนี้ให้ Host มีที่อยู่ `203.0.113.1/24` บน `virbr-gns3`, สร้าง TAP `mango-inet0` และตั้ง NAT ให้ lab
@@ -70,7 +73,9 @@ Track B รันเส้นทางการเข้าถึงระยะ
 
    สำหรับ Lab 2 ให้ใช้ `--lab b2` และ `./deploy/gns3/sync-lab.sh b2` โหนด `ecs-api` ของ Lab 2 จะ seed ตัวเองตอนบูต จึงไม่มีขั้น seed ใน `sync-lab.sh b2`
 
-   หากการค้นหา template อัตโนมัติเลือกผิด ให้ส่งแฟล็กแทนที่ของ template นั้น เช่น `--lubuntu-template "Lubuntu 26.04 Desktop"` แฟล็กที่มีคือ `--win11-template`, `--win10-template`, `--debian-template`, `--lubuntu-template` และ `--mint-template`
+   หากการค้นหา template อัตโนมัติเลือกผิด ให้ส่งแฟล็กแทนที่ของ template นั้น เช่น `--lubuntu-template "Lubuntu 26.04 Desktop"` แฟล็กที่มีคือ `--win11-template`, `--win10-template`, `--debian-template`, `--lubuntu-template` และ `--mint-template` หากการค้นหา template CHR เลือกผิด ให้ใช้ `--mikrotik-template` ร่วมกับแฟล็กเหล่านี้
+
+   สคริปต์จัดเตรียมยังตั้งค่าเราเตอร์ MikroTik CHR ผ่าน telnet console ของ GNS3 ของแต่ละเราเตอร์ ในการบูตครั้งแรกจะทำขั้นตอน license และตั้งรหัสผ่านให้เสร็จ โดยใช้ `mikrotik_admin_password` จาก `deploy/gns3/.local/lab-secrets.json` จากนั้นส่งไฟล์ `.rsc` ของแต่ละเราเตอร์ ตรวจชื่อและที่อยู่ และปิดบริการ IP ที่ไม่ได้ใช้ หากไม่ได้ส่งทั้ง `--start-core` และ `--start-clients` สคริปต์จะหยุดเราเตอร์และปิดโปรเจกต์หลังจากนั้น เพื่อให้คอนฟิกที่บันทึกไว้พร้อมสำหรับการเริ่มครั้งถัดไปใน GUI หากต้องการใช้ไฟล์ `.rsc` ใหม่กับ lab ที่มีอยู่ ให้รัน `python3 deploy/gns3/provision-gns3-lab.py --lab <b1|b2> --configure-routers`
 
 6. **เริ่มโหนด** `--start-core` เริ่มเราเตอร์และโหนด cloud ส่วน `--start-clients` เริ่มเดสก์ท็อปทั้งหกเครื่อง
 
@@ -81,6 +86,8 @@ Track B รันเส้นทางการเข้าถึงระยะ
 ## 5. Bootstrap เดสก์ท็อปไคลเอนต์
 
 บนเดสก์ท็อปแต่ละเครื่อง ให้รันคำสั่งที่ตรงกับระบบปฏิบัติการ
+
+> **ไลเซนส์ MikroTik CHR Free:** CHR Free แบบไม่มีไลเซนส์จำกัดแต่ละ interface ของเราเตอร์ไว้ที่ 1 Mbps ซึ่งเพียงพอสำหรับทุกการทดสอบ PoC ในบทนี้ แต่การดาวน์โหลด agent (ประมาณ 10 MB) ใช้เวลาประมาณหนึ่งนาทีที่ความเร็วนี้
 
 **เดสก์ท็อป Windows** (`admin-win11`, `staff-win10`, `client-win11`) เปิด **PowerShell ในฐานะ Administrator** แล้วรัน:
 
@@ -167,7 +174,7 @@ docker exec mango-b1-vpn-gateway nft list table inet mango_vpn       # Lab 1
 1. หยุดโปรเจกต์ GNS3
 2. ถอด pseudo-ISP: `sudo ./deploy/gns3/host-pseudo-isp.sh down`
 
-Secret และ key ที่สร้างไว้ยังอยู่ใน `deploy/gns3/.local/` ลบโฟลเดอร์นั้นเมื่อคุณไม่ต้องการ lab แล้ว เพราะมี key ของ CA ของ lab, รหัสผ่าน admin ที่ seed ไว้ และ WireGuard key
+Secret และ key ที่สร้างไว้ยังอยู่ใน `deploy/gns3/.local/` ลบโฟลเดอร์นั้นเมื่อคุณไม่ต้องการ lab แล้ว เพราะมี key ของ CA ของ lab, รหัสผ่าน admin ที่ seed ไว้, รหัสผ่าน MikroTik admin (`mikrotik_admin_password`) และ WireGuard key
 
 สำหรับตารางแก้ไขปัญหาและขั้นตอนการปิดระบบแบบเต็ม ดู[บทที่ 05](05-troubleshooting-and-reference.md#track-b-gns3)
 
