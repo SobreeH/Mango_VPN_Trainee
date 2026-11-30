@@ -29,8 +29,8 @@ Use this chapter when a step in any track does not behave as its **What you shou
 | `wg-quick` reports `resolvconf: command not found` (Linux) | The generated config includes a `DNS =` line, and `wg-quick` needs a DNS manager to apply it. | Install a DNS manager such as `openresolv` (`sudo apt install -y openresolv`), or use `systemd-resolved`, then retry. |
 | `mango0` or `wg show mango0` shows no interface or no handshake (Track B) | The real agent may not be elevated, the WireGuard tool may be missing, or the gateway public key or endpoint may be wrong. | **Windows:** run Go in an Administrator PowerShell, install WireGuard for Windows, and verify `WG_PRIVATE_KEY`, `WG_SERVER_PUBLIC_KEY`, and `WG_SERVER_ENDPOINT` are aligned. **Linux:** run with `sudo -E`, check `sudo wg show mango0`, and confirm UDP `51820` is reachable. Read the Go agent's exact error in its terminal. |
 | Portal on a remote `http://` address cannot reach the agent | Browser Private Network Access blocks a non-local page from calling `127.0.0.1:47821`. | Use `http://localhost:3000` for local work, trust Caddy's internal CA for `https://vpn.mango.lab` in [chapter 02](02-track-b-gns3-mock-cloud.md), or serve Track C over HTTPS (`<IP>.sslip.io` / custom domain / ACM / SSH tunnel) per [chapter 03](03-track-c-cloud-deployment.md). |
-| GNS3 clients bypass VPN or reach targets before connecting (Track B) | The WAN router mistakenly has static routes for `10.13.13.0/24` or `10.99/10.20/10.30`. | Re-run `deploy/gns3/setup-wan-router.sh` and confirm `ip route` on the WAN router only knows `192.168.50.0/24` and `203.0.113.0/24`. |
-| GNS3 targets time out even after WireGuard connects (Track B) | Missing return route on the VPC Private Router or Ubuntu control-plane VM, or `nft` `forward` dropped the flow. | Confirm `10.13.13.0/24 via 172.28.0.2` on the Private Router (`setup-private-router.sh`), `10.99/10.20/10.30 via 172.28.0.1` on the Ubuntu VM, and inspect `nft list table inet mango_vpn` inside `vpn-gateway`. |
+| Clients reach zone targets before connecting (Track B) | An ISP router has a route to a private zone, or the lab was started from an old project. | Check the ISP routers' routes. They should hold only their LAN and default routes, with no `10.13.13.0/24`, `10.99.0.0/24`, `10.20.0.0/16`, or `10.30.0.0/24`. If in doubt, re-provision with `provision-gns3-lab.py --lab <b1\|b2> --recreate`. |
+| GNS3 targets time out even after WireGuard connects (Track B) | Missing return route on `vpc-router`, or the gateway's `forward` chain dropped the flow. | Confirm `vpc-router` has `10.13.13.0/24` routed back to the gateway (Lab 1: via `172.28.0.2`). Then inspect `nft list table inet mango_vpn` in the gateway container (`mango-b1-vpn-gateway` or `mango-b2-vpn-gateway`). Run `./deploy/gns3/sync-lab.sh <b1\|b2>` again if the gateway config is stale. |
 | Caddy fails Let's Encrypt issuance on `sslip.io` or custom domain (Track C1) | Port `80` or `443` is blocked in the cloud Security Group, or DNS points to the wrong IP. | Allow inbound TCP `80` and `443` in the VM Security Group, confirm `MANGO_DOMAIN` resolves to the VM's public IP, or use the SSH tunnel + `:80` fallback in `deploy/cloud-vm/Caddyfile`. |
 | Managed AWS API tasks fail to start or gateway drops forwarded traffic (Track C2) | `TotpEncryptionSecret` still holds the placeholder, `ApiDesiredCount` was set to `1` before ECR images were pushed, or `SourceDestCheck` is enabled. | Populate `TotpEncryptionSecret` (`openssl rand -hex 32`) and `WireGuardKeySecret` first, push all 3 ECR images, then update `ApiDesiredCount=1` & `PortalDesiredCount=1`. Keep `SourceDestCheck: false` on `WireGuardGatewayInstance` and `VpnReturnRoute` (`10.13.13.0/24`) in `PrivateRouteTable`. |
 | Agent shows `Agent Unreachable` | No agent process is listening on the loopback port. | Start `npm run mock:agent` or the Go agent, and check that it logs `127.0.0.1:47821`. Stop any other process using that port: `lsof -i :47821` on Linux, `netstat -ano \| findstr 47821` on Windows. |
@@ -121,7 +121,13 @@ Stop things in this order: foreground processes first, then any containers or cl
 
 ### Track B (GNS3)
 
-Follow the shutdown steps in [chapter 02](02-track-b-gns3-mock-cloud.md). In general, click **Disconnect** in the portal before stopping the Go agent, so the API and gateway remove the peer cleanly.
+Click **Disconnect** in the portal before you stop the Go agent, so the API and gateway remove the peer cleanly. Then:
+
+1. Stop the GNS3 project in the GUI.
+2. Remove the pseudo-ISP from the host: `sudo ./deploy/gns3/host-pseudo-isp.sh down`. It removes the `mango_pseudo_isp` nftables table, the `203.0.113.1/24` address on `virbr-gns3`, and the `mango-inet0` TAP.
+3. Delete `deploy/gns3/.local/` when you no longer need the lab. It holds the lab CA key, the seed admin password, and the WireGuard keys.
+
+The full lab reference is in [`deploy/gns3/README.md`](../../deploy/gns3/README.md).
 
 ### Track C1 (single cloud VM)
 
@@ -137,16 +143,15 @@ Add `-f deploy/cloud-vm/docker-compose.cloud-targets.yml` if you started that ov
 
 ### Track C2 (managed AWS stack)
 
-Delete the CloudFormation stack and then the ECR repositories that were retained, as documented in [`deploy/aws-managed/README.md`](../../deploy/aws-managed/README.md#7-teardown):
+Follow [Cleanup and Stack Deletion](../../deploy/aws-managed/README.md#cleanup-and-stack-deletion) in `deploy/aws-managed/README.md`. In short:
 
-```bash
-aws cloudformation delete-stack --stack-name mango-vpn-managed
-aws cloudformation wait stack-delete-complete --stack-name mango-vpn-managed
-```
+1. Scale the API and portal services to `0`.
+2. Delete the images in the `api`, `portal`, and `vpn-daemon` ECR repositories. The template does not set `EmptyOnDelete`, so CloudFormation cannot delete a repository that still holds images.
+3. Delete the stack with `aws cloudformation delete-stack --stack-name mango-vpn-prod`, then wait for `stack-delete-complete`.
 
-The stateful RDS instance, ECR repositories, and CloudWatch log groups use `DeletionPolicy: Retain` or `Snapshot`, so they survive stack deletion. Remove them only after you have verified the data is no longer needed. The README lists the `aws ecr delete-repository --force` commands for the retained repositories.
+RDS uses `DeletionPolicy: Snapshot`, so CloudFormation keeps a final snapshot. Delete that snapshot yourself if you no longer need it.
 
-**What you should see:** The stack reaches `DELETE_COMPLETE`. Retained resources remain until you delete them.
+**What you should see:** The stack reaches `DELETE_COMPLETE`. A final RDS snapshot remains until you delete it.
 
 ### Appendix: local Docker smoke test
 

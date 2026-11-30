@@ -38,9 +38,9 @@ flowchart LR
 |---|---|---|
 | เว็บพอร์ทัล (Web Portal) | `http://localhost:3000` | หน้าล็อกอิน การลงทะเบียน TOTP การควบคุม VPN และหน้าจัดการระบบ Admin |
 | Control Plane API | `http://localhost:4000` | ยืนยันตัวตนด้วยรหัสผ่าน/TOTP, ออกตั๋วเชื่อมต่ออายุสั้น, จัดสรร IP และประสานงานกับ Gateway |
-| PostgreSQL 16 | `localhost:15432` (พอร์ตในคอนเทนเนอร์ `5432`) | เก็บข้อมูลผู้ใช้ เซสชัน นโยบาย อุปกรณ์ และประวัติการตรวจสอบ Track A รันแบบฝังตัวด้วย `npm run db:start` (ข้อมูลอยู่ที่ `.local/postgres`) ส่วน Track B และ C รันเป็นคอนเทนเนอร์ Docker ชื่อ `mango-postgres` |
+| PostgreSQL 16 | `localhost:15432` (พอร์ตในคอนเทนเนอร์ `5432`) | เก็บข้อมูลผู้ใช้ เซสชัน นโยบาย อุปกรณ์ และประวัติการตรวจสอบ Track A รันแบบฝังตัวด้วย `npm run db:start` (ข้อมูลอยู่ที่ `.local/postgres`) ส่วน Track B และ C รัน PostgreSQL ใน Docker |
 | Local client agent | `http://127.0.0.1:47821` | `scripts/mock-agent.js` สำหรับเดโม UI หรือ Go `Sobree/agent-windows` สำหรับอุโมงค์ WireGuard จริง |
-| Gateway Daemon | `http://127.0.0.1:50051` (HTTP); `51820/udp` (WireGuard) | ตั้งค่า `wg0` และกฎ `nftables` ตามบทบาท Track A จำลองด้วย `npm run mock:daemon` (สำหรับการพัฒนาเท่านั้น ไม่มีการบังคับใช้ `wg` หรือ `nftables`) Track B และ C รันเป็นบริการ Docker ชื่อ `mango-vpn-gateway` |
+| Gateway Daemon | `http://127.0.0.1:50051` (HTTP); `51820/udp` (WireGuard) | ตั้งค่า `wg0` และกฎ `nftables` ตามบทบาท Track A จำลองด้วย `npm run mock:daemon` (สำหรับการพัฒนาเท่านั้น ไม่มีการบังคับใช้ `wg` หรือ `nftables`) Track B และ C รันคอนเทนเนอร์ `vpn-daemon` จริง (`mango-b1-vpn-gateway` / `mango-b2-vpn-gateway` ใน Track B; `vpn-gateway` / `mango-vpn-daemon` ใน Track C) |
 
 ### 1.2 วงจรชีวิตการเชื่อมต่อ v2
 
@@ -99,14 +99,14 @@ sequenceDiagram
 
 ### 1.4 ทำไม HTTPS จึงสำคัญสำหรับพอร์ทัลระยะไกล
 
-เบราว์เซอร์ใช้กฎ **Private Network Access (PNA)** หน้าเว็บที่โหลดจาก Origin สาธารณะหรือระยะไกลจะไม่สามารถเรียก `127.0.0.1` ได้โดยไม่ผ่านขั้นตอนการขออนุญาต Agent ตอบคำขอ PNA preflight ได้ แต่หน้า `http://` ที่ให้บริการจากชื่อโฮสต์ระยะไกลยังถูกบล็อกไม่ให้เข้าถึง Agent แบบ Loopback นี่คือเหตุผลที่งานในเครื่องใช้ `http://localhost:3000` (ซึ่งเบราว์เซอร์ถือว่าเป็นในเครื่อง) [บทที่ 02](02-track-b-gns3-mock-cloud.md) ใช้ใบรับรอง Internal CA ของ Caddy (`https://vpn.mango.lab`) และ[บทที่ 03](03-track-c-cloud-deployment.md) อธิบายการใช้ HTTPS ผ่าน `<IP>.sslip.io`, โดเมนกำหนดเอง, ACM หรือการ Port-forward ผ่าน SSH/SSM
+เบราว์เซอร์ใช้กฎ **Private Network Access (PNA)** หน้าเว็บที่โหลดจาก Origin สาธารณะหรือระยะไกลจะไม่สามารถเรียก `127.0.0.1` ได้โดยไม่ผ่านขั้นตอนการขออนุญาต Agent ตอบคำขอ PNA preflight ได้ แต่หน้า `http://` ที่ให้บริการจากชื่อโฮสต์ระยะไกลยังถูกบล็อกไม่ให้เข้าถึง Agent แบบ Loopback นี่คือเหตุผลที่งานในเครื่องใช้ `http://localhost:3000` (ซึ่งเบราว์เซอร์ถือว่าเป็นในเครื่อง) [บทที่ 02](02-track-b-gns3-mock-cloud.md) ใช้ Lab Root CA ในเครื่องที่นำกลับมาใช้ซ้ำได้ (`https://vpn.mango.lab`, ติดตั้งผ่าน `/lab-setup/`) และ[บทที่ 03](03-track-c-cloud-deployment.md) อธิบายการใช้ HTTPS ผ่าน `<IP>.sslip.io`, โดเมนกำหนดเอง, ACM หรือการ Port-forward ผ่าน SSH/SSM
 
 ## 2. ควรเลือก Track ไหนดี?
 
 ตารางเลือก Track ฉบับเต็มอยู่ที่ [สารบัญคู่มือ](../../../TUTORIAL.th.md#เลือก-track-ไหนดี) โดยสรุปคือ:
 
 - **Track A** (บท [01](01-track-a-local-dev.md)): ไม่ใช้ Docker เหมาะที่สุดสำหรับการเรียนรู้พอร์ทัลและ Admin CRUD
-- **Track B** (บท [02](02-track-b-gns3-mock-cloud.md)): ห้องแล็บ GNS3 จำลองคลาวด์ พร้อม Gateway จริงและอุโมงค์ WireGuard จริง
+- **Track B** (บท [02](02-track-b-gns3-mock-cloud.md)): ห้องแล็บ PoC ใน GNS3 แบบกระชับ 2 แบบ (Single-EC2 และ AWS Split-VPC) ด้วย WireGuard จริงผ่าน ISP จำลองและเดสก์ท็อปไคลเอนต์ Windows และ Linux ที่กระจายอยู่หลาย ISP (ADMIN, STAFF และ CLIENT อย่างละสองเครื่อง โดยแต่ละบทบาทมี Windows และ Linux อย่างละหนึ่งเครื่อง)
 - **Track C** (บท [03](03-track-c-cloud-deployment.md)): VM คลาวด์เครื่องเดียว (C1) หรือสแต็ก AWS แบบ Managed (C2)
 
 ## 3. ระยะที่ 1: ตรวจสอบว่าคอมพิวเตอร์พร้อมใช้งาน

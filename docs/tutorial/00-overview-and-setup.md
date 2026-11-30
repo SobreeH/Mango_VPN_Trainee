@@ -38,9 +38,9 @@ flowchart LR
 |---|---|---|
 | Web Portal | `http://localhost:3000` | Sign-in, TOTP enrollment, VPN controls, and the Admin Governance UI. |
 | Control Plane API | `http://localhost:4000` | Password/TOTP auth, short-lived connect tickets, IP allocation, and gateway coordination. |
-| PostgreSQL 16 | `localhost:15432` (container port `5432`) | Stores users, sessions, policies, devices, and audit history. Track A runs it embedded with `npm run db:start` (data in `.local/postgres`); Tracks B and C run the Docker container `mango-postgres`. |
+| PostgreSQL 16 | `localhost:15432` (container port `5432`) | Stores users, sessions, policies, devices, and audit history. Track A runs it embedded with `npm run db:start` (data in `.local/postgres`); Tracks B and C run PostgreSQL in Docker. |
 | Local Client Agent | `http://127.0.0.1:47821` | `scripts/mock-agent.js` for UI demos, or the Go `Sobree/agent-windows` for a real WireGuard tunnel. |
-| Gateway Daemon | `http://127.0.0.1:50051` (HTTP); `51820/udp` (WireGuard) | Programs `wg0` and role-based `nftables` rules. Track A simulates it with `npm run mock:daemon` (dev-only; no `wg` or `nftables` enforcement). Tracks B and C run the Docker service `mango-vpn-gateway`. |
+| Gateway Daemon | `http://127.0.0.1:50051` (HTTP); `51820/udp` (WireGuard) | Programs `wg0` and role-based `nftables` rules. Track A simulates it with `npm run mock:daemon` (dev-only; no `wg` or `nftables` enforcement). Tracks B and C run the real `vpn-daemon` container (`mango-b1-vpn-gateway` / `mango-b2-vpn-gateway` in Track B; `vpn-gateway` / `mango-vpn-daemon` in Track C). |
 
 ### 1.2 The v2 connection lifecycle
 
@@ -99,14 +99,14 @@ The portal runs at one URL (`http://localhost:3000`) for all roles. In developme
 
 ### 1.4 Why HTTPS matters for remote portals
 
-Browsers apply **Private Network Access (PNA)** rules. A page loaded from a public or remote origin is not allowed to call `127.0.0.1` without a permission handshake. The agent answers PNA preflight requests, but a plain `http://` page served from a remote hostname is still blocked from reaching the loopback agent. This is why local work uses `http://localhost:3000` (which the browser treats as local), [chapter 02](02-track-b-gns3-mock-cloud.md) uses Caddy's internal CA (`https://vpn.mango.lab`), and [chapter 03](03-track-c-cloud-deployment.md) covers HTTPS via `<IP>.sslip.io`, custom domains, ACM, or SSH/SSM port forwarding.
+Browsers apply **Private Network Access (PNA)** rules. A page loaded from a public or remote origin is not allowed to call `127.0.0.1` without a permission handshake. The agent answers PNA preflight requests, but a plain `http://` page served from a remote hostname is still blocked from reaching the loopback agent. This is why local work uses `http://localhost:3000` (which the browser treats as local), [chapter 02](02-track-b-gns3-mock-cloud.md) uses a reusable local Lab Root CA (`https://vpn.mango.lab`, trusted via `/lab-setup/`), and [chapter 03](03-track-c-cloud-deployment.md) covers HTTPS via `<IP>.sslip.io`, custom domains, ACM, or SSH/SSM port forwarding.
 
 ## 2. Which track should I choose?
 
 The full chooser table is on the [tutorial index](../../TUTORIAL.md#which-track-should-i-choose). In short:
 
 - **Track A** (chapter [01](01-track-a-local-dev.md)): Docker-free. Best for learning the portal and Admin CRUD.
-- **Track B** (chapter [02](02-track-b-gns3-mock-cloud.md)): a GNS3 mock cloud lab with a real gateway and WireGuard tunnel.
+- **Track B** (chapter [02](02-track-b-gns3-mock-cloud.md)): two lean GNS3 mock-cloud PoC labs (Single-EC2 and AWS Split-VPC) using real WireGuard across simulated ISPs and multi-ISP Windows and Linux desktop clients (two ADMIN, two STAFF, and two CLIENT desktops, one Windows and one Linux per role).
 - **Track C** (chapter [03](03-track-c-cloud-deployment.md)): a single cloud VM (C1) or the managed AWS stack (C2).
 
 ## 3. Phase 1: Check your computer is ready

@@ -201,12 +201,16 @@ Audit Logs ถูกเลือกไว้เป็นค่าเริ่ม
 
 ข้ามหัวข้อนี้สำหรับ Track A `npm run mock:daemon` ทำงานบน Host ของคุณและไม่มีอินเทอร์เฟซ `wg0` หรือตาราง nftables `mango_vpn`
 
-เมื่อมีเซสชันเชื่อมต่ออยู่ใน Track B หรือ C ให้รันคำสั่งเหล่านี้จากเทอร์มินัลใดก็ได้ Gateway ทำงานอยู่ใน Docker จึงใช้คำสั่งเดียวกันทั้งบน Windows และ Linux:
+เมื่อมีเซสชันเชื่อมต่ออยู่ใน Track B หรือ C ให้รันคำสั่งของ Track ที่คุณใช้ คำสั่งแต่ละชุดรันภายในคอนเทนเนอร์ Gateway:
 
-```bash
-docker exec mango-vpn-gateway wg show
-docker exec mango-vpn-gateway nft list table inet mango_vpn
-```
+| Track | รันที่ไหน | คำสั่ง |
+|---|---|---|
+| B, Lab 1 (`--lab b1`) | บน `cloud-ec2-server` (ผ่าน SSH ของ `sync-lab.sh`) | `docker exec mango-b1-vpn-gateway wg show` และ `docker exec mango-b1-vpn-gateway nft list table inet mango_vpn` |
+| B, Lab 2 (`--lab b2`) | บน `ec2-wg-gateway` (คอนโซล GNS3) | `sudo docker exec mango-b2-vpn-gateway wg show` และ `sudo docker exec mango-b2-vpn-gateway nft list table inet mango_vpn` |
+| C1 (VM เครื่องเดียว) | บน Cloud VM ในไดเรกทอรีของ repository | `docker compose -f deploy/cloud-vm/docker-compose.cloud.yml exec vpn-gateway wg show` และ `docker compose -f deploy/cloud-vm/docker-compose.cloud.yml exec vpn-gateway nft list table inet mango_vpn` |
+| C2 (AWS แบบ Managed) | บนอินสแตนซ์ EC2 ของ WireGuard gateway (`aws ssm start-session`) | `sudo docker exec mango-vpn-daemon wg show` และ `sudo docker exec mango-vpn-daemon nft list table inet mango_vpn` |
+
+คำสั่งในตารางนี้เป็นชุดที่คู่มือ Track B และ C ใช้ คำสั่ง `docker exec` ของ Track A ไม่เกี่ยวข้องที่นี่
 
 **สิ่งที่ควรเห็น:** `wg show` แสดงอินเทอร์เฟซ `wg0`, พอร์ตที่รับฟัง และ Peer พร้อม public key และ allowed IPs ส่วนคำสั่ง `nft` จะแสดงตาราง `inet mango_vpn` และกฎการส่งต่อ คำสั่งเหล่านี้แสดงการตั้งค่าของ Gateway เท่านั้น เซสชัน mock ยังไม่ได้สร้างอุโมงค์ฝั่งไคลเอนต์จริง และไม่ได้พิสูจน์ว่ามีทราฟฟิกไหลผ่าน
 

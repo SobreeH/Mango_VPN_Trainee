@@ -201,12 +201,16 @@ You can test every role on the single portal URL (`http://localhost:3000`) by si
 
 Skip this section for Track A. `npm run mock:daemon` runs on your host and has no `wg0` interface or `mango_vpn` nftables table.
 
-With a session connected in Track B or C, run these commands in any terminal. The gateway runs in Docker, so the commands are the same on Windows and Linux:
+With a session connected in Track B or C, run the command for your track. Each one runs inside the gateway container:
 
-```bash
-docker exec mango-vpn-gateway wg show
-docker exec mango-vpn-gateway nft list table inet mango_vpn
-```
+| Track | Where to run it | Command |
+|---|---|---|
+| B, Lab 1 (`--lab b1`) | On `cloud-ec2-server` (over `sync-lab.sh` SSH) | `docker exec mango-b1-vpn-gateway wg show` and `docker exec mango-b1-vpn-gateway nft list table inet mango_vpn` |
+| B, Lab 2 (`--lab b2`) | On `ec2-wg-gateway` (GNS3 console) | `sudo docker exec mango-b2-vpn-gateway wg show` and `sudo docker exec mango-b2-vpn-gateway nft list table inet mango_vpn` |
+| C1 (single VM) | On the cloud VM, in the repository directory | `docker compose -f deploy/cloud-vm/docker-compose.cloud.yml exec vpn-gateway wg show` and `docker compose -f deploy/cloud-vm/docker-compose.cloud.yml exec vpn-gateway nft list table inet mango_vpn` |
+| C2 (managed AWS) | On the WireGuard gateway EC2 instance (`aws ssm start-session`) | `sudo docker exec mango-vpn-daemon wg show` and `sudo docker exec mango-vpn-daemon nft list table inet mango_vpn` |
+
+The commands in this table are the ones the Track B and C guides use. The `docker exec` commands in Track A do not apply here.
 
 **What you should see:** `wg show` lists interface `wg0`, the listening port, and a peer with its public key and allowed IPs. The `nft` command prints the `inet mango_vpn` table and its forwarding rules. These commands show gateway configuration. A mock session still does not establish a real client tunnel or prove that traffic flows.
 

@@ -30,10 +30,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 365 \
   -keyout /etc/nginx/certs/server.key -out /etc/nginx/certs/server.crt \
   -subj "/CN=$TARGET_IP" -addext "subjectAltName=IP:$TARGET_IP"
 
-cat > /usr/share/nginx/html/index.html <<EOF
-<!doctype html><html><head><meta charset="utf-8"><title>$TITLE</title></head>
-<body><h1>$TITLE</h1><p>GNS3 target node: $TARGET_IP</p><p>VPN access is policy controlled.</p></body></html>
-EOF
+cp "/usr/share/mango-sites/$ZONE/index.html" /usr/share/nginx/html/index.html
 
 NGINX_CONF_PATH=/etc/nginx/conf.d/default.conf
 if [ -d /etc/nginx/http.d ]; then
