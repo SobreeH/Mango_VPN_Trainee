@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import json
 import os
+import re
 import secrets
+import socket
 import subprocess
 import sys
 import time
@@ -109,6 +112,9 @@ def load_secrets() -> dict[str, str]:
         ("seed_admin_password", 12),
     ]:
         data.setdefault(key, secrets.token_hex(nbytes))
+    data["mikrotik_admin_password"] = os.getenv("MIKROTIK_ADMIN_PASSWORD") or data.get(
+        "mikrotik_admin_password", secrets.token_hex(12)
+    )
     data.setdefault("seed_admin_username", "admin")
     path.write_text(json.dumps(data, indent=2) + "\n")
     os.chmod(path, 0o600)
@@ -159,7 +165,6 @@ def write_envs(s: dict[str, str]) -> None:
 
 
 DOCKER_TEMPLATES = {
-    "Mango Router": ("mango-gns3-router:local", "router", 4),
     "Mango Target Node": ("mango-gns3-target:local", "guest", 1),
     "Mango ALB Caddy": ("mango-gns3-alb-caddy:local", "guest", 1),
     "Mango ECS API": ("mango-gns3-ecs-api:local", "guest", 1),
@@ -254,24 +259,37 @@ def ensure_lab_templates(api: GNS3, all_templates: list[dict]) -> dict[str, str]
     return ids
 
 
-def node_specs(lab: str, s: dict[str, str], clients: dict[str, str]) -> list[dict]:
+def node_specs(
+    lab: str, s: dict[str, str], clients: dict[str, str], mikrotik_template: str
+) -> list[dict]:
     out: list[dict] = []
 
-    def add(name: str, template: str, x: int, y: int, env: str = "", kind: str = "docker") -> None:
-        out.append({"name": name, "template": template, "x": x, "y": y, "environment": env, "kind": kind})
+    def add(
+        name: str,
+        template: str,
+        x: int,
+        y: int,
+        env: str = "",
+        kind: str = "docker",
+        rsc: str | None = None,
+    ) -> None:
+        out.append(
+            {"name": name, "template": template, "x": x, "y": y,
+             "environment": env, "kind": kind, "rsc": rsc}
+        )
 
     # Host Pseudo-ISP + 6 Multi-OS Desktop Clients (2 ADMIN, 2 STAFF, 2 CLIENT; 1 Windows + 1 Linux each)
     add("host-isp", "Cloud", -920, 0, kind="cloud")
     add("internet-sw", "Ethernet switch", -700, 0, kind="switch")
     add("oob-nat", "NAT", -700, 220, kind="nat")
 
-    add("isp-a-router", "Mango Router", -480, -210, "ROUTER_ROLE=isp-a")
+    add("isp-a-router", mikrotik_template, -480, -210, kind="mikrotik", rsc="isp-a.rsc")
     add("isp-a-sw", "Ethernet switch", -280, -210, kind="switch")
     add("admin-win11", clients["win11"], -80, -340, kind="qemu")
     add("staff-lubuntu", clients["lubuntu"], -80, -210, kind="qemu")
     add("client-win11", clients["win11"], -80, -80, kind="qemu")
 
-    add("isp-b-router", "Mango Router", -480, 230, "ROUTER_ROLE=isp-b")
+    add("isp-b-router", mikrotik_template, -480, 230, kind="mikrotik", rsc="isp-b.rsc")
     add("isp-b-sw", "Ethernet switch", -280, 230, kind="switch")
     add("admin-debian", clients["debian"], -80, 100, kind="qemu")
     add("staff-win10", clients["win10"], -80, 230, kind="qemu")
@@ -279,7 +297,7 @@ def node_specs(lab: str, s: dict[str, str], clients: dict[str, str]) -> list[dic
 
     if lab == "b1":
         add("cloud-ec2-server", "Mango Cloud EC2 Server (B1)", 140, 0, kind="qemu")
-        add("vpc-router", "Mango Router", 420, 0, "ROUTER_ROLE=vpc")
+        add("vpc-router", mikrotik_template, 420, 0, kind="mikrotik", rsc="vpc-b1.rsc")
         add("target-admin", "Mango Target Node", 680, -140, "ZONE=admin")
         add("target-staff", "Mango Target Node", 680, 0, "ZONE=staff")
         add("target-client", "Mango Target Node", 680, 140, "ZONE=client")
@@ -323,7 +341,7 @@ def node_specs(lab: str, s: dict[str, str], clients: dict[str, str]) -> list[dic
                 "POSTGRES_DB=mangovpn",
             ]
         )
-        add("aws-igw", "Mango Router", 140, 0, "ROUTER_ROLE=aws-igw")
+        add("aws-igw", mikrotik_template, 140, 0, kind="mikrotik", rsc="aws-igw.rsc")
         add("pub-sw", "Ethernet switch", 320, -160, kind="switch")
         add("aws-alb", "Mango ALB Caddy", 520, -230, "NODE_IP=10.50.1.10/24\nNODE_GW=10.50.1.1")
         add("ec2-wg-gateway", "Mango EC2 WG Gateway (B2)", 520, -80, kind="qemu")
@@ -331,7 +349,7 @@ def node_specs(lab: str, s: dict[str, str], clients: dict[str, str]) -> list[dic
         add("ecs-api", "Mango ECS API", 520, 50, ecs_api_env)
         add("ecs-portal", "Mango ECS Portal", 520, 150, ecs_portal_env)
         add("rds-postgres", "Mango RDS Postgres", 520, 250, rds_env)
-        add("vpc-router", "Mango Router", 760, 0, "ROUTER_ROLE=vpc\nENABLE_AWS_VPC_ROUTE=true")
+        add("vpc-router", mikrotik_template, 760, 0, kind="mikrotik", rsc="vpc-b2.rsc")
         add("target-admin", "Mango Target Node", 1000, -140, "ZONE=admin")
         add("target-staff", "Mango Target Node", 1000, 0, "ZONE=staff")
         add("target-client", "Mango Target Node", 1000, 140, "ZONE=client")
@@ -421,6 +439,279 @@ def close_other_mango_projects(api: GNS3, projects: dict[str, dict], target_name
             api.post(f"/projects/{proj['project_id']}/close")
 
 
+class RouterOSTelnet:
+    """Small telnet client which removes IAC negotiation before RouterOS sees it."""
+
+    PROMPT_RE = re.compile(r"\[[^\r\n]+@[^\r\n]+\]\s*[>#]\s*$")
+
+    def __init__(self, port: int):
+        self.sock = socket.create_connection(("127.0.0.1", port), timeout=5)
+        self.sock.settimeout(1)
+        self.buf = bytearray()
+
+    def close(self) -> None:
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+
+    def send(self, text: str) -> None:
+        """Send a text line terminated by a single CR (not CRLF)."""
+        self.sock.sendall(text.encode("utf-8") + b"\r")
+
+    def send_raw(self, raw: bytes) -> None:
+        """Send raw bytes for single-key / control inputs (e.g. b'n', b'q', b'\\x03')."""
+        self.sock.sendall(raw)
+
+    def interrupt(self) -> None:
+        self.send_raw(b"\x03")
+
+    def _read(self) -> str:
+        try:
+            data = self.sock.recv(4096)
+        except socket.timeout:
+            return ""
+        if not data:
+            raise RuntimeError("MikroTik console closed the connection")
+        self.buf.extend(data)
+        output = bytearray()
+        i = 0
+        while i < len(self.buf):
+            byte = self.buf[i]
+            if byte != 0xff:
+                output.append(byte)
+                i += 1
+                continue
+            if i + 1 >= len(self.buf):
+                break
+            command = self.buf[i + 1]
+            if command == 0xff:
+                output.append(0xff)
+                i += 2
+            elif command in (251, 252, 253, 254):
+                if i + 2 >= len(self.buf):
+                    break
+                # Refuse options. RouterOS still receives no negotiation bytes.
+                reply = 254 if command in (251, 252) else 252
+                self.sock.sendall(bytes((0xff, reply, self.buf[i + 2])))
+                i += 3
+            elif command == 250:  # subnegotiation: consume through IAC SE
+                end = self.buf.find(b"\xff\xf0", i + 2)
+                if end < 0:
+                    break
+                i = end + 2
+            else:
+                i += 2
+        del self.buf[:i]
+        text = output.decode("utf-8", "replace")
+        # Strip full ANSI CSI sequences and any stray ESC bytes.
+        text = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", text)
+        text = text.replace("\x1b", "")
+        return text
+
+    def wait_for(self, pattern: str, timeout: float = 90, nudge: bool = False) -> str:
+        deadline = time.monotonic() + timeout
+        text = ""
+        next_nudge = time.monotonic() + 5
+        compiled = re.compile(pattern, re.I | re.S)
+        while time.monotonic() < deadline:
+            text += self._read()
+            if compiled.search(text):
+                return text
+            if re.search(r"--?\s*press enter\s*\(q to abort\)", text, re.I):
+                self.send_raw(b"q")
+                text = ""
+                continue
+            if nudge and time.monotonic() >= next_nudge:
+                self.send_raw(b"\r")
+                next_nudge = time.monotonic() + 5
+        raise RuntimeError(f"Timed out waiting for MikroTik console pattern {pattern!r}; output: {text[-500:]}")
+
+    def login(self, password: str, timeout: float = 180) -> None:
+        """Single deterministic state-machine login loop.
+
+        Handles the full first-boot CHR sequence: EULA pager, license
+        agreement, empty-password default, password change, and normal
+        password authentication -- all in one loop with no sequential
+        if/elif branches that can race the console.
+        """
+        deadline = time.monotonic() + timeout
+        text = ""
+        tried_empty = False
+        last_data_time = time.monotonic()
+        while time.monotonic() < deadline:
+            chunk = self._read()
+            if chunk:
+                text += chunk
+                last_data_time = time.monotonic()
+            # Check trailing/current buffer states on each iteration.
+            if self.PROMPT_RE.search(text):
+                return  # authenticated!
+            if re.search(r'\[""\.\.\.', text):
+                self.send_raw(b"\x03")
+                text = ""
+                continue
+            if re.search(r"--?\s*press enter\s*\(q to abort\)", text, re.I):
+                self.send_raw(b"q")
+                text = ""
+                continue
+            if re.search(r"Press ENTER to continue", text, re.I):
+                self.send_raw(b"\r")
+                text = ""
+                continue
+            if re.search(r"Do you want to see the software license\?", text, re.I):
+                self.send_raw(b"n")
+                text = ""
+                continue
+            if re.search(r"repeat new password>", text, re.I):
+                self.send(password)
+                text = ""
+                continue
+            if re.search(r"same as old", text, re.I):
+                self.send_raw(b"\x03")
+                text = ""
+                continue
+            if re.search(r"new password>", text, re.I):
+                self.send(password)
+                text = ""
+                continue
+            if re.search(r"Login failed", text, re.I):
+                tried_empty = True
+                text = ""
+                continue
+            if re.search(r"Password:\s*$", text, re.I):
+                if not tried_empty:
+                    self.send("")
+                    tried_empty = True
+                else:
+                    self.send(password)
+                text = ""
+                continue
+            if re.search(r"Login:\s*$", text, re.I):
+                # 'c' disables colors, 't' sets dumb terminal -- eliminates
+                # VT100 control codes and 80-col line wrapping.
+                self.send("admin+ct")
+                text = ""
+                continue
+            # Only nudge with CR after >= 5s of total silence when no
+            # interactive prompt is waiting for input.
+            interactive_waiting = re.search(
+                r"Password:|new password>|repeat new password>|software license", text, re.I
+            )
+            if not interactive_waiting and not chunk and time.monotonic() - last_data_time >= 5:
+                self.send_raw(b"\r")
+                last_data_time = time.monotonic()
+        raise RuntimeError(f"Timed out during MikroTik console login; output: {text[-700:]}")
+
+
+def router_specs(lab: str, mikrotik_template: str) -> list[dict]:
+    files = {"isp-a-router": "isp-a.rsc", "isp-b-router": "isp-b.rsc"}
+    if lab == "b1":
+        files["vpc-router"] = "vpc-b1.rsc"
+    else:
+        files.update({"vpc-router": "vpc-b2.rsc", "aws-igw": "aws-igw.rsc"})
+    return [{"name": name, "template": mikrotik_template, "rsc": filename} for name, filename in files.items()]
+
+
+def rsc_commands(filename: str) -> list[str]:
+    path = ROOT / "deploy/gns3/mikrotik" / filename
+    if not path.exists():
+        raise RuntimeError(f"Missing MikroTik configuration: {path}")
+    return [line.strip() for line in path.read_text().splitlines() if line.strip() and not line.lstrip().startswith("#")]
+
+
+def configure_router(node: dict, filename: str, password: str) -> None:
+    port = node.get("console")
+    if not port:
+        raise RuntimeError(f"MikroTik node {node.get('name')} has no telnet console port")
+    conn = None
+    try:
+        deadline = time.monotonic() + 90
+        last_error = None
+        while time.monotonic() < deadline:
+            try:
+                conn = RouterOSTelnet(int(port))
+                break
+            except OSError as exc:
+                last_error = exc
+                time.sleep(1)
+        if conn is None:
+            raise RuntimeError(f"Unable to connect to {node['name']} console {port}: {last_error}")
+
+        conn.login(password)
+
+        errors = re.compile(
+            r"syntax error|bad command name|failure:|expected end of command|"
+            r"input does not match any value|ambiguous value|invalid value",
+            re.I,
+        )
+        for command in rsc_commands(filename):
+            conn.send(command)
+            result = conn.wait_for(r"\[[^\r\n]+@[^\r\n]+\]\s*[>#]\s*$", 30)
+            if errors.search(result):
+                raise RuntimeError(f"{node['name']} rejected {command!r}: {result[-500:]}")
+
+        checks = ["/system identity print", "/ip address print"]
+        expected = {
+            "isp-a.rsc": ["isp-a-router", "203.0.113.21", "192.168.10.1"],
+            "isp-b.rsc": ["isp-b-router", "203.0.113.22", "192.168.20.1"],
+            "vpc-b1.rsc": ["vpc-router", "172.28.0.1", "10.99.0.1", "10.20.0.1", "10.30.0.1"],
+            "vpc-b2.rsc": ["vpc-router", "172.28.0.1", "10.99.0.1", "10.20.0.1", "10.30.0.1"],
+            "aws-igw.rsc": ["aws-igw", "203.0.113.2", "203.0.113.10", "203.0.113.20", "10.50.1.1", "10.50.10.1", "172.28.0.2"],
+        }[filename]
+        verification = ""
+        for command in checks:
+            conn.send(command)
+            verification += conn.wait_for(r"\[[^\r\n]+@[^\r\n]+\]\s*[>#]\s*$", 30)
+        missing = [value for value in expected if value not in verification]
+        if missing:
+            raise RuntimeError(f"{node['name']} verification missing {', '.join(missing)}: {verification[-1000:]}")
+        print(f"Configured and verified {node['name']} ({filename})")
+    finally:
+        if conn:
+            try:
+                conn.send("/quit")
+                time.sleep(0.5)
+                conn._read()
+            except (OSError, RuntimeError):
+                pass
+            conn.close()
+
+
+def node_is_running(node: dict) -> bool:
+    return node.get("status") in {"started", "running"} or node.get("node_type") == "dynamips" and node.get("status") == "started"
+
+
+def start_node(api: GNS3, pid: str, node: dict) -> None:
+    if not node_is_running(node):
+        api.post(f"/projects/{pid}/nodes/{node['node_id']}/start", query="?wait=true")
+        time.sleep(0.2)
+    node["status"] = "started"
+
+
+def stop_node(api: GNS3, pid: str, node: dict) -> None:
+    if node_is_running(node):
+        api.post(f"/projects/{pid}/nodes/{node['node_id']}/stop", query="?wait=true")
+    node["status"] = "stopped"
+
+
+def configure_routers(api: GNS3, pid: str, lab: str, mikrotik_template: str, password: str, nodes: dict[str, dict], previously_running: dict[str, bool]) -> None:
+    specs = router_specs(lab, mikrotik_template)
+    for spec in specs:
+        if spec["name"] not in nodes:
+            raise RuntimeError(f"Project is missing MikroTik router node {spec['name']}")
+        start_node(api, pid, nodes[spec["name"]])
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(specs)) as pool:
+        jobs = [pool.submit(configure_router, nodes[sp["name"]], sp["rsc"], password) for sp in specs]
+        for job in jobs:
+            job.result()
+    if not previously_running:
+        return
+    for spec in specs:
+        if not previously_running.get(spec["name"], False):
+            stop_node(api, pid, nodes[spec["name"]])
+
+
 def provision(
     api: GNS3,
     template_ids: dict[str, str],
@@ -428,6 +719,7 @@ def provision(
     args: argparse.Namespace,
     s: dict[str, str],
     clients: dict[str, str],
+    mikrotik_template: str,
 ) -> None:
     project_name = "Mango-VPN-TrackB1-SingleEC2" if lab == "b1" else "Mango-VPN-TrackB2-AWS-VPC"
     projects = {p["name"]: p for p in api.get("/projects")}
@@ -440,10 +732,28 @@ def provision(
         api.delete(f"/projects/{pid}")
         projects.pop(project_name)
 
-    if project_name in projects:
+    if project_name in projects and not args.recreate:
         project = projects[project_name]
         pid = project["project_id"]
+        was_open = project.get("status") == "opened"
         api.post(f"/projects/{pid}/open")
+        if args.configure_routers:
+            existing_nodes = {n["name"]: n for n in api.get(f"/projects/{pid}/nodes")}
+            router_names = {sp["name"] for sp in router_specs(lab, mikrotik_template)}
+            prior = {name: node_is_running(existing_nodes[name]) for name in router_names if name in existing_nodes}
+            configure_routers(
+                api, pid, lab, mikrotik_template, s["mikrotik_admin_password"], existing_nodes,
+                prior if not (args.start_core or args.start_clients) else {},
+            )
+            if args.start_core or args.start_clients:
+                client_names = {"admin-win11", "staff-lubuntu", "client-win11", "admin-debian", "staff-win10", "client-mint"}
+                for name, node in existing_nodes.items():
+                    if args.start_clients or name not in client_names:
+                        start_node(api, pid, node)
+            elif not was_open:
+                api.post(f"/projects/{pid}/close")
+            print(f"Re-applied MikroTik configurations in {project_name} (project was {'open' if was_open else 'closed'})")
+            return
         print(f"Project {project_name} already exists (pass --recreate to rebuild cleanly).")
         return
 
@@ -455,7 +765,8 @@ def provision(
     api.post(f"/projects/{pid}/open")
 
     nodes: dict[str, dict] = {}
-    for sp in node_specs(lab, s, clients):
+    planned_specs = node_specs(lab, s, clients, mikrotik_template)
+    for sp in planned_specs:
         tid = template_ids.get(sp["template"])
         if not tid:
             raise RuntimeError(f"Missing GNS3 template: {sp['template']}")
@@ -483,6 +794,8 @@ def provision(
                 {"name": f"Ethernet{i}", "port_number": i, "type": "access", "vlan": 1}
                 for i in range(12)
             ]
+        elif sp["kind"] == "mikrotik":
+            props["options"] = QEMU_OPTIONS
         if props:
             api.put(
                 f"/projects/{pid}/nodes/{node['node_id']}",
@@ -516,23 +829,29 @@ def provision(
         "staff-win10",
         "client-mint",
     }
+    router_names = {sp["name"] for sp in router_specs(lab, mikrotik_template)}
+    configure_routers(
+        api, pid, lab, mikrotik_template, s["mikrotik_admin_password"], nodes,
+        {} if (args.start_core or args.start_clients) else {name: False for name in router_names},
+    )
     if args.start_core or args.start_clients:
         for name, node in nodes.items():
             if not args.start_clients and name in client_names:
                 continue
-            api.post(f"/projects/{pid}/nodes/{node['node_id']}/start", query="?wait=true")
-            time.sleep(0.1)
+            start_node(api, pid, node)
     else:
         api.post(f"/projects/{pid}/close")
 
     print(f"Provisioned {project_name}: {len(nodes)} nodes, {len(link_plan(lab))} links")
     print(f"Admin portal login: username={s['seed_admin_username']} (password stored in {LOCAL / 'lab-secrets.json'})")
+    print(f"MikroTik console login: username=admin (password stored in {LOCAL / 'lab-secrets.json'} as mikrotik_admin_password)")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Provision lean Track B GNS3 PoC labs")
     parser.add_argument("--lab", choices=["b1", "b2", "c1", "c2"], required=True)
     parser.add_argument("--recreate", action="store_true")
+    parser.add_argument("--configure-routers", action="store_true")
     parser.add_argument("--start-core", action="store_true")
     parser.add_argument("--start-clients", action="store_true")
     parser.add_argument("--win11-template", help="Override GNS3 Windows 11 / Tiny 11 template name")
@@ -540,6 +859,7 @@ def main() -> None:
     parser.add_argument("--debian-template", help="Override GNS3 Debian Desktop template name")
     parser.add_argument("--lubuntu-template", help="Override GNS3 Lubuntu Desktop template name")
     parser.add_argument("--mint-template", help="Override GNS3 Linux Mint Desktop template name")
+    parser.add_argument("--mikrotik-template", help="Override GNS3 MikroTik CHR template name")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     lab = {"c1": "b1", "c2": "b2"}.get(args.lab, args.lab)
@@ -567,6 +887,9 @@ def main() -> None:
             all_templates, args.mint_template, [("mint",)], "Linux Mint Desktop"
         ),
     }
+    mikrotik_template = discover_qemu_template(
+        all_templates, args.mikrotik_template, [("mikrotik",), ("chr",)], "MikroTik CHR"
+    )
     missing_builtins = {"Cloud", "Ethernet switch", "NAT"} - set(template_ids)
     if missing_builtins:
         raise RuntimeError("Missing built-in GNS3 templates: " + ", ".join(sorted(missing_builtins)))
@@ -581,8 +904,9 @@ def main() -> None:
             "wg_public_key": "dry-run",
             "seed_admin_username": "admin",
             "seed_admin_password": "dry-run-password",
+            "mikrotik_admin_password": "dry-run-mikrotik-password",
         }
-        planned_nodes = node_specs(lab, dummy_secrets, clients)
+        planned_nodes = node_specs(lab, dummy_secrets, clients, mikrotik_template)
         planned_links = link_plan(lab)
         print(f"Dry run OK for {project_name} (lab={lab}):")
         print(f"  admin-win11 / client-win11 -> {clients['win11']}")
@@ -590,6 +914,8 @@ def main() -> None:
         print(f"  staff-lubuntu              -> {clients['lubuntu']}")
         print(f"  staff-win10                -> {clients['win10']}")
         print(f"  client-mint                -> {clients['mint']}")
+        print(f"  MikroTik CHR template      -> {mikrotik_template}")
+        print("  Router configs: " + ", ".join(f"{sp['name']}={sp['rsc']}" for sp in router_specs(lab, mikrotik_template)))
         print(f"  Nodes ({len(planned_nodes)}): {', '.join(n['name'] for n in planned_nodes)}")
         print(f"  Links ({len(planned_links)})")
         return
@@ -597,7 +923,7 @@ def main() -> None:
     s = load_secrets()
     write_envs(s)
     template_ids.update(ensure_lab_templates(api, all_templates))
-    provision(api, template_ids, lab, args, s, clients)
+    provision(api, template_ids, lab, args, s, clients, mikrotik_template)
 
 
 if __name__ == "__main__":
