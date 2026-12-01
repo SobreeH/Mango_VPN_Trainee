@@ -20,6 +20,12 @@ func configForRun(path string) (PersistedConfig, bool, error) {
 		return cfg, exists, err
 	}
 	cfg = applyConfigEnv(cfg)
+	if cfg.DeviceFingerprint == "" {
+		cfg.DeviceFingerprint = defaultDeviceFingerprint(cfg.Hostname, cfg.Platform)
+		if exists {
+			_ = SavePersistedConfig(path, cfg)
+		}
+	}
 	if cfg.ListenAddr == "" {
 		cfg.ListenAddr = defaultListenAddr
 	}
@@ -73,8 +79,8 @@ func runCommand(args []string) error {
 	if err != nil {
 		return err
 	}
-	h := NewHandler(AgentConfig{AllowedOrigins: cfg.AllowedOrigins, PairingToken: cfg.PairingToken, Version: defaultVersion, ApiBaseURL: cfg.APIURL, Hostname: cfg.Hostname, DeviceFingerprint: cfg.DeviceFingerprint, Platform: cfg.Platform, HTTPClient: client, ConfigPath: *config, CACertPath: cfg.CACertPath, ConfigLocked: cfg.Locked, ListenAddr: cfg.ListenAddr})
-	return runAgent(cfg.ListenAddr, h)
+	agent := NewAgent(AgentConfig{AllowedOrigins: cfg.AllowedOrigins, PairingToken: cfg.PairingToken, Version: defaultVersion, ApiBaseURL: cfg.APIURL, Hostname: cfg.Hostname, DeviceFingerprint: cfg.DeviceFingerprint, Platform: cfg.Platform, HTTPClient: client, ConfigPath: *config, CACertPath: cfg.CACertPath, ConfigLocked: cfg.Locked, ListenAddr: cfg.ListenAddr})
+	return runAgent(cfg.ListenAddr, agent)
 }
 
 func configureCommand(args []string) error {
@@ -140,6 +146,9 @@ func prepareInstallConfig(args []string) (string, error) {
 	}
 	if cfg.PairingToken == "" {
 		cfg.PairingToken = generatePairingToken()
+	}
+	if cfg.DeviceFingerprint == "" {
+		cfg.DeviceFingerprint = defaultDeviceFingerprint(cfg.Hostname, cfg.Platform)
 	}
 	return *path, SavePersistedConfig(*path, cfg)
 }

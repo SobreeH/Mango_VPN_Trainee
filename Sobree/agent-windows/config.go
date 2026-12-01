@@ -1,8 +1,10 @@
 package main
 
 import (
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -97,12 +99,30 @@ func SavePersistedConfig(path string, cfg PersistedConfig) error {
 	return nil
 }
 
-func BuildHTTPClient(caCertPath string) (*http.Client, error) {
-	pool, err := x509.SystemCertPool()
-	if err != nil || pool == nil {
-		pool = x509.NewCertPool()
+func defaultDeviceFingerprint(hostname, platform string) string {
+	hostname = strings.TrimSpace(hostname)
+	if hostname == "" {
+		hostname, _ = os.Hostname()
 	}
+	if hostname == "" {
+		hostname = "MANGO-CLIENT"
+	}
+	sum := sha256.Sum256([]byte(hostname))
+	prefix := "win-"
+	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(platform)), "linux") {
+		prefix = "lnx-"
+	}
+	return prefix + hex.EncodeToString(sum[:])[:24]
+}
+
+func BuildHTTPClient(caCertPath string) (*http.Client, error) {
+	var pool *x509.CertPool
 	if path := strings.TrimSpace(caCertPath); path != "" {
+		var err error
+		pool, err = x509.SystemCertPool()
+		if err != nil || pool == nil {
+			pool = x509.NewCertPool()
+		}
 		pem, err := os.ReadFile(path)
 		if err != nil {
 			return nil, fmt.Errorf("read custom CA certificate: %w", err)

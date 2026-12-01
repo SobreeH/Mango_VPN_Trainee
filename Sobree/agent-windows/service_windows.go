@@ -15,7 +15,9 @@ import (
 const windowsServiceName = "MangoVpnAgent"
 
 type mangoService struct {
-	server *http.Server
+	server    *http.Server
+	onStop    func(context.Context)
+	closeTray func() error
 }
 
 func (m *mangoService) Execute(_ []string, r <-chan svc.ChangeRequest, changes chan<- svc.Status) (bool, uint32) {
@@ -43,7 +45,13 @@ func (m *mangoService) Execute(_ []string, r <-chan svc.ChangeRequest, changes c
 			case svc.Stop, svc.Shutdown:
 				changes <- svc.Status{State: svc.StopPending}
 				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				if m.onStop != nil {
+					m.onStop(ctx)
+				}
 				_ = m.server.Shutdown(ctx)
+				if m.closeTray != nil {
+					_ = m.closeTray()
+				}
 				cancel()
 				return false, 0
 			}
@@ -51,17 +59,30 @@ func (m *mangoService) Execute(_ []string, r <-chan svc.ChangeRequest, changes c
 	}
 }
 
-func runAgent(addr string, handler http.Handler) error {
+func runAgent(addr string, agent *Agent) error {
 	isService, err := svc.IsWindowsService()
 	if err == nil && isService {
+		closeTray, trayErr := startTrayIPC(agent)
+		if trayErr != nil {
+			return trayErr
+		}
 		return svc.Run(windowsServiceName, &mangoService{
 			server: &http.Server{
 				Addr:    addr,
-				Handler: handler,
+				Handler: agent,
 			},
+			onStop: func(ctx context.Context) {
+				_, _ = agent.Disconnect(ctx)
+			},
+			closeTray: closeTray,
 		})
 	}
 
 	log.Printf("MANGO Windows Agent listening on %s", addr)
-	return http.ListenAndServe(addr, handler)
+	closeTray, trayErr := startTrayIPC(agent)
+	if trayErr != nil {
+		return trayErr
+	}
+	defer closeTray()
+	return http.ListenAndServe(addr, agent)
 }
