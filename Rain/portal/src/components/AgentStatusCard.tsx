@@ -38,6 +38,7 @@ import {
 } from '../api/agent';
 import type { AuthRefreshContext } from '../api/auth';
 import { getThemeClasses, type UiLang } from '../lib/theme';
+import { evaluateAgentUpdate, getWindowsInstallers } from '../lib/agentVersion';
 import { NetworkTopology } from './NetworkTopology';
 
 type AgentViewState =
@@ -135,8 +136,8 @@ export function AgentStatusCard({
   });
   const [isLoadingGateways, setIsLoadingGateways] = useState(false);
   const [showTechDetails, setShowTechDetails] = useState(false);
-  const [showAllInstallers, setShowAllInstallers] = useState(false);
   const [disconnectMessage, setDisconnectMessage] = useState<string | null>(null);
+  const [liveUpgradeRequired, setLiveUpgradeRequired] = useState<{ message: string } | null>(null);
 
   useEffect(() => {
     if (initialGateways === undefined) return;
@@ -147,21 +148,6 @@ export function AgentStatusCard({
       return defaultGateway ? `gw:${defaultGateway.id}` : '';
     });
   }, [initialGateways]);
-
-  function detectClientOs(): 'windows' | 'linux' {
-    const value = `${navigator.userAgent} ${navigator.platform}`.toLowerCase();
-    if (value.includes('linux')) return 'linux';
-    return 'windows';
-  }
-
-  function installersFor(os: 'windows' | 'linux') {
-    const platform = os === 'windows' ? 'windows-x64' : 'linux-x64';
-    return agentVersions.filter((version) => version.isActive && (
-      version.platform.toLowerCase() === platform ||
-      (os === 'windows' && /\.exe(?:$|\?)/i.test(version.downloadUrl)) ||
-      (os === 'linux' && /\.(deb|rpm)(?:$|\?)/i.test(version.downloadUrl))
-    ));
-  }
 
   async function handleInteractivePair() {
     setIsPairing(true);
@@ -194,6 +180,7 @@ export function AgentStatusCard({
     const activeToken = (tokenToCheck ?? '').trim();
     if (!activeToken) {
       setView({ kind: 'unpaired', health, error: null });
+      if (evaluateAgentUpdate(health.version, health.platform, agentVersions).kind !== 'required') setLiveUpgradeRequired(null);
       return;
     }
 
@@ -202,6 +189,7 @@ export function AgentStatusCard({
       const status = await fetchAgentStatus(activeToken, userHint);
       savePairingToken(activeToken);
       setView({ kind: 'paired', health, status });
+      if (evaluateAgentUpdate(health.version, health.platform, agentVersions).kind !== 'required') setLiveUpgradeRequired(null);
     } catch (err) {
       if (err instanceof AgentHttpError && err.statusCode === 401) {
         savePairingToken('');
@@ -214,7 +202,18 @@ export function AgentStatusCard({
             : 'Failed to pair with local agent';
       setView({ kind: 'unpaired', health, error: message });
     }
-  }, [username, userRole]);
+  }, [username, userRole, agentVersions]);
+
+  const updateEval = view.kind === 'unpaired' || view.kind === 'paired'
+    ? evaluateAgentUpdate(view.health.version, view.health.platform, agentVersions)
+    : { kind: 'up-to-date' as const, latest: null, requiredVersion: null };
+  const isMandatoryUpdate = updateEval.kind === 'required' || liveUpgradeRequired !== null;
+
+  useEffect(() => {
+    if ((view.kind === 'unpaired' || view.kind === 'paired') && updateEval.kind !== 'required') {
+      setLiveUpgradeRequired(null);
+    }
+  }, [view.kind, view.kind === 'unpaired' || view.kind === 'paired' ? view.health.version : null, updateEval.kind]);
 
   useEffect(() => {
     const saved = getSavedPairingToken();
@@ -256,6 +255,20 @@ export function AgentStatusCard({
 
     return () => clearInterval(timer);
   }, [view.kind, pairingToken, probeAgent]);
+
+  useEffect(() => {
+    if (!isMandatoryUpdate || (view.kind !== 'unpaired' && view.kind !== 'paired')) return;
+    if (typeof process !== 'undefined' && process.env?.NODE_ENV === 'test') return;
+    const token = pairingToken.trim() || getSavedPairingToken();
+    if (!token) return;
+    const currentVersion = view.health.version;
+    const timer = setInterval(() => {
+      void checkAgentHealth().then((newHealth) => {
+        if (newHealth.version !== currentVersion) void probeAgent(token);
+      }).catch(() => undefined);
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [isMandatoryUpdate, view.kind, view.kind === 'unpaired' || view.kind === 'paired' ? view.health.version : null, pairingToken, probeAgent]);
 
   // Real-time telemetry poll when connected in live environment
   useEffect(() => {
@@ -381,6 +394,9 @@ export function AgentStatusCard({
         },
       });
     } catch (err) {
+      if (err instanceof AgentHttpError && (err.statusCode === 426 || err.code === 'AGENT_VERSION_OUTDATED' || err.code === 'AGENT_VERSION_INACTIVE')) {
+        setLiveUpgradeRequired({ message: err.message });
+      }
       setTunnelError(err instanceof Error ? err.message : 'Failed to connect VPN');
     } finally {
       setIsTunnelBusy(false);
@@ -420,6 +436,37 @@ export function AgentStatusCard({
 
   const activeProvider = view.kind === 'paired' ? view.status.providerType : undefined;
   const activeProviderName = providerLabel(activeProvider);
+  const windowsInstallers = getWindowsInstallers(agentVersions);
+  const visibleInstallers = windowsInstallers.length > 0 ? windowsInstallers : agentVersions.filter((version) => version.isActive);
+  const updateTarget = updateEval.requiredVersion ?? updateEval.latest;
+
+  const renderUpdateBanner = () => {
+    if (updateEval.kind === 'up-to-date' && !liveUpgradeRequired) return null;
+    const mandatory = isMandatoryUpdate;
+    const currentVersion = view.kind === 'unpaired' || view.kind === 'paired' ? view.health.version : '';
+    return (
+      <div className={`rounded-2xl border p-4 space-y-3 ${mandatory ? 'border-amber-500/40 bg-amber-500/10' : 'border-sky-500/30 bg-sky-500/10'}`}>
+        <div className="flex items-start gap-2 text-xs">
+          <AlertCircle className={`h-4 w-4 shrink-0 ${mandatory ? 'text-amber-400' : 'text-sky-400'}`} />
+          <div className="space-y-1">
+            <strong>{mandatory ? (lang === 'th' ? 'ต้องอัปเดต Agent' : 'Agent update required') : (lang === 'th' ? 'มีเวอร์ชัน Agent ใหม่' : 'Agent update available')}</strong>
+            <p className={t.muted}>{mandatory
+              ? (lang === 'th' ? `เวอร์ชันปัจจุบัน v${currentVersion} ต้องอัปเดตเป็นอย่างน้อย v${updateEval.requiredVersion?.version ?? ''}` : `Running v${currentVersion} must be upgraded to at least v${updateEval.requiredVersion?.version ?? ''}`)
+              : (lang === 'th' ? `มี v${updateEval.latest?.version} ให้ดาวน์โหลด` : `v${updateEval.latest?.version} is available.`)}</p>
+            {liveUpgradeRequired && <p className={t.muted}>{liveUpgradeRequired.message}</p>}
+            <p className={t.muted}>{lang === 'th' ? 'ติดตั้งไฟล์ .exe ซ้ำเพื่ออัปเกรดทับ โดยคงการจับคู่เดิมไว้' : 'Re-run the .exe installer to upgrade in place while preserving pairing.'}</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          {updateTarget && <>
+            <a href={updateTarget.downloadUrl} target="_blank" rel="noreferrer" className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white">{lang === 'th' ? `ดาวน์โหลดอัปเดต (v${updateTarget.version})` : `Download Update (v${updateTarget.version})`}</a>
+            <span className={`font-mono text-[10px] ${t.muted}`}>SHA-256: {updateTarget.sha256Checksum.slice(0, 12)}...</span>
+          </>}
+          {mandatory && <button type="button" onClick={() => void probeAgent(pairingToken || getSavedPairingToken())} className={`rounded-xl border px-3 py-2 text-xs ${t.secondaryBtn}`}>{lang === 'th' ? 'ตรวจสอบอีกครั้ง' : 'Check Again'}</button>}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="w-full space-y-6">
@@ -455,28 +502,22 @@ export function AgentStatusCard({
 
            <div className={`rounded-2xl border p-4 space-y-3 ${t.subCard}`}>
              <div className="font-semibold text-sm">1. {lang === 'th' ? 'ติดตั้ง MANGO VPN Agent' : 'Install MANGO VPN Agent'}</div>
-             {(() => {
-               const detected = detectClientOs();
-               const primary = installersFor(detected);
-               const allActive = agentVersions.filter((version) => version.isActive);
-               const visible = showAllInstallers || primary.length === 0 ? allActive : primary;
-               return (
-                 <div className="space-y-2">
-                   {visible.length > 0 ? (
-                     <div className="flex flex-wrap gap-2">
-                       {visible.map((version) => (
-                         <a
+              {(() => {
+                return (
+                  <div className="space-y-2">
+                    {visibleInstallers.length > 0 ? (
+                      <div className="flex flex-wrap gap-2">
+                        {visibleInstallers.map((version) => (
+                          <a
                            key={version.id}
                            href={version.downloadUrl}
                            target="_blank"
                            rel="noreferrer"
                            className="inline-flex items-center rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-bold text-white transition-colors"
                          >
-                           {lang === 'th'
-                             ? `ดาวน์โหลด Agent (${version.platform})`
-                             : `Download Agent (${version.platform})`}{' '}
-                           · v{version.version}
-                         </a>
+                            {lang === 'th' ? 'ดาวน์โหลด Agent สำหรับ Windows' : 'Download Windows Agent'}{' '}
+                            · v{version.version}
+                          </a>
                        ))}
                      </div>
                    ) : (
@@ -486,19 +527,8 @@ export function AgentStatusCard({
                          : 'No installers are registered in Agent Versions yet.'}
                      </p>
                    )}
-                   {allActive.length > primary.length && primary.length > 0 && (
-                     <button
-                       type="button"
-                       onClick={() => setShowAllInstallers((prev) => !prev)}
-                       className={`text-[11px] underline ${t.muted}`}
-                     >
-                       {showAllInstallers
-                         ? (lang === 'th' ? 'แสดงเฉพาะระบบที่ตรวจพบ' : 'Show detected OS only')
-                         : (lang === 'th' ? 'แสดงตัวติดตั้งทุกระบบ' : 'Show all OS installers')}
-                     </button>
-                   )}
-                 </div>
-               );
+                  </div>
+                );
              })()}
              <div className="font-semibold text-sm pt-2">2. {lang === 'th' ? 'จับคู่เบราว์เซอร์' : 'Pair This Browser'}</div>
              {tunnelError && (
@@ -562,7 +592,7 @@ export function AgentStatusCard({
             <span>Agent Reachable (Unpaired)</span>
           </div>
 
-          {(view.error || tunnelError) && (
+           {(view.error || tunnelError) && (
             <div
               role="alert"
               className="flex items-start gap-2 rounded-2xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-400"
@@ -570,9 +600,11 @@ export function AgentStatusCard({
               <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0 text-red-400" />
               <span>{view.error ?? tunnelError}</span>
             </div>
-          )}
+           )}
 
-           <button type="button" onClick={() => void handleInteractivePair()} disabled={isPairing} className="w-full rounded-xl bg-emerald-600 px-4 py-3 text-xs font-bold text-white disabled:opacity-50">
+           {renderUpdateBanner()}
+
+            <button type="button" onClick={() => void handleInteractivePair()} disabled={isPairing} className="w-full rounded-xl bg-emerald-600 px-4 py-3 text-xs font-bold text-white disabled:opacity-50">
              {isPairing ? 'Pairing...' : (lang === 'th' ? 'จับคู่ Agent อัตโนมัติ' : 'Pair Agent (One Click)')}
            </button>
 
@@ -720,7 +752,7 @@ export function AgentStatusCard({
                   accessToken && (
                     <button
                       type="button"
-                      disabled={isTunnelBusy || gatewaysLoading || gateways.length === 0}
+                      disabled={isMandatoryUpdate || isTunnelBusy || gatewaysLoading || gateways.length === 0}
                       onClick={() => void handleConnectVpn()}
                       className="rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-7 py-2.5 text-xs sm:text-sm shadow-lg shadow-emerald-950/40 border border-emerald-500/40 transition-all hover:scale-[1.02] disabled:opacity-50"
                     >
@@ -737,7 +769,9 @@ export function AgentStatusCard({
               </div>
             </div>
 
-            {tunnelError && (
+             {renderUpdateBanner()}
+
+             {tunnelError && (
               <div
                 role="alert"
                 className="flex items-start gap-2 rounded-2xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-400"

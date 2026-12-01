@@ -1085,8 +1085,8 @@ function AppPortal({ initialSession = null, apiBaseUrl = DEFAULT_API_URL }: AppP
                         </h3>
                         <p className={`text-xs mt-1 ${isDark ? 'text-stone-400' : 'text-stone-500'}`}>
                           {lang === 'th'
-                            ? 'เลือกตัวติดตั้งเวอร์ชันล่าสุดให้ตรงกับระบบปฏิบัติการของเครื่องคุณ'
-                            : 'Download the latest active endpoint agent build for your operating system'}
+                             ? 'ดาวน์โหลดตัวติดตั้ง MANGO Agent สำหรับ Windows (.exe) — ใช้ได้ทั้งติดตั้งครั้งแรกและอัปเดตทับโดยคงการจับคู่เดิมไว้'
+                             : 'Download the MANGO Agent Windows installer (.exe) — supports both fresh install and in-place upgrade while preserving pairing'}
                         </p>
                       </div>
                     </div>

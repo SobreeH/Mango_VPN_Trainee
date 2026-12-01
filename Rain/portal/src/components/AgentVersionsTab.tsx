@@ -55,6 +55,7 @@ export function AgentVersionsTab({ apiBaseUrl, accessToken, auth, lang = 'th', i
       setSha256Checksum('');
       setIsRequired(false);
       void queryClient.invalidateQueries({ queryKey: ['agent-versions', apiBaseUrl] });
+      void queryClient.invalidateQueries({ queryKey: ['vpn-agent-versions', apiBaseUrl] });
     },
   });
 
@@ -63,6 +64,7 @@ export function AgentVersionsTab({ apiBaseUrl, accessToken, auth, lang = 'th', i
       updateAgentVersion(apiBaseUrl, accessToken, id, patch, auth),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['agent-versions', apiBaseUrl] });
+      void queryClient.invalidateQueries({ queryKey: ['vpn-agent-versions', apiBaseUrl] });
     },
   });
 
@@ -98,8 +100,8 @@ export function AgentVersionsTab({ apiBaseUrl, accessToken, auth, lang = 'th', i
           </div>
           <p className={`text-xs mt-1 ${t.muted}`}>
             {lang === 'th'
-              ? 'ควบคุมเวอร์ชันของไคลเอนต์ Windows Agent ที่อนุญาตให้เชื่อมต่อเข้าระบบ Zero-Trust'
-              : 'Manage allowed Windows/Linux Agent releases and minimum required versions'}
+              ? 'จัดการตัวติดตั้ง Windows Agent (.exe) เป็นหลัก ส่วน Linux ใช้สำหรับการพัฒนาเท่านั้น'
+              : 'Manage Windows .exe Agent releases first; Linux releases are for development only'}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -162,7 +164,7 @@ export function AgentVersionsTab({ apiBaseUrl, accessToken, auth, lang = 'th', i
               required
               value={downloadUrl}
               onChange={(e) => setDownloadUrl(e.target.value)}
-              placeholder="https://downloads.mango.local/agent-2.0.0.msi"
+              placeholder="https://vpn.example.com/downloads/mango-agent-setup-2.0.0.exe"
               className={`w-full h-10 rounded-xl border px-3.5 text-xs focus:outline-none transition-colors ${t.input}`}
             />
           </div>

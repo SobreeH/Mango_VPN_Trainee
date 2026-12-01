@@ -63,6 +63,10 @@ docker-compose.override.yml
 
 # Go binaries
 *.exe
+# Installer downloads are supplied outside Git.
+**/downloads/SHA256SUMS.txt
+**/downloads/*.exe
+**/downloads/*.sha256
 *.dll
 *.so
 *.dylib
