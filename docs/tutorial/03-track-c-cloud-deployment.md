@@ -218,44 +218,42 @@ docker compose -f deploy/cloud-vm/docker-compose.cloud.yml \
 "admin".` and, when you seeded policies, `Seeded 12 Track B VPN policies.` Use a
 password of at least 12 characters and record it safely.
 
-## C1.5 Connect your laptop's real Go Client Agent over the Internet
+## C1.5 Install the Windows agent on your PC and connect over the Internet
 
-On your **own machine** (not the VM), run the real Go agent from the repository
-root. Point its origin allowlist and API URL at the portal's public HTTPS URL.
-Generate a fresh pairing token for this session and paste it into the portal's
-agent card; do not reuse a public example token.
+Do this on **your own Windows PC**, not on the VM. You install the same
+installer that real users get, so no pairing token is copied by hand.
 
-**Windows (Administrator PowerShell):**
+1. **Build the installer.** On a machine with Docker, from the repository root:
 
-```powershell
-$env:AGENT_LISTEN_ADDR="127.0.0.1:47821"
-$env:AGENT_ALLOWED_ORIGINS="https://<MANGO_DOMAIN>"
-$env:API_URL="https://<MANGO_DOMAIN>"
-$bytes = New-Object byte[] 32
-$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
-$rng.GetBytes($bytes)
-$rng.Dispose()
-$env:AGENT_PAIRING_TOKEN = [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+','-').Replace('/','_')
-Write-Host "Pairing token: $env:AGENT_PAIRING_TOKEN"
-Set-Location .\Sobree\agent-windows
-go run .
-```
+   ```bash
+   scripts/package-agent.sh --version 2.0.0 --out dist/agent-packages
+   ```
 
-**Linux (Bash):**
+   The output folder holds `mango-agent-setup-2.0.0.exe` and `SHA256SUMS.txt`.
 
-```bash
-export AGENT_LISTEN_ADDR="127.0.0.1:47821"
-export AGENT_ALLOWED_ORIGINS="https://<MANGO_DOMAIN>"
-export API_URL="https://<MANGO_DOMAIN>"
-export AGENT_PAIRING_TOKEN="$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n')"
-printf 'Pairing token: %s\n' "$AGENT_PAIRING_TOKEN"
-cd Sobree/agent-windows
-sudo -E "$(command -v go)" run .
-```
+2. **Publish the installer on the VM.** Copy the `.exe` into the repository's `deploy/cloud-vm/downloads/` folder on the VM, then recreate Caddy so it picks up the mount:
 
-Sign in at `https://<MANGO_DOMAIN>`, enroll TOTP, paste the generated pairing
-token into the agent card, and click **Connect VPN**. Verify the handshake on
-the VM:
+   ```sh
+   docker compose -f deploy/cloud-vm/docker-compose.cloud.yml --env-file .env.cloud \
+     up -d caddy
+   ```
+
+   Caddy serves that folder at `https://<MANGO_DOMAIN>/downloads/`.
+
+3. **Register the release.** Sign in as ADMIN, open **Agent Versions**, and fill in **Publish Agent Version**:
+   - **Version**: `2.0.0`
+   - **Platform**: `windows-x64`
+   - **Download URL**: `https://<MANGO_DOMAIN>/downloads/mango-agent-setup-2.0.0.exe`
+   - **SHA-256 Checksum**: the hash from the `SHA256SUMS.txt` line for the installer
+   - **Required**: leave it unticked for now
+
+   Click **Publish Version**. (Optionally set the `SEED_AGENT_*` variables in `.env.cloud` before C1.4 to register the same release at seed time.)
+
+4. **Install on your PC.** Open the Download URL in Edge and run the installer. Accept the default folder, `C:\Program Files\MangoVPN`. On the **API URL** page, enter `https://<MANGO_DOMAIN>`. The installer adds the `MangoVpnAgent` service, the tray app, and WireGuard for Windows if it is missing.
+
+5. **Pair and connect.** Sign in at `https://<MANGO_DOMAIN>`, enroll TOTP if you have not already, click **Pair Agent (One Click)**, click **Approve** on the agent's pairing page, then click **Connect VPN**. The tray menu shows `Connected: <ip> (<provider>)` when the tunnel is up. See [chapter 00, section 1.5](00-overview-and-setup.md#15-the-windows-agent-and-tray).
+
+Verify the handshake on the VM:
 
 ```sh
 docker compose -f deploy/cloud-vm/docker-compose.cloud.yml --env-file .env.cloud \
@@ -263,10 +261,11 @@ docker compose -f deploy/cloud-vm/docker-compose.cloud.yml --env-file .env.cloud
 ```
 
 **What you should see:** A `wg0` peer with your client's public key and assigned
-IP (`10.13.13.2`). On the client, `sudo wg show mango0` (Linux) or the WireGuard
-for Windows app (Windows) shows a recent handshake. If you enabled the targets
-overlay, probe the zones while connected, remembering the Go agent does **not**
-add a `-<username>` suffix - set a distinct `AGENT_DEVICE_FINGERPRINT` per user:
+IP (`10.13.13.2`). On your PC, the WireGuard for Windows app shows the `mango0`
+tunnel with a recent handshake. Each PC has its own device identity. To test
+three roles, install the agent on three machines or VMs, each signed in as a
+different user. If you enabled the targets overlay, probe the zones while
+connected:
 
 | Connected role | `10.99.0.10` (admin) | `10.20.0.10` (staff) | `10.30.0.10` (client) |
 | --- | --- | --- | --- |
@@ -388,6 +387,10 @@ aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS 
 docker buildx build --platform linux/amd64 -f Sobree/api/Dockerfile \
   -t "$API_URI:latest" --push .
 
+scripts/package-agent.sh --version 2.0.0 --out dist/agent-packages
+mkdir -p Rain/portal/public/downloads
+cp dist/agent-packages/mango-agent-setup-2.0.0.exe Rain/portal/public/downloads/
+
 docker buildx build --platform linux/amd64 -f Rain/portal/Dockerfile \
   --build-arg VITE_API_URL="http://$ALB" \
   -t "$PORTAL_URI:latest" --push .
@@ -397,6 +400,8 @@ docker buildx build --platform linux/arm64 -f Sobree/vpn-daemon/Dockerfile \
 ```
 
 `VITE_API_URL` takes the ALB origin only, with no `/api` suffix. Use `https://` if you set `CertificateArn`.
+
+The portal image serves `/downloads/` from its `public/downloads/` folder, so the installer must be in place before the portal build. The copy step above does that. For each new agent version, copy the new installer and rebuild and push the portal image.
 
 **Checkpoint:** The three repositories each list a `latest` image.
 
@@ -510,7 +515,7 @@ aws ecs wait services-stable --region "$AWS_REGION" --cluster "$CLUSTER" --servi
 
 1. Open the `AlbDnsName` output over HTTP (or HTTPS if you configured a certificate) from the IP range you allowed in `AllowedWebCidr`.
 2. Sign in as the seeded admin and finish TOTP enrollment.
-3. On your Windows laptop, run the Go agent from the repository root as in C1.5, using the exact HTTPS portal origin for `AGENT_ALLOWED_ORIGINS` and `API_URL` and a fresh `AGENT_PAIRING_TOKEN`. The agent receives a one-time connect ticket.
+3. On your Windows PC, install the agent from the portal's `/downloads/` folder (as in C1.5, with the ALB's HTTPS origin on the API URL page). Click **Pair Agent (One Click)**, approve the request, and click **Connect VPN**. The agent receives a one-time connect ticket.
 4. On the gateway, confirm the peer appears:
 
    ```bash
