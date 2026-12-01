@@ -127,9 +127,6 @@ network:
     ${nic0}:
       addresses: [203.0.113.10/24]
       optional: true
-      routes:
-        - to: default
-          via: 203.0.113.1
     ${nic1}:
       addresses: [172.28.0.2/24]
       optional: true
@@ -209,12 +206,6 @@ services:
     sysctls:
       net.ipv4.ip_forward: "1"
       net.ipv4.conf.all.src_valid_mark: "1"
-    entrypoint: ["/bin/sh", "-c"]
-    command: >-
-      set -eu;
-      nft list table inet mango_vpn >/dev/null 2>&1 || nft add table inet mango_vpn;
-      nft list chain inet mango_vpn forward >/dev/null 2>&1 || nft add chain inet mango_vpn forward '{ type filter hook forward priority 0 ; policy drop ; }';
-      exec /usr/local/bin/vpn-daemon
     networks:
       mango-gateway:
         ipv4_address: 172.29.0.10

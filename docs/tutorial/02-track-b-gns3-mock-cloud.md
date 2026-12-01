@@ -77,6 +77,8 @@ Run these from the repository root, in this order:
 
    The provisioner also configures the MikroTik CHR routers over each router's GNS3 telnet console. On first boot it completes the license and password setup, using `mikrotik_admin_password` from `deploy/gns3/.local/lab-secrets.json`. It then pushes each router's `.rsc` file, checks the identity and addresses, and disables the unused IP services. If you pass neither `--start-core` nor `--start-clients`, it stops the routers and closes the project afterward, so the saved configs are ready for a later GUI start. To re-apply the `.rsc` files to an existing lab, run `python3 deploy/gns3/provision-gns3-lab.py --lab <b1|b2> --configure-routers`.
 
+   To choose your own passwords, pass `--admin-password <value>` (at least 12 characters, or set `SEED_ADMIN_PASSWORD`) and `--mikrotik-password <value>` (or set `MIKROTIK_ADMIN_PASSWORD`). These override the generated values stored in `deploy/gns3/.local/lab-secrets.json`, and they persist across runs. If the router already has the previous password, the script rotates it to the new one.
+
 6. **Start the nodes.** `--start-core` starts the routers and cloud nodes, and `--start-clients` starts all six desktops.
 
 On a fresh build the provisioner reports `18 nodes, 17 links` for Lab 1 and `25 nodes, 24 links` for Lab 2. It also prints the seed admin username. The password is in `deploy/gns3/.local/lab-secrets.json`.
