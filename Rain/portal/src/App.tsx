@@ -1199,23 +1199,23 @@ function AppPortal({ initialSession = null, apiBaseUrl = DEFAULT_API_URL }: AppP
                     <div className={`space-y-4 text-xs leading-relaxed ${isDark ? 'text-stone-300' : 'text-slate-700'}`}>
                       <div className={`p-4 rounded-2xl border space-y-2 ${isDark ? 'border-white/5 bg-slate-950/60' : 'border-stone-200 bg-stone-50'}`}>
                         <h4 className={`font-bold text-sm ${isDark ? 'text-emerald-400' : 'text-amber-600'}`}>
-                          {lang === 'th' ? '1. ตรวจสอบการทำงานของ Windows Agent' : '1. Verify Windows Agent is Running'}
+                          {lang === 'th' ? '1. ตรวจสอบบริการ Windows Agent และ System Tray' : '1. Verify Windows Agent Service & Tray'}
                         </h4>
                         <p className={isDark ? 'text-stone-400' : 'text-stone-600'}>
                           {lang === 'th'
-                            ? 'โปรแกรม MANGO Windows Agent จะต้องเปิดทำงานอยู่ในเบื้องหลัง และเปิดพอร์ต 127.0.0.1:47821 บนเครื่องคอมพิวเตอร์ของคุณ'
-                            : 'MANGO Windows Agent must run in the background listening on loopback port 127.0.0.1:47821.'}
+                            ? 'บริการ MANGO Windows Agent (MangoVpnAgent) ต้องทำงานอยู่บนพอร์ต 127.0.0.1:47821 โดยสามารถดูสถานะและตัดการเชื่อมต่อได้จากไอคอน System Tray ของ MANGO VPN'
+                            : 'The MANGO Windows Agent service (MangoVpnAgent) must be running on 127.0.0.1:47821. You can check status and disconnect anytime from the MANGO VPN System Tray icon.'}
                         </p>
                       </div>
 
                       <div className={`p-4 rounded-2xl border space-y-2 ${isDark ? 'border-white/5 bg-slate-950/60' : 'border-stone-200 bg-stone-50'}`}>
                         <h4 className={`font-bold text-sm ${isDark ? 'text-emerald-400' : 'text-amber-600'}`}>
-                          {lang === 'th' ? '2. การจับคู่ Agent (Pairing Token)' : '2. Agent Pairing Token'}
+                          {lang === 'th' ? '2. การจับคู่ Agent แบบคลิกเดียว (One-Click Pairing)' : '2. One-Click Agent Pairing'}
                         </h4>
                         <p className={isDark ? 'text-stone-400' : 'text-stone-600'}>
                           {lang === 'th'
-                            ? 'หากหน้าจอขึ้นสถานะ "Agent Reachable (Unpaired)" ให้คัดลอก Pairing Token ที่สร้างจากคอนฟิกของ Agent มาวางในช่อง Agent Pairing Token แล้วกดยืนยัน'
-                            : 'If the status says "Agent Reachable (Unpaired)", paste your token into the Agent Pairing Token field and click Pair Agent.'}
+                            ? 'หากหน้าจอขึ้นสถานะ "Agent Reachable (Unpaired)" ให้กดปุ่ม "จับคู่ Agent อัตโนมัติ" (Pair Agent (One Click)) เพื่อยืนยันผ่านหน้าต่างป๊อปอัป (หรือกรอก Pairing Token เองในเมนูขั้นสูง)'
+                            : 'If the status says "Agent Reachable (Unpaired)", click "Pair Agent (One Click)" to approve this portal in the popup window (manual Pairing Token entry remains available under Advanced).'}
                         </p>
                       </div>
 
