@@ -84,9 +84,9 @@ Function .onInit
   ${GetOptions} $R0 "/API_URL=" $ApiUrl
   ${GetOptions} $R0 "/ORIGIN=" $Origin
   ${GetOptions} $R0 "/CA_CERT=" $CaCertPath
-	${GetOptions} $R0 "/LOCK=" $LockConfig
-	IfFileExists "$SYSDIR\..\ProgramData\MangoVPN\config.json" 0 +2
-	StrCpy $IsUpgrade "1"
+  ${GetOptions} $R0 "/LOCK=" $LockConfig
+  IfFileExists "$APPDATA\MangoVPN\config.json" 0 +2
+  StrCpy $IsUpgrade "1"
 FunctionEnd
 
 Function ApiPageCreate
@@ -172,11 +172,20 @@ WgVerify:
 WgReady:
 SectionEnd
 
+!macro STOP_SERVICE_AND_WAIT
+  nsExec::ExecToLog 'taskkill.exe /F /IM mango-agent-tray.exe'
+  Pop $0
+  nsExec::ExecToLog 'sc.exe stop ${SERVICE_NAME}'
+  Pop $0
+  nsExec::ExecToLog 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$deadline=(Get-Date).AddSeconds(15); while ((Get-Date) -lt $$deadline) { $$q=sc.exe query ${SERVICE_NAME} 2>$$null; if ($$LASTEXITCODE -ne 0 -or $$q -match "STOPPED") { exit 0 }; Start-Sleep -Milliseconds 250 }; exit 1"'
+  Pop $0
+!macroend
+
 Section "MANGO VPN Agent" SecAgent
-	Call StopServiceAndWait
-	SetOutPath "$INSTDIR"
-	File /oname=mango-agent.exe "${AGENT_WINDOWS_BIN}"
-	File /oname=mango-agent-tray.exe "${AGENT_TRAY_BIN}"
+  Call StopServiceAndWait
+  SetOutPath "$INSTDIR"
+  File /oname=mango-agent.exe "${AGENT_WINDOWS_BIN}"
+  File /oname=mango-agent-tray.exe "${AGENT_TRAY_BIN}"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
   WriteRegStr HKLM "${UNINST_KEY}" "DisplayName" "${APP_NAME}"
@@ -184,13 +193,13 @@ Section "MANGO VPN Agent" SecAgent
   WriteRegStr HKLM "${UNINST_KEY}" "Publisher" "${PUBLISHER}"
   WriteRegStr HKLM "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKLM "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\mango-agent.exe"
-	WriteRegStr HKLM "${UNINST_KEY}" "UninstallString" "$\"$INSTDIR\Uninstall.exe$\""
+  WriteRegStr HKLM "${UNINST_KEY}" "UninstallString" "$\"$INSTDIR\Uninstall.exe$\""
   WriteRegStr HKLM "${UNINST_KEY}" "QuietUninstallString" "$\"$INSTDIR\Uninstall.exe$\" /S"
   WriteRegDWORD HKLM "${UNINST_KEY}" "NoModify" 1
-	WriteRegDWORD HKLM "${UNINST_KEY}" "NoRepair" 1
-	WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "MangoVpnAgentTray" "$INSTDIR\mango-agent-tray.exe"
-	CreateDirectory "$SMPROGRAMS\MANGO VPN"
-	CreateShortCut "$SMPROGRAMS\MANGO VPN\MANGO VPN Tray.lnk" "$INSTDIR\mango-agent-tray.exe"
+  WriteRegDWORD HKLM "${UNINST_KEY}" "NoRepair" 1
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "MangoVpnAgentTray" "$\"$INSTDIR\mango-agent-tray.exe$\""
+  CreateDirectory "$SMPROGRAMS\MANGO VPN"
+  CreateShortCut "$SMPROGRAMS\MANGO VPN\MANGO VPN Tray.lnk" "$INSTDIR\mango-agent-tray.exe"
 
   StrCpy $R2 "$\"$INSTDIR\mango-agent.exe$\" install"
   ${If} $ApiUrl != ""
@@ -208,30 +217,20 @@ Section "MANGO VPN Agent" SecAgent
 
   DetailPrint "Registering the ${SERVICE_NAME} service..."
   ExecWait "$R2" $0
-	${If} $0 != 0
+  ${If} $0 != 0
     MessageBox MB_OK|MB_ICONEXCLAMATION "Failed to register the ${SERVICE_NAME} service (exit code $0). Fix the cause and run this installer again, or remove ${APP_NAME} from Apps & Features."
     Abort
-	${EndIf}
-	IfSilent 0 +2
-	Exec '"$SYSDIR\cmd.exe" /c start "" "$INSTDIR\mango-agent-tray.exe"'
+  ${EndIf}
+  IfSilent +2 0
+  Exec '"$SYSDIR\cmd.exe" /c start "" "$INSTDIR\mango-agent-tray.exe"'
 SectionEnd
 
 Function StopServiceAndWait
-	nsExec::ExecToLog 'taskkill.exe /F /IM mango-agent-tray.exe'
-	Pop $0
-	nsExec::ExecToLog 'sc.exe stop ${SERVICE_NAME}'
-	Pop $0
-	nsExec::ExecToLog 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$deadline=(Get-Date).AddSeconds(15); while ((Get-Date) -lt $$deadline) { $$q=sc.exe query ${SERVICE_NAME} 2>$$null; if ($$LASTEXITCODE -ne 0 -or $$q -match "STOPPED") { exit 0 }; Start-Sleep -Milliseconds 250 }; exit 1"'
-	Pop $0
+  !insertmacro STOP_SERVICE_AND_WAIT
 FunctionEnd
 
 Function un.StopServiceAndWait
-	nsExec::ExecToLog 'taskkill.exe /F /IM mango-agent-tray.exe'
-	Pop $0
-	nsExec::ExecToLog 'sc.exe stop ${SERVICE_NAME}'
-	Pop $0
-	nsExec::ExecToLog 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$deadline=(Get-Date).AddSeconds(15); while ((Get-Date) -lt $$deadline) { $$q=sc.exe query ${SERVICE_NAME} 2>$$null; if ($$LASTEXITCODE -ne 0 -or $$q -match "STOPPED") { exit 0 }; Start-Sleep -Milliseconds 250 }; exit 1"'
-	Pop $0
+  !insertmacro STOP_SERVICE_AND_WAIT
 FunctionEnd
 
 Function un.onInit
