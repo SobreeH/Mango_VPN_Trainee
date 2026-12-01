@@ -38,15 +38,18 @@
 
 ## 🎯 ภารกิจที่ 2: จับคู่ Agent บนเครื่องและเชื่อมต่อ VPN
 
-1. คลิก **VPN Connect** ในแถบเมนูด้านซ้าย ภายใต้ **VPN & Live Monitoring** ในการ์ด Agent ให้ตรวจว่า Agent เข้าถึงได้ สำหรับ mock ควรแสดง **Agent Reachable (Unpaired)** และเวอร์ชัน `v2.0.0` วาง `PairingToken` ที่คัดลอกมา (หรือโทเคนที่คุณเลือกไว้สำหรับ Go agent) ลงในช่อง **Agent Pairing Token** (placeholder คือ **Paste X-Mango-Agent-Token**) แล้วคลิก **Pair Agent**
+1. คลิก **VPN Connect** ในแถบเมนูด้านซ้าย ภายใต้ **VPN & Live Monitoring**
 
-   **สิ่งที่ควรเห็น:** **Agent Paired & Ready**, `Tunnel State: disconnected`, ตัวเลือก **VPN Provider** (ค่าเริ่มต้น `WireGuard (Default)` พร้อมปุ่มรีเฟรชเพื่อโหลด Gateway ที่ลงทะเบียนไว้) และปุ่ม **Connect VPN** หากการจับคู่ล้มเหลว ให้ตรวจว่าโทเคนตรงกับ Agent ที่กำลังทำงานทุกตัวอักษร
+   - **Track A (ทดสอบ UI ด้วย mock):** ตรวจว่าแสดง **Agent Reachable (Unpaired)** และเวอร์ชัน `v2.0.0` วาง `PairingToken` จากหน้าต่าง mock ในช่อง **Agent Pairing Token** แล้วคลิก **Pair Agent**
+   - **Track B/C (ผู้ใช้ Windows):** ดาวน์โหลด installer จาก **Help** ผ่าน `/downloads/` ติดตั้งให้เสร็จ แล้วคลิก **Pair Agent (One Click)** (ภาษาไทย **จับคู่ Agent อัตโนมัติ**) ไม่ต้องกรอก token เอง
 
-2. คลิก **Connect VPN** พอร์ทัลจะขอตั๋วใช้ครั้งเดียวที่ใช้ได้ 60 วินาที Agent จะสร้างคู่กุญแจ Curve25519 ใหม่ในหน่วยความจำ แล้วส่งตั๋วและ public key ไปยัง API API จะจัดสรร IP ว่างตัวแรก (โดยปกติคือ `10.13.13.2`) และขอให้ Gateway เพิ่ม Peer พร้อมนโยบายตามบทบาท เมื่อใช้ Go agent Agent จะเปิด WireGuard ต่อ ส่วน mock จำลองเพียงสถานะของ Agent
+   **สิ่งที่ควรเห็น:** **Agent Paired & Ready**, `Tunnel State: disconnected`, ตัวเลือก **VPN Provider** (ค่าเริ่มต้น `WireGuard (Default)` พร้อมปุ่มรีเฟรชเพื่อโหลด Gateway ที่ลงทะเบียนไว้) และปุ่ม **Connect VPN** หากการจับคู่ Track A mock ล้มเหลว ให้ตรวจว่าโทเคนตรงกับ mock ที่กำลังทำงานทุกตัวอักษร
 
-   **สิ่งที่ควรเห็น (เดโม mock):** การ์ดเปลี่ยนเป็นสีเขียวแสดงว่า **connected** พร้อมมุมมอง **Network Topology** แบบสามขั้น, **Assigned VPN IP** (`10.13.13.2`), **Active Role** (`ADMIN`), **Protocol Status** (`WireGuard`), ตัวนับ **Data Usage** แบบเรียลไทม์, **Permitted Networks** (คลิก **Technical Details** เพื่อดู `Curve25519 Key` และ `Protocol`) และปุ่ม **Disconnect**
+2. คลิก **Connect VPN** พอร์ทัลจะขอตั๋วใช้ครั้งเดียวที่ใช้ได้ 60 วินาที Agent จะสร้างคู่กุญแจ Curve25519 ใหม่ในหน่วยความจำ แล้วส่งตั๋วและ public key ไปยัง API API จะจัดสรร IP ว่างตัวแรก (โดยปกติคือ `10.13.13.2`) และขอให้ Gateway เพิ่ม Peer พร้อมนโยบายตามบทบาท Windows Agent เปิด WireGuard for Windows ส่วน mock ใน Track A จำลองเพียงสถานะของ Agent
 
-   สำหรับอุโมงค์จริง (Track B และ C) คุณควรเห็นอินเทอร์เฟซ `mango0` บนเครื่อง Host ได้แก่ บริการอุโมงค์ WireGuard บน Windows หรือคำสั่ง `wg show mango0` บน Linux สถานะและตัวนับที่แสดงโดย mock **ไม่ใช่หลักฐานว่ามีทราฟฟิก WireGuard จริง**
+**สิ่งที่ควรเห็น (Track A mock เท่านั้น):** การ์ดเปลี่ยนเป็นสีเขียวแสดงว่า **connected** พร้อมมุมมอง **Network Topology** แบบสามขั้น, **Assigned VPN IP** (`10.13.13.2`), **Active Role** (`ADMIN`), **Protocol Status** (`WireGuard`), ตัวนับ **Data Usage** แบบจำลอง, **Permitted Networks** (คลิก **Technical Details** เพื่อดู `Curve25519 Key` และ `Protocol`) และปุ่ม **Disconnect**
+
+   สำหรับอุโมงค์จริงใน Track B/C ให้ตรวจอินเทอร์เฟซ `mango0` และ handshake บน Windows ด้วยแอป WireGuard for Windows สถานะและตัวนับที่แสดงโดย mock **ไม่ใช่หลักฐานว่ามีทราฟฟิก WireGuard จริง**
 
 ---
 
@@ -107,15 +110,15 @@ Audit Logs ถูกเลือกไว้เป็นค่าเริ่ม
    | ฟิลด์ | ค่า |
    |---|---|
    | Version | `2.0.0` |
-   | Platform | `windows-x64` บน Windows หรือ `linux-x64` บน Linux (ต้องตรงกับ OS ของไคลเอนต์) |
-   | Download URL | `https://downloads.mango.local/mango-agent-2.0.0.exe` |
-   | SHA-256 Checksum | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+   | Platform | `windows-x64` |
+   | Download URL | `https://<portal-origin>/downloads/mango-agent-setup-2.0.0.exe` |
+   | SHA-256 Checksum | `<SHA-256 จริง 64 หลักของไฟล์ installer>` |
 
-   **Platform ต้องตรงกับ OS ของไคลเอนต์** ทั้ง `Sobree/agent-windows` และ `scripts/mock-agent.js` จะตรวจจับ OS ของเครื่อง (`windows-x64` บน Windows, `linux-x64` บน Linux) เว้นแต่คุณจะตั้ง `AGENT_PLATFORM` เวอร์ชันที่เผยแพร่สำหรับ platform ที่ไม่ตรงจะไม่ถูกจับคู่ หากใช้ Linux ให้ใช้ `linux-x64` พร้อม URL และ checksum ที่สอดคล้องกัน
+   ผู้ใช้ปลายทางทุกบทบาทใช้ Windows ดังนั้นเผยแพร่ `windows-x64` และ URL ที่ชี้ไปยัง installer `.exe` ซึ่งมีอยู่จริงใต้ `/downloads/` เท่านั้น ใช้ checksum จริงจากไฟล์ Release/`SHA256SUMS.txt` ไม่ใช้ค่า placeholder นี้ ขั้นตอน Linux/mock ใช้เฉพาะการพัฒนา/ทดสอบ Track A
 
 2. ตรวจ **Minimum required version** จากนั้นคลิก **Publish Version**
 
-   **สิ่งที่ควรเห็น:** เวอร์ชัน `2.0.0` ปรากฏเป็น Active และ Required URL นี้เป็นค่าตัวอย่างสำหรับการลงทะเบียน ไม่ใช่ที่อยู่สำหรับดาวน์โหลดจริง
+   **สิ่งที่ควรเห็น:** เวอร์ชัน `2.0.0` ปรากฏเป็น Active และ Required และ URL ดาวน์โหลดเปิดไฟล์ installer ที่ตรงกันได้
 
 3. **การทดสอบการบังคับใช้ (ระวัง):** หากยังเชื่อมต่ออยู่ให้ตัด VPN ก่อน เผยแพร่เวอร์ชัน `2.1.0` สำหรับ platform ของคุณพร้อม URL ที่ถูกต้องและ checksum แบบ 64 เลขฐานสิบหก แล้วเลือก **Minimum required version** จากนั้นคลิก **Connect VPN** บนการ์ด Agent อีกครั้ง
 
@@ -143,13 +146,13 @@ Audit Logs ถูกเลือกไว้เป็นค่าเริ่ม
 
 ## 🎯 ภารกิจที่ 4: การเพิกถอนแบบเรียลไทม์และ RBAC สำหรับผู้ใช้ที่ไม่ใช่แอดมิน (ล็อกอินด้วย `STAFF`)
 
-คุณทดสอบทุกบทบาทผ่าน URL พอร์ทัลเดียว (`http://localhost:3000`) ได้โดยออกจากระบบแล้วล็อกอินใหม่ ในโหมดพัฒนาพอร์ทัลจะส่ง `X-Mango-Dev-User` และ `scripts/mock-agent.js` จะแยกสถานะ Agent และ device fingerprint ของผู้ใช้แต่ละคน (`-<username>`)
+ใน Track A คุณทดสอบทุกบทบาทผ่าน URL พอร์ทัลเดียว (`http://localhost:3000`) ได้โดยออกจากระบบแล้วล็อกอินใหม่ ในโหมดพัฒนาพอร์ทัลจะส่ง `X-Mango-Dev-User` และ `scripts/mock-agent.js` จะแยกสถานะ Agent และ device fingerprint ของผู้ใช้แต่ละคน (`-<username>`) ส่วน Track B/C ให้ทดสอบบน Windows Client VM ตามบทบาทและใช้ Agent installer จริง
 
 1. ในฐานะ `admin` คลิก **Sessions** แล้วคลิก **Disconnect** ที่เซสชันที่ใช้งานอยู่
 
    **สิ่งที่ควรเห็น:** เซสชันเปลี่ยนเป็น `DISCONNECTED` และ Gateway ลบ Peer ของเซสชันนั้น สำหรับ mock การ์ดในเครื่องอาจยังแสดงสถานะเดิมจนกว่าคุณจะคลิก **Disconnect VPN** หรือรีสตาร์ต mock การตัดการเชื่อมต่อโดยแอดมินจะลบ Peer ฝั่งเซิร์ฟเวอร์ แต่จะไม่ส่งการเปลี่ยนแปลงสถานะเข้าไปใน process ของ Agent
 
-2. **การเพิกถอนอุปกรณ์มีผลถาวรสำหรับ fingerprint นั้น** การคลิก **Revoke** ในแท็บ **Devices** จะไม่ให้ fingerprint นั้นเชื่อมต่อใหม่ได้ ให้เก็บอุปกรณ์สาธิตหลักของคุณไว้โดยไม่เพิกถอน เว้นแต่คุณต้องการทดสอบโดยเฉพาะ หากต้องการใช้ตัวตน mock ใหม่แทน ให้หยุด mock ด้วย `Ctrl+C` ตั้งค่า fingerprint ใหม่แล้วรันอีกครั้ง:
+2. **การเพิกถอนอุปกรณ์มีผลถาวรสำหรับ fingerprint นั้น** การคลิก **Revoke** ในแท็บ **Devices** จะไม่ให้ fingerprint นั้นเชื่อมต่อใหม่ได้ ให้เก็บอุปกรณ์สาธิตหลักของคุณไว้โดยไม่เพิกถอน เว้นแต่คุณต้องการทดสอบโดยเฉพาะ หากต้องการ mock identity ใหม่ใน Track A ให้หยุด mock ด้วย `Ctrl+C` ตั้งค่า fingerprint ใหม่แล้วรันอีกครั้ง:
 
    **Windows (PowerShell):**
 
@@ -165,31 +168,31 @@ Audit Logs ถูกเลือกไว้เป็นค่าเริ่ม
    npm run mock:agent
    ```
 
-   **สิ่งที่ควรเห็น:** กล่องข้อความเริ่มต้นใหม่ที่มี `PairingToken:` ใหม่ ให้จับคู่ด้วยโทเคนนั้น หากคุณเคยเพิกถอน `mock-device-02` ไว้ ให้เลือก fingerprint อื่นที่ยังไม่ได้ใช้ ล้างตัวแปรภายหลังด้วย `Remove-Item Env:AGENT_DEVICE_FINGERPRINT` (PowerShell) หรือ `unset AGENT_DEVICE_FINGERPRINT` (Bash)
+    **สิ่งที่ควรเห็น:** กล่องข้อความเริ่มต้นใหม่ที่มี `PairingToken:` ใหม่ ให้จับคู่ด้วยโทเคนนั้น หากคุณเคยเพิกถอน `mock-device-02` ไว้ ให้เลือก fingerprint อื่นที่ยังไม่ได้ใช้ ล้างตัวแปรภายหลังด้วย `Remove-Item Env:AGENT_DEVICE_FINGERPRINT` (PowerShell) หรือ `unset AGENT_DEVICE_FINGERPRINT` (Bash) ขั้นตอนนี้เป็นการทดสอบ Track A เท่านั้น
 
-   **การแยก fingerprint ของผู้ใช้แต่ละคน (mock agent):** `scripts/mock-agent.js` สร้าง fingerprint จากค่าพื้นฐาน (`AGENT_DEVICE_FINGERPRINT` หรือแฮชของ hostname) และ **ต่อท้าย `-<username>`** เมื่อพอร์ทัลส่ง `X-Mango-Dev-User` ดังนั้น `admin`, `staff01` และ `client01` แต่ละคนจึงมีสถานะ Agent และตัวตนอุปกรณ์ของตัวเอง Go agent **จะไม่เพิ่ม suffix นี้** เมื่อใช้ Go agent ให้ตั้ง `AGENT_DEVICE_FINGERPRINT` ต่างกันสำหรับแต่ละผู้ใช้แทน (ดูขั้นตอนที่ 4)
+    **การแยก fingerprint ของผู้ใช้แต่ละคน (mock agent ใน Track A):** `scripts/mock-agent.js` สร้าง fingerprint จากค่าพื้นฐานและต่อท้าย `-<username>` เมื่อพอร์ทัลส่ง `X-Mango-Dev-User` พฤติกรรมนี้ใช้ทดสอบใน Track A ไม่ใช่ขั้นตอนของ Agent installer สำหรับผู้ใช้
 
 3. ก่อนสลับผู้ใช้ ให้ตัดการเชื่อมต่อ Agent ในเครื่องหากยังแสดงว่าเชื่อมต่ออยู่ จากนั้นคลิก **Log Out** แล้วล็อกอินเป็น `staff01` ด้วยรหัส `StaffTestPass#2026` การล็อกอินครั้งแรกของ `staff01` จะลงทะเบียน TOTP ของตัวเอง ให้สแกน QR code (หรือกรอกคีย์ Base32) พิมพ์ **6-Digit Code** ปัจจุบันแล้วคลิก **Verify**
 
    **สิ่งที่ควรเห็น:** แดชบอร์ดของ Staff แสดง `staff01 · STAFF` พร้อมสามแท็บ ได้แก่ **Connection**, **Profile & Security** และ **Help** ผู้ใช้ Staff จะไม่เห็นแท็บ **Admin Governance** คลิก **Help** เพื่อยืนยันว่าการ์ด **Download MANGO Agent Installer** โหลดรายการเวอร์ชัน Agent ที่ใช้งานอยู่จาก `GET /api/vpn/agent-versions` รวมถึงเวอร์ชัน `2.0.0` จากภารกิจที่ 3 พร้อมปุ่มคัดลอก SHA-256 และลิงก์ดาวน์โหลด หากคุณล็อกอินเป็น `client01` จะเห็น **CLIENT PORTAL** ที่เน้นเฉพาะการ์ดการเชื่อมต่อ VPN
 
-4. กับ **mock agent** ผู้ใช้ `staff01` จะได้ fingerprint suffix ของตัวเอง (`-staff01`) อยู่แล้ว และโทเคนจับคู่จะถูกเก็บไว้ใน `localStorage` คุณอาจต้องคลิก **Connect VPN** เท่านั้น หรือจับคู่ใหม่หากคุณรีสตาร์ต mock หากต้องการทดสอบด้วย fingerprint ที่กำหนดเองแทน (หรือกับ **Go agent** ที่ไม่เพิ่ม suffix) ให้ตั้ง `AGENT_DEVICE_FINGERPRINT` ก่อนรีสตาร์ต Agent:
+4. ขั้นตอน fingerprint นี้ใช้กับ **mock agent ใน Track A** เท่านั้น ผู้ใช้ `staff01` จะได้ suffix ของตัวเอง (`-staff01`) และโทเคนจับคู่จะถูกเก็บไว้ใน `localStorage` คุณอาจต้องคลิก **Connect VPN** เท่านั้น หรือจับคู่ใหม่หากรีสตาร์ต mock หากต้องการทดสอบด้วย fingerprint ที่กำหนดเอง ให้ตั้ง `AGENT_DEVICE_FINGERPRINT` ก่อนรีสตาร์ต mock:
 
-   **Windows (PowerShell):**
+    **Windows (PowerShell, Track A mock เท่านั้น):**
 
    ```powershell
    $env:AGENT_DEVICE_FINGERPRINT="mock-device-staff01"
    npm run mock:agent
    ```
 
-   **Linux / macOS (Bash):**
+    **Linux / macOS (Bash, Track A mock เท่านั้น):**
 
    ```bash
    export AGENT_DEVICE_FINGERPRINT="mock-device-staff01"
    npm run mock:agent
    ```
 
-   วางโทเคนที่เพิ่งพิมพ์ออกมาใหม่ คลิก **Pair Agent** แล้วคลิก **Connect VPN** กับ **Go agent** ให้ตั้ง `AGENT_DEVICE_FINGERPRINT` ในลักษณะเดียวกันก่อนรัน `go run .` (`$env:...` ใน PowerShell ที่รันแบบ Administrator หรือ `export` ก่อนรัน `sudo -E go run .`)
+    วางโทเคนที่เพิ่งพิมพ์ออกมาใหม่ คลิก **Pair Agent** แล้วคลิก **Connect VPN** นี่เป็นการทดสอบ mock ใน Track A; ผู้ใช้ Track B/C ใช้ installer และปุ่ม **Pair Agent (One Click)**
 
    **สิ่งที่ควรเห็น:** `staff01` เชื่อมต่อในบทบาท `STAFF` เนื่องจากภารกิจที่ 3 สร้างนโยบาย `ALLOW` สำหรับ `STAFF` ไว้แล้ว **Permitted Networks** จึงมี `10.20.0.0/16` อาจมีเครือข่ายที่อนุญาตอื่นเพิ่มเติมขึ้นอยู่กับข้อมูลนโยบาย แท็บ Admin Governance ยังคงซ่อนอยู่ และ fingerprint ต้องต่างจากที่ใช้กับ `admin`
 
@@ -214,11 +217,11 @@ Audit Logs ถูกเลือกไว้เป็นค่าเริ่ม
 
 **สิ่งที่ควรเห็น:** `wg show` แสดงอินเทอร์เฟซ `wg0`, พอร์ตที่รับฟัง และ Peer พร้อม public key และ allowed IPs ส่วนคำสั่ง `nft` จะแสดงตาราง `inet mango_vpn` และกฎการส่งต่อ คำสั่งเหล่านี้แสดงการตั้งค่าของ Gateway เท่านั้น เซสชัน mock ยังไม่ได้สร้างอุโมงค์ฝั่งไคลเอนต์จริง และไม่ได้พิสูจน์ว่ามีทราฟฟิกไหลผ่าน
 
-บน Linux ที่ใช้อุโมงค์ Go จริง คุณสามารถตรวจสอบฝั่งไคลเอนต์ด้วย `sudo wg show mango0` ได้ ส่วนบน Windows ให้ใช้แอป WireGuard for Windows เพื่อดูอุโมงค์ `mango0`
+สำหรับ Track B/C ให้ตรวจอุโมงค์ `mango0` บน Windows ด้วยแอป WireGuard for Windows
 
 ### 5.2 ทดสอบ Agent ในเครื่อง
 
-แทนที่ `<your-pairing-token>` ด้วยโทเคนที่ mock แสดงให้ หรือค่าที่คุณตั้งไว้สำหรับ Go agent โทเคนที่ผิดหรือเก่าจะได้ `401`
+หัวข้อนี้เป็นการตรวจสอบ loopback สำหรับการพัฒนา/ทดสอบ Track A เท่านั้น แทนที่ `<your-pairing-token>` ด้วยโทเคนที่ mock แสดงให้ โทเคนที่ผิดหรือเก่าจะได้ `401` ผู้ใช้จริงไม่ต้องเรียก endpoint นี้หรือคัดลอก token
 
 **Windows (PowerShell):**
 
@@ -227,7 +230,7 @@ Invoke-RestMethod http://127.0.0.1:47821/health
 Invoke-RestMethod http://127.0.0.1:47821/status -Headers @{ "X-Mango-Agent-Token" = "<your-pairing-token>" }
 ```
 
-**Linux / macOS (Bash):**
+**Linux / macOS (Bash, Track A dev/test เท่านั้น):**
 
 ```bash
 curl -s http://127.0.0.1:47821/health

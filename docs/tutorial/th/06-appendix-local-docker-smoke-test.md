@@ -4,7 +4,7 @@
 
 # 🧪 ภาคผนวก: การทดสอบ Docker ในเครื่อง (เครื่องเดียว)
 
-ภาคผนวกนี้เก็บการทดสอบแบบ **เครื่องเดียว** ฉบับดั้งเดิมที่ไม่ต้องใช้ GNS3 หรือ VM บน cloud ไว้ เป็นวิธีที่เร็วที่สุดในการพิสูจน์ว่า API, Portal, ฐานข้อมูล, Gateway และ Client Agent ทำงานร่วมกันบนโน้ตบุ๊กเครื่องเดียว สำหรับห้องปฏิบัติการแบบเครือข่าย ดู [Track B: GNS3 Mock Cloud](02-track-b-gns3-mock-cloud.md) และ [Track C: การ Deploy บน Cloud](03-track-c-cloud-deployment.md)
+ภาคผนวกนี้เป็นการทดสอบ/พัฒนา **Track A แบบเครื่องเดียว** ที่ไม่ต้องใช้ GNS3 หรือ VM บน cloud ใช้พิสูจน์ว่า API, Portal, ฐานข้อมูล และ Gateway ทำงานร่วมกัน สำหรับผู้ใช้จริงทุกบทบาท ให้ใช้ Windows Agent installer จาก `/downloads/` และจับคู่ด้วยคลิกเดียว; `mock-agent.js` หรือ Agent แบบ Linux/`wg-quick` ในหน้านี้ใช้เฉพาะทดสอบ UI/พัฒนา Track A เท่านั้น สำหรับห้องปฏิบัติการ Windows clients ดู [Track B: GNS3 Mock Cloud](02-track-b-gns3-mock-cloud.md) และ [Track C: การ Deploy บน Cloud](03-track-c-cloud-deployment.md)
 
 มีสองทางเลือก เลือก**หนึ่ง**ทาง
 
@@ -23,7 +23,7 @@ npm run env:init
 
 ## ทางเลือกที่ 1: API/Portal บน Host + Docker `postgres` & `vpn-gateway`
 
-วิธีนี้ตรงกับโฟลว์ Track B ฉบับดั้งเดิม: มีเพียงฐานข้อมูลและ Linux Gateway เท่านั้นที่รันใน Docker ส่วน API และ Portal รันบน Host ของคุณด้วย `npm` และ Client Agent รันแบบเนทีฟบน Host ของคุณ
+วิธีนี้ใช้ Docker สำหรับฐานข้อมูลและ Linux Gateway ส่วน API และ Portal รันบน Host ด้วย `npm` การทดสอบ UI ใน Track A เลือกใช้ mock ได้; หากต้องการทดสอบ Agent จริงบน Windows ให้ดาวน์โหลด installer จาก `/downloads/` ตามหมายเหตุในหัวข้อ 1.3
 
 ### 1.1 เริ่ม `postgres` และ `vpn-gateway`
 
@@ -106,14 +106,16 @@ npm run dev:portal   # เทอร์มินัล B
 
 **สิ่งที่ควรเห็น:** API บันทึกว่ากำลังรับฟังที่ `:4000`; Vite พิมพ์ `http://localhost:3000/` เปิดทั้งสองค้างไว้
 
-### 1.3 รัน Client Agent แบบเนทีฟบน Host
+### 1.3 ทดสอบ Client Agent บน Host (Track A)
 
-Portal เรียก `127.0.0.1:47821` ดังนั้น Agent ต้องรันบน Host ของคุณ ไม่ใช่ใน Docker เลือกหนึ่ง:
+Portal เรียก `127.0.0.1:47821` ดังนั้น Agent ต้องรันบนเครื่อง client ไม่ใช่ใน Docker เลือกแนวทางทดสอบ:
 
-- **Mock (ไม่มีอุโมงค์จริง):** `npm run mock:agent` มันพิมพ์กล่องเริ่มต้นพร้อม `PairingToken:` คัดลอกโทเคนนั้น
-- **Go agent จริง:** ดูขั้นตอน B5 ของคู่มือหลัก บน Windows ใช้ Administrator PowerShell; บน Linux ใช้ `sudo -E "$(command -v go)" run .`
+- **ทดสอบ UI ด้วย mock (ไม่มีอุโมงค์จริง):** `npm run mock:agent` พิมพ์กล่องเริ่มต้นพร้อม `PairingToken:` คัดลอกโทเคนและใช้ปุ่ม **Pair Agent** ใน Track A เท่านั้น
+- **ทดสอบ Agent จริงบน Windows:** วาง installer `.exe` ไว้ใน `Rain/portal/public/downloads/` แล้วเปิด URL `/downloads/<ชื่อไฟล์>.exe` จาก Portal เพื่อติดตั้ง; กลับมาคลิก **Pair Agent (One Click)** (ภาษาไทย **จับคู่ Agent อัตโนมัติ**)
 
-**สิ่งที่ควรเห็น:** ไม่กล่องของ mock พร้อม `PairingToken:` หรือ log `listening on 127.0.0.1:47821` ของ Go agent
+การทดสอบ Agent แบบ Linux/`wg-quick` หากจำเป็นเป็นงานพัฒนา Track A เท่านั้น ไม่ใช่ขั้นตอนสำหรับผู้ใช้
+
+**สิ่งที่ควรเห็น:** mock แสดง `PairingToken:` สำหรับการทดสอบ UI หรือ Portal แสดง Agent ว่าพร้อมจับคู่หลังติดตั้ง Windows installer
 
 ### 1.4 ทางเลือกเสริม - พิสูจน์การบังคับใช้ตามบทบาทด้วย target harness ในเครื่อง
 
@@ -166,7 +168,7 @@ curl -k https://10.20.0.10/health.json
 
 ## ทางเลือกที่ 2: สแตก Docker Compose แบบ 4 คอนเทนเนอร์เต็มรูปแบบ
 
-วิธีนี้ตรงกับเดโมคำสั่งเดียวฉบับดั้งเดิม: PostgreSQL, Gateway, API และ Portal ทั้งหมดอยู่ใน Docker เบราว์เซอร์ยังต้องมี Client Agent รันแบบเนทีฟบน Host ของคุณที่ `127.0.0.1:47821` ทำงานเหมือนกันบน Windows และ Linux
+วิธีนี้รัน PostgreSQL, Gateway, API และ Portal ใน Docker เบราว์เซอร์ยังต้องมี Client Agent บน Windows Host ที่ `127.0.0.1:47821` สำหรับ UI test ใน Track A ใช้ mock ได้; สำหรับการทดสอบ Agent จริงให้รวม `.exe` ใน `/downloads/` ก่อน Build Portal image และติดตั้งจาก Portal
 
 ### 2.1 Build และเริ่มคอนเทนเนอร์
 
@@ -211,14 +213,14 @@ unset SEED_ADMIN_PASSWORD
 npm run db:seed:test-targets
 ```
 
-### 2.3 รัน Agent แบบเนทีฟบน Host
+### 2.3 ทดสอบ Agent บน Windows Host
 
-ในเทอร์มินัล Host ใหม่ รันหนึ่งใน:
+ใน Windows Host ให้ติดตั้ง Agent จาก Portal หรือเลือก mock สำหรับทดสอบ UI ใน Track A:
 
-- `npm run mock:agent` (ไม่มีอุโมงค์จริง; ทำงานบน Windows และ Linux) หรือ
-- Go agent จาก Track B ขั้นตอน B5 (อุโมงค์จริง; Administrator PowerShell บน Windows, `sudo -E "$(command -v go)" run .` บน Linux)
+- Windows Agent installer `.exe` จาก `/downloads/` แล้วคลิก **Pair Agent (One Click)** เพื่อทดสอบ Agent จริง
+- `npm run mock:agent` สำหรับการพัฒนา/ทดสอบ UI ใน Track A เท่านั้น (ไม่มีอุโมงค์จริง)
 
-**สิ่งที่ควรเห็น:** กล่องเริ่มต้นของ mock พร้อม `PairingToken:` ในกรณีแรก หรือ log การรับฟังของ Go ในกรณีที่สอง Portal อยู่ที่ `http://localhost:3000`
+**สิ่งที่ควรเห็น:** Portal อยู่ที่ `http://localhost:3000`; Agent จริงแสดงพร้อมจับคู่หลังติดตั้ง หรือ mock พิมพ์ `PairingToken:` ใน Track A
 
 ### 2.4 ตรวจสอบ Docker Gateway (ขณะเชื่อมต่อ)
 
@@ -235,7 +237,7 @@ docker exec mango-vpn-gateway nft list table inet mango_vpn
 
 ## การปิดระบบอย่างสะอาด
 
-หยุดโปรเซสบน Host ก่อน (**Ctrl+C** ในแต่ละเทอร์มินัลที่รัน `npm run dev:api`, `npm run dev:portal`, `npm run mock:agent` หรือ `go run .`) หากอุโมงค์ Go เชื่อมต่ออยู่ ให้คลิก **Disconnect** ก่อน
+หยุดโปรเซสพัฒนาบน Host ก่อน (**Ctrl+C** ในแต่ละเทอร์มินัลที่รัน `npm run dev:api`, `npm run dev:portal` หรือ `npm run mock:agent`) หาก Windows Agent เชื่อมต่ออยู่ ให้คลิก **Disconnect** ใน Portal ก่อนปิด Agent
 
 จากนั้นหยุด Docker
 

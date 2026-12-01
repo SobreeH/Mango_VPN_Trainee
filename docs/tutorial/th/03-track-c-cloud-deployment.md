@@ -4,7 +4,7 @@
 
 # ☁️ Track C: เดโมการ Deploy บน Cloud จริง
 
-Track C พา MANGO VPN ออกจากโน้ตบุ๊กขึ้นสู่โลกอินเทอร์เน็ตจริง สองรูปแบบ:
+Track C พา MANGO VPN ออกจากโน้ตบุ๊กขึ้นสู่โลกอินเทอร์เน็ตจริง สองรูปแบบ ผู้ใช้ทุกบทบาทเชื่อมต่อจาก Windows และติดตั้ง Agent `.exe` ที่ดาวน์โหลดจาก `/downloads/` บน Portal จากนั้นจับคู่ด้วยคลิกเดียว:
 
 - **Part C1 - Cloud VM เครื่องเดียว:** VM Linux หนึ่งเครื่องรันสแตก Docker ทั้งหมดไว้หลัง Caddy ซึ่งขอ HTTPS ให้อัตโนมัติ รวดเร็ว ประหยัด และเหมาะสำหรับเดโมสดหรือการนำร่องขนาดเล็ก
 - **Part C2 - สแตก AWS แบบ Managed:** เทมเพลต CloudFormation `aws-managed` จัดเตรียม VPC, RDS PostgreSQL 16 แบบส่วนตัว, บริการ ECS Fargate แบบส่วนตัว, ALB, Secrets Manager และ EC2 WireGuard gateway เฉพาะทาง นี่คือเส้นทางที่มีรูปร่างเหมือนโปรดักชัน
@@ -131,6 +131,8 @@ VITE_API_URL=https://<MANGO_DOMAIN>
 
 สำหรับรูปแบบ Caddy แบบ same-origin ทั้ง `CORS_ORIGIN` และ `VITE_API_URL` ต่างก็เป็น `https://<MANGO_DOMAIN>`: เบราว์เซอร์เข้าถึง `/api` ผ่าน Caddy
 
+ก่อน Build Portal ให้วาง Windows Agent installer ที่ต้องการเผยแพร่ไว้ใน `deploy/cloud-vm/downloads/` (เช่น `mango-agent-setup-2.0.0.exe`) โฟลเดอร์นี้ถูก mount แบบอ่านอย่างเดียวและ Caddy เปิดให้ดาวน์โหลดผ่าน `https://<MANGO_DOMAIN>/downloads/<ชื่อไฟล์>.exe` ตรวจว่า URL ดังกล่าวเปิด/ดาวน์โหลดได้ แล้วใช้ URL เดียวกันเมื่อลงทะเบียน Agent Version ใน Portal
+
 เปิดใช้งานสแตก:
 
 ```sh
@@ -175,40 +177,20 @@ docker compose -f deploy/cloud-vm/docker-compose.cloud.yml \
 
 **สิ่งที่ควรเห็น:** `Seeded roles [ADMIN, STAFF, CLIENT] and ADMIN user "admin".` และเมื่อคุณ Seed นโยบายแล้ว `Seeded 12 Track B VPN policies.` ใช้รหัสผ่านยาวอย่างน้อย 12 ตัวอักษรและบันทึกไว้อย่างปลอดภัย
 
-## C1.5 เชื่อมต่อ Go Client Agent จริงของโน้ตบุ๊กคุณผ่านอินเทอร์เน็ต
+## C1.5 ดาวน์โหลด ติดตั้ง และจับคู่ Windows Agent ผ่านอินเทอร์เน็ต
 
-บน**เครื่องของคุณเอง** (ไม่ใช่ VM) รัน Go agent จริง ชี้ origin allowlist และ API URL ไปยัง URL HTTPS สาธารณะของ Portal
+บน Windows client ของผู้ใช้แต่ละบทบาท เปิด `https://<MANGO_DOMAIN>` และลงชื่อเข้าใช้ด้วยบัญชีของผู้ใช้นั้น จาก **Help** ดาวน์โหลด **Download MANGO Agent Installer** หรือใช้ URL `/downloads/<ชื่อไฟล์>.exe` ที่ลงทะเบียนไว้ เปิดไฟล์ `.exe` และทำขั้นตอนติดตั้งให้เสร็จ
 
-**Windows (Administrator PowerShell):**
+กลับไปที่ Portal > **VPN Connect** แล้วคลิก **Pair Agent (One Click)** (ภาษาไทย **จับคู่ Agent อัตโนมัติ**) จากนั้นคลิก **Connect VPN** ไม่ต้องรัน `go run .` หรือกรอก pairing token ด้วยตนเอง
 
-```powershell
-$env:AGENT_LISTEN_ADDR="127.0.0.1:47821"
-$env:AGENT_ALLOWED_ORIGINS="https://<MANGO_DOMAIN>"
-$env:AGENT_PAIRING_TOKEN="cloud-demo-pairing-token-01"
-$env:API_URL="https://<MANGO_DOMAIN>"
-cd <path-to>\Mango_VPN_Trainee\Sobree\agent-windows
-go run .
-```
-
-**Linux (Bash):**
-
-```bash
-export AGENT_LISTEN_ADDR="127.0.0.1:47821"
-export AGENT_ALLOWED_ORIGINS="https://<MANGO_DOMAIN>"
-export AGENT_PAIRING_TOKEN="cloud-demo-pairing-token-01"
-export API_URL="https://<MANGO_DOMAIN>"
-cd <path-to>/Mango_VPN_Trainee/Sobree/agent-windows
-sudo -E "$(command -v go)" run .
-```
-
-ลงชื่อเข้าใช้ที่ `https://<MANGO_DOMAIN>` ลงทะเบียน TOTP จับคู่ด้วย `cloud-demo-pairing-token-01` แล้วคลิก **Connect VPN** ตรวจสอบ handshake บน VM:
+ตรวจสอบ handshake บน VM:
 
 ```sh
 docker compose -f deploy/cloud-vm/docker-compose.cloud.yml --env-file .env.cloud \
   exec vpn-gateway wg show
 ```
 
-**สิ่งที่ควรเห็น:** Peer `wg0` พร้อม Public Key ของ Client และ IP ที่จัดสรร (`10.13.13.2`) บน Client `sudo wg show mango0` (Linux) หรือแอป WireGuard for Windows (Windows) แสดง handshake ล่าสุด หากคุณเปิดใช้ targets overlay ให้ทดสอบโซนขณะเชื่อมต่อ โดยจำไว้ว่า Go agent **ไม่**เพิ่มส่วนต่อท้าย `-<username>` ให้ตั้งค่า `AGENT_DEVICE_FINGERPRINT` ที่แตกต่างกันต่อผู้ใช้:
+**สิ่งที่ควรเห็น:** Peer `wg0` พร้อม Public Key ของ Client และ IP ที่จัดสรร (`10.13.13.2`) บน Windows ให้ตรวจอุโมงค์ `mango0` และ handshake ในแอป WireGuard for Windows หากคุณเปิดใช้ targets overlay ให้ทดสอบโซนขณะเชื่อมต่อ หากอุปกรณ์เดียวกันใช้หลายบัญชี ให้จัดการ fingerprint ตามขั้นตอนของระบบ ไม่ควรสมมติว่า Agent จะเพิ่ม suffix ต่อ username ให้อัตโนมัติ:
 
 | บทบาทที่เชื่อมต่อ | `10.99.0.10` (admin) | `10.20.0.10` (staff) | `10.30.0.10` (client) |
 | --- | --- | --- | --- |
@@ -248,7 +230,7 @@ API และ portal เริ่มที่ **ศูนย์ task** คุณ
 cp deploy/aws-managed/parameters.example.json deploy/aws-managed/parameters.json
 ```
 
-แก้ไข `parameters.json` ตั้งค่า `AllowedWebCidr` เป็น IP สาธารณะของแล็ปท็อปคุณ (เช่น `203.0.113.5/32`) และตั้ง `AllowedWireGuardCidr` เป็นช่วง IP ที่ครอบคลุมไคลเอนต์ของคุณ เว้น `CertificateArn` ว่างไว้สำหรับ HTTP ในสภาพแวดล้อมพัฒนา และเว้น `WgServerPublicKey` ว่างไว้ก่อน ตารางพารามิเตอร์ใน README อธิบายแต่ละค่า
+แก้ไข `parameters.json` ตั้งค่า `AllowedWebCidr` เป็น IP สาธารณะของ Windows client (เช่น `203.0.113.5/32`) และตั้ง `AllowedWireGuardCidr` เป็นช่วง IP ที่ครอบคลุมไคลเอนต์ของคุณ สำหรับการทดสอบ Agent จาก Windows ให้ระบุ `CertificateArn` ของใบรับรอง ACM เพื่อเปิด Portal ผ่าน HTTPS; การเว้นค่านี้ว่างเหมาะเฉพาะการตรวจสอบหน้าเว็บผ่าน HTTP เพราะ browser อาจบล็อกการเรียก Agent แบบ loopback จาก origin HTTP ระยะไกล เว้น `WgServerPublicKey` ว่างไว้ก่อน ตารางพารามิเตอร์ใน README อธิบายแต่ละค่า
 
 **จุดตรวจสอบ:** มีไฟล์ `parameters.json` ในเครื่อง และไม่ได้ commit ขึ้น version control
 
@@ -300,6 +282,8 @@ shred -u /tmp/totp-secret.json
 **จุดตรวจสอบ:** Secret ทั้งสองมีรูปแบบที่ถูกต้อง key ของ WireGuard ยังเป็น placeholder จนกว่าจะทำ C2.5
 
 ## C2.4 Build และ push image สามตัว
+
+ก่อน Build Portal ให้วาง Windows Agent installer ใน `Rain/portal/public/downloads/` เพื่อรวมไฟล์ไว้ใน Portal image และให้ดาวน์โหลดได้ที่ `http(s)://<AlbDnsName>/downloads/<ชื่อไฟล์>.exe` หลัง Build หากมีการเปลี่ยนไฟล์ installer ต้อง Build และ Push Portal image ใหม่
 
 ล็อกอิน ECR แล้ว build จากรากของ repository สำหรับ API และ portal ให้ build เป็น `linux/amd64` เพราะเทมเพลตไม่ได้ตั้ง runtime platform ของ Fargate ส่วน VPN daemon ให้ build เป็น `linux/arm64` เพราะ gateway เป็น arm64:
 
@@ -384,13 +368,13 @@ aws ecs update-service --region <AWS_REGION> --cluster <EcsClusterName> --servic
 aws ecs wait services-stable --region <AWS_REGION> --cluster <EcsClusterName> --services <PortalServiceName>
 ```
 
-**จุดตรวจสอบ:** `curl` ได้การตอบสนองที่สุขภาพดีจาก API, seed task จบการทำงานสำเร็จ และ portal เปิดได้ที่ `http://<AlbDnsName>`
+**จุดตรวจสอบ:** `curl` ได้การตอบสนองที่สุขภาพดีจาก API, seed task จบการทำงานสำเร็จ และ Portal เปิดได้ที่ `https://<AlbDnsName>` เมื่อกำหนดใบรับรอง ACM ไว้
 
-## C2.7 เชื่อมต่อและตรวจสอบ
+## C2.7 ดาวน์โหลด ติดตั้ง และจับคู่ Windows Agent
 
-1. เปิด `http://<AlbDnsName>` (หรือ `https://` หากมีใบรับรอง) จากช่าง IP ที่คุณอนุญาตใน `AllowedWebCidr`
-2. ล็อกอินด้วยบัญชี admin ที่ seed ไว้ และทำการลงทะเบียน TOTP ให้เสร็จ
-3. บนแล็ปท็อป Windows ให้รัน Go agent จาก `Sobree/agent-windows` แล้วเชื่อมต่อผ่าน portal agent จะได้รับ connect ticket ที่ใช้ได้ครั้งเดียว
+1. เปิด `https://<AlbDnsName>` จาก Windows client ที่ IP อยู่ใน `AllowedWebCidr` และเข้าสู่ระบบด้วยบัญชีผู้ใช้ของบทบาทนั้น ทำ TOTP ให้เสร็จ ต้องตั้งใบรับรอง ACM สำหรับ origin นี้ก่อนจับคู่ Agent จากระยะไกล เพราะ Chromium PNA อาจบล็อกการเรียก loopback Agent จาก origin HTTP
+2. จาก **Help** ดาวน์โหลด Windows Agent installer ผ่าน `/downloads/<ชื่อไฟล์>.exe` หรือคลิก **Download MANGO Agent Installer** ติดตั้ง `.exe` ให้เสร็จ
+3. กลับไปที่ **VPN Connect** แล้วคลิก **Pair Agent (One Click)** (ภาษาไทย **จับคู่ Agent อัตโนมัติ**) จากนั้นคลิก **Connect VPN** Agent จะรับ connect ticket แบบใช้ครั้งเดียวผ่าน Portal
 4. บน gateway ให้ยืนยันว่ามี peer ปรากฏ:
 
    ```bash
