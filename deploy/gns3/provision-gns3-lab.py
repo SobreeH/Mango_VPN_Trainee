@@ -790,7 +790,7 @@ def toggle_vpc_internet(api: GNS3, action: str, mikrotik_password: str) -> None:
     command = {
         "on": '/ip firewall filter enable [find comment="vpc-internet-egress"]',
         "off": '/ip firewall filter disable [find comment="vpc-internet-egress"]',
-        "status": '/ip firewall filter print detail where comment="vpc-internet-egress"',
+        "status": ':put [/ip firewall filter get [find comment="vpc-internet-egress"] disabled]',
     }[action]
     conn = RouterOSTelnet(int(port))
     try:
@@ -800,7 +800,7 @@ def toggle_vpc_internet(api: GNS3, action: str, mikrotik_password: str) -> None:
     finally:
         conn.close()
     if action == "status":
-        enabled = bool(re.search(r"disabled=no", output, re.I))
+        enabled = bool(re.search(r"(?m)^\s*false\s*$", output.replace("\r", "\n")))
         print(f"vpc-internet: {'on' if enabled else 'off'}")
     else:
         print(f"vpc-internet: {action}")
