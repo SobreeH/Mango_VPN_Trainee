@@ -128,6 +128,8 @@ Run these from the repository root. Each step assumes the previous one succeeded
    | `--win11-template`, `--win10-template` | Override the Windows 11 and Windows 10 template names. |
    | `--debian-template`, `--lubuntu-template`, `--mint-template` | Override the Debian, Lubuntu, and Linux Mint template names. |
    | `--mikrotik-template` | Override the MikroTik CHR template name. |
+   | `--admin-password` | Set the seeded portal ADMIN password, at least 12 characters. The `SEED_ADMIN_PASSWORD` env var works too. It persists in `deploy/gns3/.local/lab-secrets.json` across runs. |
+   | `--mikrotik-password` | Set the MikroTik CHR `admin` console password. The `MIKROTIK_ADMIN_PASSWORD` env var works too. It persists in `deploy/gns3/.local/lab-secrets.json` across runs. |
    | `--configure-routers` | Re-applies the `.rsc` configs to an existing project without rebuilding it. |
    | `--dry-run` | Prints the plan without changing GNS3. |
 

@@ -22,6 +22,7 @@ QEMU_OPTIONS = (
     "-nographic -global virtio-net-pci.csum=off "
     "-global virtio-net-pci.gso=off -global virtio-net-pci.guest_csum=off"
 )
+MIN_ADMIN_PASSWORD_LENGTH = 12
 
 
 class GNS3:
@@ -96,11 +97,36 @@ def wg_keys() -> tuple[str, str]:
         raise RuntimeError("wg (wireguard-tools) is required to generate the lab gateway key") from exc
 
 
-def load_secrets() -> dict[str, str]:
+def password_override(cli_value: str | None, env_name: str) -> str | None:
+    return cli_value if cli_value is not None else (os.getenv(env_name) or None)
+
+
+def validate_passwords(admin_password: str | None, mikrotik_password: str | None) -> tuple[str | None, str | None]:
+    if admin_password is not None:
+        admin_password = admin_password.strip()
+        if len(admin_password) < MIN_ADMIN_PASSWORD_LENGTH:
+            raise RuntimeError(
+                f"SEED_ADMIN_PASSWORD / --admin-password must be at least {MIN_ADMIN_PASSWORD_LENGTH} "
+                "characters long (required by Rain/admin/src/seed.ts)"
+            )
+    if mikrotik_password is not None:
+        mikrotik_password = mikrotik_password.strip()
+        if not mikrotik_password or any(c in mikrotik_password for c in '\r\n"'):
+            raise RuntimeError(
+                "MIKROTIK_ADMIN_PASSWORD / --mikrotik-password must be non-empty and must not contain "
+                "CR, LF, or double quotes"
+            )
+    return admin_password, mikrotik_password
+
+
+def load_secrets(
+    admin_password: str | None = None, mikrotik_password: str | None = None
+) -> tuple[dict[str, str], str | None]:
     LOCAL.mkdir(parents=True, exist_ok=True)
     os.chmod(LOCAL, 0o700)
     path = LOCAL / "lab-secrets.json"
     data = json.loads(path.read_text()) if path.exists() else {}
+    prev_mt = data.get("mikrotik_admin_password")
     if "wg_private_key" not in data or "wg_public_key" not in data:
         data["wg_private_key"], data["wg_public_key"] = wg_keys()
     for key, nbytes in [
@@ -109,16 +135,21 @@ def load_secrets() -> dict[str, str]:
         ("refresh_secret", 48),
         ("daemon_shared_secret", 24),
         ("totp_encryption_key", 32),
-        ("seed_admin_password", 12),
     ]:
         data.setdefault(key, secrets.token_hex(nbytes))
-    data["mikrotik_admin_password"] = os.getenv("MIKROTIK_ADMIN_PASSWORD") or data.get(
-        "mikrotik_admin_password", secrets.token_hex(12)
+    admin_override, mt_override = validate_passwords(
+        password_override(admin_password, "SEED_ADMIN_PASSWORD"),
+        password_override(mikrotik_password, "MIKROTIK_ADMIN_PASSWORD"),
+    )
+    data["seed_admin_password"] = admin_override or data.get("seed_admin_password") or secrets.token_hex(12)
+    data["mikrotik_admin_password"] = mt_override or data.get("mikrotik_admin_password") or secrets.token_hex(12)
+    data["seed_admin_password"], data["mikrotik_admin_password"] = validate_passwords(
+        data["seed_admin_password"], data["mikrotik_admin_password"]
     )
     data.setdefault("seed_admin_username", "admin")
     path.write_text(json.dumps(data, indent=2) + "\n")
     os.chmod(path, 0o600)
-    return data
+    return data, prev_mt if prev_mt and prev_mt != data["mikrotik_admin_password"] else None
 
 
 def write_envs(s: dict[str, str]) -> None:
@@ -155,6 +186,7 @@ def write_envs(s: dict[str, str]) -> None:
     write_file(
         "b2-gateway.env",
         {
+            "DAEMON_LISTEN_ADDR": "0.0.0.0:50051",
             "DAEMON_SHARED_SECRET": s["daemon_shared_secret"],
             "WG_PRIVATE_KEY": s["wg_private_key"],
             "WG_INTERFACE": "wg0",
@@ -527,17 +559,23 @@ class RouterOSTelnet:
                 next_nudge = time.monotonic() + 5
         raise RuntimeError(f"Timed out waiting for MikroTik console pattern {pattern!r}; output: {text[-500:]}")
 
-    def login(self, password: str, timeout: float = 180) -> None:
+    def login(self, password: str, previous_password: str | None = None, timeout: float = 180) -> bool:
         """Single deterministic state-machine login loop.
 
         Handles the full first-boot CHR sequence: EULA pager, license
         agreement, empty-password default, password change, and normal
         password authentication -- all in one loop with no sequential
         if/elif branches that can race the console.
+
+        Returns True only when previous_password was the candidate that authenticated.
         """
+        candidates = ["", password]
+        if previous_password and previous_password != password:
+            candidates.append(previous_password)
+        candidate_idx = 0
+        last_sent_idx: int | None = None
         deadline = time.monotonic() + timeout
         text = ""
-        tried_empty = False
         last_data_time = time.monotonic()
         while time.monotonic() < deadline:
             chunk = self._read()
@@ -546,7 +584,7 @@ class RouterOSTelnet:
                 last_data_time = time.monotonic()
             # Check trailing/current buffer states on each iteration.
             if self.PROMPT_RE.search(text):
-                return  # authenticated!
+                return last_sent_idx == 2  # authenticated!
             if re.search(r'\[""\.\.\.', text):
                 self.send_raw(b"\x03")
                 text = ""
@@ -576,15 +614,14 @@ class RouterOSTelnet:
                 text = ""
                 continue
             if re.search(r"Login failed", text, re.I):
-                tried_empty = True
                 text = ""
                 continue
             if re.search(r"Password:\s*$", text, re.I):
-                if not tried_empty:
-                    self.send("")
-                    tried_empty = True
-                else:
-                    self.send(password)
+                if candidate_idx >= len(candidates):
+                    raise RuntimeError("MikroTik console rejected all candidate passwords")
+                self.send(candidates[candidate_idx])
+                last_sent_idx = candidate_idx
+                candidate_idx += 1
                 text = ""
                 continue
             if re.search(r"Login:\s*$", text, re.I):
@@ -620,7 +657,29 @@ def rsc_commands(filename: str) -> list[str]:
     return [line.strip() for line in path.read_text().splitlines() if line.strip() and not line.lstrip().startswith("#")]
 
 
-def configure_router(node: dict, filename: str, password: str) -> None:
+REQUIRED_ETHERNET_INTERFACES = {
+    "isp-a.rsc": ("ether1", "ether2"),
+    "isp-b.rsc": ("ether1", "ether2"),
+    "vpc-b1.rsc": ("ether1", "ether2", "ether3", "ether4"),
+    "vpc-b2.rsc": ("ether1", "ether2", "ether3", "ether4"),
+    "aws-igw.rsc": ("ether1", "ether2", "ether3", "ether4"),
+}
+
+
+def wait_for_ethernet_interfaces(conn: RouterOSTelnet, node_name: str, interfaces: tuple[str, ...], timeout: float = 30) -> None:
+    deadline = time.monotonic() + timeout
+    while True:
+        conn.send("/interface ethernet print")
+        output = conn.wait_for(conn.PROMPT_RE.pattern, 30)
+        missing = [iface for iface in interfaces if not re.search(rf"\b{iface}\b", output)]
+        if not missing:
+            return
+        if time.monotonic() >= deadline:
+            raise RuntimeError(f"{node_name} did not register Ethernet interfaces within {timeout:g}s: missing {', '.join(missing)}")
+        time.sleep(0.5)
+
+
+def configure_router(node: dict, filename: str, password: str, previous_password: str | None = None) -> None:
     port = node.get("console")
     if not port:
         raise RuntimeError(f"MikroTik node {node.get('name')} has no telnet console port")
@@ -638,13 +697,18 @@ def configure_router(node: dict, filename: str, password: str) -> None:
         if conn is None:
             raise RuntimeError(f"Unable to connect to {node['name']} console {port}: {last_error}")
 
-        conn.login(password)
-
         errors = re.compile(
             r"syntax error|bad command name|failure:|expected end of command|"
             r"input does not match any value|ambiguous value|invalid value",
             re.I,
         )
+        if conn.login(password, previous_password=previous_password):
+            conn.send(f'/user set [find name=admin] password="{password}"')
+            result = conn.wait_for(conn.PROMPT_RE.pattern, 30)
+            if errors.search(result):
+                raise RuntimeError(f"{node['name']} rejected the admin password rotation")
+            print(f"Rotated the MikroTik admin password on {node['name']}")
+        wait_for_ethernet_interfaces(conn, node["name"], REQUIRED_ETHERNET_INTERFACES[filename])
         for command in rsc_commands(filename):
             conn.send(command)
             result = conn.wait_for(r"\[[^\r\n]+@[^\r\n]+\]\s*[>#]\s*$", 30)
@@ -695,14 +759,17 @@ def stop_node(api: GNS3, pid: str, node: dict) -> None:
     node["status"] = "stopped"
 
 
-def configure_routers(api: GNS3, pid: str, lab: str, mikrotik_template: str, password: str, nodes: dict[str, dict], previously_running: dict[str, bool]) -> None:
+def configure_routers(api: GNS3, pid: str, lab: str, mikrotik_template: str, password: str, nodes: dict[str, dict], previously_running: dict[str, bool], previous_password: str | None = None) -> None:
     specs = router_specs(lab, mikrotik_template)
     for spec in specs:
         if spec["name"] not in nodes:
             raise RuntimeError(f"Project is missing MikroTik router node {spec['name']}")
         start_node(api, pid, nodes[spec["name"]])
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(specs)) as pool:
-        jobs = [pool.submit(configure_router, nodes[sp["name"]], sp["rsc"], password) for sp in specs]
+        jobs = [
+            pool.submit(configure_router, nodes[sp["name"]], sp["rsc"], password, previous_password)
+            for sp in specs
+        ]
         for job in jobs:
             job.result()
     if not previously_running:
@@ -720,6 +787,7 @@ def provision(
     s: dict[str, str],
     clients: dict[str, str],
     mikrotik_template: str,
+    previous_mikrotik_password: str | None = None,
 ) -> None:
     project_name = "Mango-VPN-TrackB1-SingleEC2" if lab == "b1" else "Mango-VPN-TrackB2-AWS-VPC"
     projects = {p["name"]: p for p in api.get("/projects")}
@@ -744,6 +812,7 @@ def provision(
             configure_routers(
                 api, pid, lab, mikrotik_template, s["mikrotik_admin_password"], existing_nodes,
                 prior if not (args.start_core or args.start_clients) else {},
+                previous_mikrotik_password,
             )
             if args.start_core or args.start_clients:
                 client_names = {"admin-win11", "staff-lubuntu", "client-win11", "admin-debian", "staff-win10", "client-mint"}
@@ -833,6 +902,7 @@ def provision(
     configure_routers(
         api, pid, lab, mikrotik_template, s["mikrotik_admin_password"], nodes,
         {} if (args.start_core or args.start_clients) else {name: False for name in router_names},
+        previous_mikrotik_password,
     )
     if args.start_core or args.start_clients:
         for name, node in nodes.items():
@@ -860,8 +930,14 @@ def main() -> None:
     parser.add_argument("--lubuntu-template", help="Override GNS3 Lubuntu Desktop template name")
     parser.add_argument("--mint-template", help="Override GNS3 Linux Mint Desktop template name")
     parser.add_argument("--mikrotik-template", help="Override GNS3 MikroTik CHR template name")
+    parser.add_argument("--admin-password", help="Seed portal ADMIN password, at least 12 characters (or SEED_ADMIN_PASSWORD)")
+    parser.add_argument("--mikrotik-password", help="MikroTik CHR admin console password (or MIKROTIK_ADMIN_PASSWORD)")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
+    validate_passwords(
+        password_override(args.admin_password, "SEED_ADMIN_PASSWORD"),
+        password_override(args.mikrotik_password, "MIKROTIK_ADMIN_PASSWORD"),
+    )
     lab = {"c1": "b1", "c2": "b2"}.get(args.lab, args.lab)
     project_name = "Mango-VPN-TrackB1-SingleEC2" if lab == "b1" else "Mango-VPN-TrackB2-AWS-VPC"
 
@@ -920,10 +996,10 @@ def main() -> None:
         print(f"  Links ({len(planned_links)})")
         return
 
-    s = load_secrets()
+    s, previous_mikrotik_password = load_secrets(args.admin_password, args.mikrotik_password)
     write_envs(s)
     template_ids.update(ensure_lab_templates(api, all_templates))
-    provision(api, template_ids, lab, args, s, clients, mikrotik_template)
+    provision(api, template_ids, lab, args, s, clients, mikrotik_template, previous_mikrotik_password)
 
 
 if __name__ == "__main__":
