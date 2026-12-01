@@ -220,17 +220,24 @@ password of at least 12 characters and record it safely.
 
 ## C1.5 Connect your laptop's real Go Client Agent over the Internet
 
-On your **own machine** (not the VM), run the real Go agent. Point its origin
-allowlist and API URL at the portal's public HTTPS URL.
+On your **own machine** (not the VM), run the real Go agent from the repository
+root. Point its origin allowlist and API URL at the portal's public HTTPS URL.
+Generate a fresh pairing token for this session and paste it into the portal's
+agent card; do not reuse a public example token.
 
 **Windows (Administrator PowerShell):**
 
 ```powershell
 $env:AGENT_LISTEN_ADDR="127.0.0.1:47821"
 $env:AGENT_ALLOWED_ORIGINS="https://<MANGO_DOMAIN>"
-$env:AGENT_PAIRING_TOKEN="cloud-demo-pairing-token-01"
 $env:API_URL="https://<MANGO_DOMAIN>"
-cd <path-to>\Mango_VPN_Trainee\Sobree\agent-windows
+$bytes = New-Object byte[] 32
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+$rng.Dispose()
+$env:AGENT_PAIRING_TOKEN = [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+','-').Replace('/','_')
+Write-Host "Pairing token: $env:AGENT_PAIRING_TOKEN"
+Set-Location .\Sobree\agent-windows
 go run .
 ```
 
@@ -239,14 +246,15 @@ go run .
 ```bash
 export AGENT_LISTEN_ADDR="127.0.0.1:47821"
 export AGENT_ALLOWED_ORIGINS="https://<MANGO_DOMAIN>"
-export AGENT_PAIRING_TOKEN="cloud-demo-pairing-token-01"
 export API_URL="https://<MANGO_DOMAIN>"
-cd <path-to>/Mango_VPN_Trainee/Sobree/agent-windows
+export AGENT_PAIRING_TOKEN="$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n')"
+printf 'Pairing token: %s\n' "$AGENT_PAIRING_TOKEN"
+cd Sobree/agent-windows
 sudo -E "$(command -v go)" run .
 ```
 
-Sign in at `https://<MANGO_DOMAIN>`, enroll TOTP, pair with
-`cloud-demo-pairing-token-01`, and click **Connect VPN**. Verify the handshake on
+Sign in at `https://<MANGO_DOMAIN>`, enroll TOTP, paste the generated pairing
+token into the agent card, and click **Connect VPN**. Verify the handshake on
 the VM:
 
 ```sh
@@ -281,7 +289,7 @@ IP** so it stops billing.
 
 # Part C2: Managed AWS Stack
 
-This path deploys `deploy/aws-managed/template.yaml` with CloudFormation. It creates a VPC, a private RDS PostgreSQL 16 instance, Secrets Manager secrets, three ECR repositories (`api`, `portal`, `vpn-daemon`), ECS Fargate services for the API and portal, an internet-facing Application Load Balancer, and an EC2 WireGuard gateway with an Elastic IP.
+This path deploys `deploy/aws-managed/template.yaml` with CloudFormation. It creates a VPC, a private RDS PostgreSQL 16 instance, Secrets Manager secrets, three ECR repositories (`api`, `portal`, `vpn-daemon`), ECS Fargate services for the API and portal, an internet-facing Application Load Balancer, and an EC2 WireGuard gateway with an Elastic IP. The template installs gateway dependencies and writes `/opt/mango-gateway/start-daemon.sh`, but does **not** start the daemon automatically; you run that script after pushing the daemon image and populating the WireGuard key secret.
 
 The full, command-by-command reference is [`deploy/aws-managed/README.md`](../../deploy/aws-managed/README.md). This chapter walks you through the same steps with checkpoints. Use the README when you need the parameter table, the architecture notes, or the troubleshooting list.
 
@@ -290,10 +298,21 @@ The full, command-by-command reference is [`deploy/aws-managed/README.md`](../..
 - A stack named `mango-vpn-prod` (or the name you choose) in your Region.
 - The API and portal running on ECS Fargate behind the ALB.
 - RDS PostgreSQL in private subnets, with migrations applied by the API container on start.
-- A WireGuard gateway EC2 instance (`t4g.micro`, arm64) running the `vpn-daemon` container.
-- One seeded admin account, signed in through the portal over HTTP (or HTTPS if you supply an ACM certificate).
+- A WireGuard gateway EC2 instance (`t4g.micro`, arm64) running the `vpn-daemon` container **after you manually start it in C2.5**.
+- One seeded admin account, signed in through the portal. Supply an ACM certificate for HTTPS; the template serves HTTP when `CertificateArn` is empty.
 
 The API and portal start at **zero tasks**. You scale them up only after the images, the secrets, and the gateway key are in place.
+
+The command examples in C2 use **Linux/macOS Bash** (or WSL/Git Bash) and run
+from the repository root. Choose a Region supported by the template and set the
+stack name once:
+
+```bash
+export AWS_REGION=ap-southeast-1
+export STACK=mango-vpn-prod
+export ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+export ECR_REGISTRY=$ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com
+```
 
 ## C2.1 Prepare the parameters
 
@@ -309,19 +328,19 @@ Edit `parameters.json`. Set `AllowedWebCidr` to your laptop's public IP (for exa
 
 ```bash
 aws cloudformation create-stack \
-  --region <AWS_REGION> \
-  --stack-name mango-vpn-prod \
+  --region "$AWS_REGION" \
+  --stack-name "$STACK" \
   --template-body file://deploy/aws-managed/template.yaml \
   --parameters file://deploy/aws-managed/parameters.json \
   --capabilities CAPABILITY_IAM
 
-aws cloudformation wait stack-create-complete --region <AWS_REGION> --stack-name mango-vpn-prod
+aws cloudformation wait stack-create-complete --region "$AWS_REGION" --stack-name "$STACK"
 ```
 
-The first deploy takes roughly 15 to 25 minutes. When it finishes, list the outputs. You will need `ApiEcrRepoUri`, `PortalEcrRepoUri`, `VpnDaemonEcrRepoUri`, `AlbDnsName`, `WireGuardGatewayInstanceId`, `WireGuardKeySecretArn`, `DatabaseUrlSecretArn`, `TotpEncryptionSecretArn`, `ApiServiceName`, `PortalServiceName`, and `EcsClusterName`:
+The first deploy takes roughly 15 to 25 minutes. When it finishes, list the outputs. You will need `ApiEcrRepoUri`, `PortalEcrRepoUri`, `VpnDaemonEcrRepoUri`, `AlbDnsName`, `RdsEndpoint`, `WireGuardGatewayEip`, `WireGuardGatewayInstanceId`, `WireGuardKeySecretArn`, `DatabaseUrlSecretArn`, `TotpEncryptionSecretArn`, `ApiServiceName`, `PortalServiceName`, and `EcsClusterName`:
 
 ```bash
-aws cloudformation describe-stacks --region <AWS_REGION> --stack-name mango-vpn-prod \
+aws cloudformation describe-stacks --region "$AWS_REGION" --stack-name "$STACK" \
   --query 'Stacks[0].Outputs[].[OutputKey,OutputValue]' --output table
 ```
 
@@ -335,9 +354,11 @@ Two secrets are placeholders you must fill in. Never print their values to the t
 
 ```bash
 umask 077
+TOTP_SECRET_ARN=$(aws cloudformation describe-stacks --region "$AWS_REGION" --stack-name "$STACK" \
+  --query "Stacks[0].Outputs[?OutputKey=='TotpEncryptionSecretArn'].OutputValue" --output text)
 jq -n --arg k "$(openssl rand -hex 32)" '{key:$k}' > /tmp/totp-secret.json
-aws secretsmanager put-secret-value --region <AWS_REGION> \
-  --secret-id <TotpEncryptionSecretArn> \
+aws secretsmanager put-secret-value --region "$AWS_REGION" \
+  --secret-id "$TOTP_SECRET_ARN" \
   --secret-string file:///tmp/totp-secret.json
 shred -u /tmp/totp-secret.json
 ```
@@ -357,18 +378,22 @@ shred -u /tmp/totp-secret.json
 Log in to ECR, then build from the repository root. Build for `linux/amd64` for the API and portal, because the template does not set a Fargate runtime platform. Build for `linux/arm64` for the VPN daemon, because the gateway is arm64:
 
 ```bash
-ECR=<ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com
-aws ecr get-login-password --region <AWS_REGION> | docker login --username AWS --password-stdin $ECR
+API_URI=$ECR_REGISTRY/$STACK-api
+PORTAL_URI=$ECR_REGISTRY/$STACK-portal
+VPN_URI=$ECR_REGISTRY/$STACK-vpn-daemon
+ALB=$(aws cloudformation describe-stacks --region "$AWS_REGION" --stack-name "$STACK" \
+  --query "Stacks[0].Outputs[?OutputKey=='AlbDnsName'].OutputValue" --output text)
+aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$ECR_REGISTRY"
 
 docker buildx build --platform linux/amd64 -f Sobree/api/Dockerfile \
-  -t $ECR/mango-vpn-prod-api:latest --push .
+  -t "$API_URI:latest" --push .
 
 docker buildx build --platform linux/amd64 -f Rain/portal/Dockerfile \
-  --build-arg VITE_API_URL=http://<AlbDnsName> \
-  -t $ECR/mango-vpn-prod-portal:latest --push .
+  --build-arg VITE_API_URL="http://$ALB" \
+  -t "$PORTAL_URI:latest" --push .
 
 docker buildx build --platform linux/arm64 -f Sobree/vpn-daemon/Dockerfile \
-  -t $ECR/mango-vpn-prod-vpn-daemon:latest --push .
+  -t "$VPN_URI:latest" --push .
 ```
 
 `VITE_API_URL` takes the ALB origin only, with no `/api` suffix. Use `https://` if you set `CertificateArn`.
@@ -380,7 +405,9 @@ docker buildx build --platform linux/arm64 -f Sobree/vpn-daemon/Dockerfile \
 Open a shell on the gateway through Session Manager. The template does not open SSH:
 
 ```bash
-aws ssm start-session --region <AWS_REGION> --target <WireGuardGatewayInstanceId>
+GATEWAY_ID=$(aws cloudformation describe-stacks --region "$AWS_REGION" --stack-name "$STACK" \
+  --query "Stacks[0].Outputs[?OutputKey=='WireGuardGatewayInstanceId'].OutputValue" --output text)
+aws ssm start-session --region "$AWS_REGION" --target "$GATEWAY_ID"
 ```
 
 On the gateway, generate the keypair. Keep the private key in a file with restricted permissions:
@@ -393,12 +420,14 @@ wg pubkey < /tmp/wg.key
 
 The last command prints the **public key**. Keep it for the next step.
 
-Store the private key in `WireGuardKeySecret`, then shred the temporary files. Replace the placeholders with your Region and the `WireGuardKeySecretArn` output:
+Store the private key in `WireGuardKeySecret`, then shred the temporary files. The gateway instance role can write only to that secret. Set `AWS_REGION` to the stack Region and `WG_SECRET_ARN` to the `WireGuardKeySecretArn` output shown in C2.2; the quoted placeholder below is literal text until you replace it:
 
 ```bash
+export AWS_REGION=ap-southeast-1
+WG_SECRET_ARN='paste the WireGuardKeySecretArn output here'
 jq -Rn --arg k "$(cat /tmp/wg.key)" '{privateKey:$k}' > /tmp/wg-secret.json
-aws secretsmanager put-secret-value --region <AWS_REGION> \
-  --secret-id <WireGuardKeySecretArn> --secret-string file:///tmp/wg-secret.json
+aws secretsmanager put-secret-value --region "$AWS_REGION" \
+  --secret-id "$WG_SECRET_ARN" --secret-string file:///tmp/wg-secret.json
 shred -u /tmp/wg.key /tmp/wg-secret.json
 ```
 
@@ -425,25 +454,63 @@ aws cloudformation wait stack-update-complete --region <AWS_REGION> --stack-name
 Scale the API to one task. Its container runs database migrations on start:
 
 ```bash
-aws ecs update-service --region <AWS_REGION> --cluster <EcsClusterName> --service <ApiServiceName> --desired-count 1
-aws ecs wait services-stable --region <AWS_REGION> --cluster <EcsClusterName> --services <ApiServiceName>
-curl -s http://<AlbDnsName>/health
+CLUSTER=$(aws cloudformation describe-stacks --region "$AWS_REGION" --stack-name "$STACK" \
+  --query "Stacks[0].Outputs[?OutputKey=='EcsClusterName'].OutputValue" --output text)
+API_SVC=$(aws cloudformation describe-stacks --region "$AWS_REGION" --stack-name "$STACK" \
+  --query "Stacks[0].Outputs[?OutputKey=='ApiServiceName'].OutputValue" --output text)
+PORTAL_SVC=$(aws cloudformation describe-stacks --region "$AWS_REGION" --stack-name "$STACK" \
+  --query "Stacks[0].Outputs[?OutputKey=='PortalServiceName'].OutputValue" --output text)
+aws ecs update-service --region "$AWS_REGION" --cluster "$CLUSTER" --service "$API_SVC" --desired-count 1
+aws ecs wait services-stable --region "$AWS_REGION" --cluster "$CLUSTER" --services "$API_SVC"
+curl --fail "http://$ALB/health"
 ```
 
-Seed the first admin with a one-off Fargate task. The step-by-step command, including how it avoids writing the password to shell history, is in the README under **Seed the first admin**. Then scale the portal:
+Seed the first admin with a one-off Fargate task. This keeps the password out of shell history and matches the command in the AWS deployment reference:
 
 ```bash
-aws ecs update-service --region <AWS_REGION> --cluster <EcsClusterName> --service <PortalServiceName> --desired-count 1
-aws ecs wait services-stable --region <AWS_REGION> --cluster <EcsClusterName> --services <PortalServiceName>
+read -rs -p "Admin password (12+ characters): " SEED_PASSWORD; echo
+read -r -p "Admin username: " SEED_USERNAME
+
+SUBNETS=$(for L in PrivateSubnetA PrivateSubnetB; do aws cloudformation describe-stack-resource --region "$AWS_REGION" \
+  --stack-name "$STACK" --logical-resource-id "$L" --query StackResourceDetail.PhysicalResourceId --output text; done | paste -sd, -)
+SG=$(aws cloudformation describe-stack-resource --region "$AWS_REGION" \
+  --stack-name "$STACK" --logical-resource-id EcsApiSecurityGroup --query StackResourceDetail.PhysicalResourceId --output text)
+
+umask 077
+jq -n --arg u "$SEED_USERNAME" --arg p "$SEED_PASSWORD" '{
+  containerOverrides: [{
+    name: "api",
+    command: ["node", "Rain/admin/dist/seed.js"],
+    environment: [
+      {name: "SEED_ADMIN_USERNAME", value: $u},
+      {name: "SEED_ADMIN_PASSWORD", value: $p}
+    ]
+  }]
+}' > /tmp/seed-overrides.json
+
+aws ecs run-task --region "$AWS_REGION" --cluster "$CLUSTER" \
+  --task-definition "$STACK-api" --launch-type FARGATE \
+  --network-configuration "awsvpcConfiguration={subnets=[$SUBNETS],securityGroups=[$SG],assignPublicIp=DISABLED}" \
+  --overrides file:///tmp/seed-overrides.json
+
+shred -u /tmp/seed-overrides.json
+unset SEED_PASSWORD SEED_USERNAME
 ```
 
-**Checkpoint:** `curl` returns a healthy response from the API, the seed task exits successfully, and the portal loads at `http://<AlbDnsName>`.
+Check the one-off task's exit code and logs in `/ecs/<stack>/api` before proceeding. Then start the portal:
+
+```bash
+aws ecs update-service --region "$AWS_REGION" --cluster "$CLUSTER" --service "$PORTAL_SVC" --desired-count 1
+aws ecs wait services-stable --region "$AWS_REGION" --cluster "$CLUSTER" --services "$PORTAL_SVC"
+```
+
+**Checkpoint:** `curl` returns a healthy response from the API, the seed task exits successfully, and the portal loads at the ALB DNS name from the `AlbDnsName` output. Store the admin password safely.
 
 ## C2.7 Connect and verify
 
-1. Open `http://<AlbDnsName>` (or `https://` with a certificate) from the IP range you allowed in `AllowedWebCidr`.
+1. Open the `AlbDnsName` output over HTTP (or HTTPS if you configured a certificate) from the IP range you allowed in `AllowedWebCidr`.
 2. Sign in as the seeded admin and finish TOTP enrollment.
-3. On your Windows laptop, run the Go agent from `Sobree/agent-windows`, and connect through the portal. The agent receives a one-time connect ticket.
+3. On your Windows laptop, run the Go agent from the repository root as in C1.5, using the exact HTTPS portal origin for `AGENT_ALLOWED_ORIGINS` and `API_URL` and a fresh `AGENT_PAIRING_TOKEN`. The agent receives a one-time connect ticket.
 4. On the gateway, confirm the peer appears:
 
    ```bash
