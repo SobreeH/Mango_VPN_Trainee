@@ -2,6 +2,12 @@
 # Caddy obtains and renews Let's Encrypt TLS automatically when ports 80/443
 # are reachable and MANGO_DOMAIN is set to that hostname.
 {$MANGO_DOMAIN} {
+  @downloads path /downloads /downloads/*
+  handle @downloads {
+    uri strip_prefix /downloads
+    root * /srv/downloads
+    file_server
+  }
   @api path /api/* /health
   handle @api {
     reverse_proxy api:4000
@@ -22,6 +28,12 @@
 # Local HTTP-only fallback when inbound 80/443 are blocked. Use an SSH tunnel
 # to the VM and browse to http://localhost:8080.
 # :80 {
+ # @downloads path /downloads /downloads/*
+ # handle @downloads {
+ #   uri strip_prefix /downloads
+ #   root * /srv/downloads
+ #   file_server
+ # }
 #   @api path /api/* /health
 #   handle @api { reverse_proxy api:4000 }
 #   handle { reverse_proxy portal:3000 }
