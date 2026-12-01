@@ -25,7 +25,6 @@ import (
 const (
 	pairingTokenHeader = "X-Mango-Agent-Token"
 	defaultListenAddr  = "127.0.0.1:47821"
-	defaultVersion     = "2.0.0"
 	defaultApiBaseURL  = "http://localhost:4000"
 	tunnelIfaceName    = "mango0"
 
@@ -33,6 +32,8 @@ const (
 	ProviderFortinet  = "FORTINET"
 	ProviderCisco     = "CISCO"
 )
+
+var defaultVersion = "2.0.0"
 
 // TunnelConfig holds the tunnel configuration applied by TunnelRunner / WireGuardRunner.
 type TunnelConfig struct {
@@ -305,6 +306,10 @@ type AgentConfig struct {
 	HTTPClient        *http.Client
 	WgRunner          WireGuardRunner
 	ProviderRunners   map[string]TunnelRunner
+	ConfigPath        string
+	CACertPath        string
+	ConfigLocked      bool
+	ListenAddr        string
 }
 
 type agentState struct {
@@ -419,7 +424,12 @@ func NewHandler(cfg AgentConfig) http.Handler {
 	}
 	httpClient := cfg.HTTPClient
 	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 15 * time.Second}
+		var err error
+		httpClient, err = BuildHTTPClient(cfg.CACertPath)
+		if err != nil {
+			log.Printf("custom CA unavailable, using system client: %v", err)
+			httpClient = &http.Client{Timeout: 15 * time.Second}
+		}
 	}
 	wgRunner := cfg.WgRunner
 	if wgRunner == nil {
@@ -456,8 +466,10 @@ func NewHandler(cfg AgentConfig) http.Handler {
 		publicKeyB64: pubB64,
 		allowedIPs:   []string{},
 	}
+	rc := &runtimeConfig{allowedOrigins: append([]string(nil), cfg.AllowedOrigins...), apiBaseURL: apiBaseURL, pairingToken: cfg.PairingToken, configLocked: cfg.ConfigLocked, hasBeenConfigured: len(cfg.AllowedOrigins) > 0, configPath: cfg.ConfigPath, listenAddr: cfg.ListenAddr, caCertPath: cfg.CACertPath, hostname: hostname, deviceFingerprint: fingerprint, platform: platform}
 
 	mux := http.NewServeMux()
+	pair := pairHandlers(rc)
 
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		st.mu.RLock()
@@ -466,20 +478,28 @@ func NewHandler(cfg AgentConfig) http.Handler {
 		ver := st.version
 		st.mu.RUnlock()
 
+		rc.mu.RLock()
+		locked := rc.configLocked
+		rc.mu.RUnlock()
 		writeJSON(w, http.StatusOK, map[string]any{
-			"status":        "ok",
-			"service":       "mango-agent-windows",
-			"version":       ver,
-			"uptimeSeconds": uptime,
-			"tunnelActive":  tunnelActive,
+			"status":                     "ok",
+			"service":                    "mango-agent-windows",
+			"version":                    ver,
+			"uptimeSeconds":              uptime,
+			"tunnelActive":               tunnelActive,
+			"platform":                   platform,
+			"supportsInteractivePairing": true,
+			"configLocked":               locked,
 		})
 	})
 
 	requirePairing := func(next http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			provided := r.Header.Get(pairingTokenHeader)
-			if cfg.PairingToken == "" || provided == "" ||
-				subtle.ConstantTimeCompare([]byte(provided), []byte(cfg.PairingToken)) != 1 {
+			rc.mu.RLock()
+			expected := rc.pairingToken
+			rc.mu.RUnlock()
+			if expected == "" || provided == "" || subtle.ConstantTimeCompare([]byte(provided), []byte(expected)) != 1 {
 				writeError(w, http.StatusUnauthorized, "INVALID_PAIRING_TOKEN", "Missing or invalid pairing token")
 				return
 			}
@@ -525,7 +545,10 @@ func NewHandler(cfg AgentConfig) http.Handler {
 			payload["sessionId"] = *sessionID
 		}
 		body, _ := json.Marshal(payload)
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, apiBaseURL+"/api/vpn/disconnect", bytes.NewReader(body))
+		rc.mu.RLock()
+		currentAPI := rc.apiBaseURL
+		rc.mu.RUnlock()
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, currentAPI+"/api/vpn/disconnect", bytes.NewReader(body))
 		if err != nil {
 			return
 		}
@@ -590,7 +613,10 @@ func NewHandler(cfg AgentConfig) http.Handler {
 		}
 
 		apiPayload, _ := json.Marshal(connectReqPayload)
-		apiReq, err := http.NewRequestWithContext(r.Context(), http.MethodPost, apiBaseURL+"/api/vpn/connect", bytes.NewReader(apiPayload))
+		rc.mu.RLock()
+		currentAPI := rc.apiBaseURL
+		rc.mu.RUnlock()
+		apiReq, err := http.NewRequestWithContext(r.Context(), http.MethodPost, currentAPI+"/api/vpn/connect", bytes.NewReader(apiPayload))
 		if err != nil {
 			errMsg := err.Error()
 			st.mu.Lock()
@@ -809,9 +835,16 @@ func NewHandler(cfg AgentConfig) http.Handler {
 	}))
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/pair" {
+			pair.ServeHTTP(w, r)
+			return
+		}
 		origin := r.Header.Get("Origin")
 		if origin != "" {
-			if !isOriginAllowed(origin, cfg.AllowedOrigins) {
+			rc.mu.RLock()
+			allowed := append([]string(nil), rc.allowedOrigins...)
+			rc.mu.RUnlock()
+			if !isOriginAllowed(origin, allowed) {
 				writeError(w, http.StatusForbidden, "FORBIDDEN_ORIGIN", "Origin is not in the agent allowlist")
 				return
 			}
@@ -849,43 +882,7 @@ func generatePairingToken() string {
 }
 
 func main() {
-	addr := getenvFirst("AGENT_LISTEN_ADDR", "MANGO_AGENT_ADDR")
-	if addr == "" {
-		addr = defaultListenAddr
-	}
-
-	originsEnv := getenvFirst("AGENT_ALLOWED_ORIGINS", "MANGO_AGENT_ALLOWED_ORIGINS")
-	if originsEnv == "" {
-		originsEnv = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001,http://localhost:3002,http://127.0.0.1:3002"
-	}
-	allowedOrigins := strings.Split(originsEnv, ",")
-
-	pairingToken := getenvFirst("AGENT_PAIRING_TOKEN", "MANGO_AGENT_PAIRING_TOKEN")
-	if pairingToken == "" {
-		pairingToken = generatePairingToken()
-		log.Printf("Generated ephemeral AGENT_PAIRING_TOKEN for local session")
-	}
-
-	apiBaseURL := getenvFirst("API_URL", "MANGO_API_URL")
-	if apiBaseURL == "" {
-		apiBaseURL = defaultApiBaseURL
-	}
-
-	hostname := getenvFirst("AGENT_HOSTNAME")
-	fingerprint := getenvFirst("AGENT_DEVICE_FINGERPRINT")
-	platform := getenvFirst("AGENT_PLATFORM", "MANGO_AGENT_PLATFORM")
-
-	handler := NewHandler(AgentConfig{
-		AllowedOrigins:    allowedOrigins,
-		PairingToken:      pairingToken,
-		Version:           defaultVersion,
-		ApiBaseURL:        apiBaseURL,
-		Hostname:          hostname,
-		DeviceFingerprint: fingerprint,
-		Platform:          platform,
-	})
-
-	if err := runAgent(addr, handler); err != nil {
-		log.Fatalf("server error: %v", err)
+	if err := runCLI(os.Args[1:]); err != nil {
+		log.Fatal(err)
 	}
 }
