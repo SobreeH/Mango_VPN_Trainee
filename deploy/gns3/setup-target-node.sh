@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+grep -qE '^\s*nameserver\s+' /etc/resolv.conf 2>/dev/null || printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > /etc/resolv.conf
 
 ZONE=${ZONE:-${1:-}}
 IFACE=${IFACE:-eth0}

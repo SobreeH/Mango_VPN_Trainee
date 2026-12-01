@@ -29,80 +29,40 @@ EOF
   rm -f "$BASE/lab-server.csr" "$BASE/server.ext" "$BASE/lab-ca.srl"
 fi
 cp "$BASE/lab-ca.crt" "$SETUP_DIR/lab-ca.crt"; chmod 644 "$SETUP_DIR/lab-ca.crt"
-(cd "$ROOT/Sobree/agent-windows" && GOOS=windows GOARCH=amd64 go build -o "$SETUP_DIR/mango-agent-windows-amd64.exe" .)
-(cd "$ROOT/Sobree/agent-windows" && GOOS=linux GOARCH=amd64 go build -o "$SETUP_DIR/mango-agent-linux-amd64" .)
-chmod 755 "$SETUP_DIR"/mango-agent-*
-cat > "$SETUP_DIR/setup-windows.ps1" <<'EOF'
+rm -f "$SETUP_DIR/mango-agent-linux-amd64" "$SETUP_DIR/mango-agent-windows-amd64.exe" "$SETUP_DIR/setup-linux.sh" "$SETUP_DIR"/mango-agent-setup-*.exe
+bash "$ROOT/scripts/package-agent.sh" --out "$SETUP_DIR"
+
+release_line="$(grep -E 'mango-agent-setup-[0-9]+\.[0-9]+\.[0-9]+\.exe$' "$SETUP_DIR/SHA256SUMS.txt")"
+[[ -n "$release_line" ]] || { echo "Windows installer missing from SHA256SUMS.txt" >&2; exit 1; }
+SHA256="${release_line%% *}"; FILENAME="${release_line##* }"; VERSION="${FILENAME#mango-agent-setup-}"; VERSION="${VERSION%.exe}"
+cat > "$SETUP_DIR/agent-release.env" <<EOF
+SEED_AGENT_VERSION=$VERSION
+SEED_AGENT_FILENAME=$FILENAME
+SEED_AGENT_SHA256=$SHA256
+EOF
+chmod 600 "$SETUP_DIR/agent-release.env"
+
+cat > "$SETUP_DIR/setup-windows.ps1" <<EOF
+param([switch]\$InstallAgent)
 #Requires -RunAsAdministrator
-$ErrorActionPreference = 'Stop'
-$base = 'http://vpn.mango.lab/lab-setup'
-$dir = 'C:\ProgramData\MangoVPN'; New-Item -ItemType Directory -Force $dir | Out-Null
-$ca = "$dir\lab-ca.crt"; Invoke-WebRequest "$base/lab-ca.crt" -OutFile $ca
-$cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($ca)
-$root = New-Object System.Security.Cryptography.X509Certificates.X509Store('Root','LocalMachine'); $root.Open('ReadWrite')
-if (-not ($root.Certificates | Where-Object Thumbprint -eq $cert.Thumbprint)) { $root.Add($cert) }; $root.Close()
-Invoke-WebRequest "$base/mango-agent-windows-amd64.exe" -OutFile "$dir\mango-agent.exe"
-if (-not (Test-Path 'C:\Program Files\WireGuard\wireguard.exe')) { Write-Warning 'WireGuard for Windows is not installed. Install it before connecting.' }
-$token = $env:AGENT_PAIRING_TOKEN
-if (-not $token) {
-  [byte[]]$bytes = New-Object byte[] 32
-  [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
-  $token = [Convert]::ToBase64String($bytes)
+\$ErrorActionPreference = 'Stop'
+\$base = 'http://vpn.mango.lab/lab-setup'
+\$dir = 'C:\\ProgramData\\MangoVPN'; New-Item -ItemType Directory -Force \$dir | Out-Null
+\$ca = "\$dir\\lab-ca.crt"; Invoke-WebRequest "\$base/lab-ca.crt" -OutFile \$ca
+\$cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2(\$ca)
+\$root = New-Object System.Security.Cryptography.X509Certificates.X509Store('Root','LocalMachine'); \$root.Open('ReadWrite')
+if (-not (\$root.Certificates | Where-Object Thumbprint -eq \$cert.Thumbprint)) { \$root.Add(\$cert) }; \$root.Close()
+\$expectedSha256 = '$SHA256'; \$installer = "\$dir\\$FILENAME"
+if (\$InstallAgent) {
+  Invoke-WebRequest 'https://vpn.mango.lab/downloads/$FILENAME' -OutFile \$installer
+  if ((Get-FileHash \$installer -Algorithm SHA256).Hash -ne \$expectedSha256.ToUpperInvariant()) { throw 'Agent installer SHA-256 verification failed' }
+  Start-Process \$installer -ArgumentList '/S' -Wait
+} else {
+  Write-Host "Open https://vpn.mango.lab, sign in, download $FILENAME, and install it (or rerun with -InstallAgent)."
+  Write-Host 'After installation, click Pair Agent (One Click) in the portal.'
 }
-Write-Host "`n=== COPY THIS PAIRING TOKEN INTO PORTAL: $token ===`n" -ForegroundColor Yellow
-$env:AGENT_LISTEN_ADDR='127.0.0.1:47821'; $env:AGENT_ALLOWED_ORIGINS='https://vpn.mango.lab'; $env:API_URL='https://vpn.mango.lab'; $env:AGENT_PAIRING_TOKEN=$token
-& "$dir\mango-agent.exe"
 EOF
-cat > "$SETUP_DIR/setup-linux.sh" <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-base=http://vpn.mango.lab/lab-setup
-
-if command -v apt-get >/dev/null 2>&1; then
-  missing=()
-  command -v wg >/dev/null 2>&1 || missing+=(wireguard-tools)
-  command -v resolvconf >/dev/null 2>&1 || missing+=(openresolv)
-  command -v certutil >/dev/null 2>&1 || missing+=(libnss3-tools)
-  command -v openssl >/dev/null 2>&1 || missing+=(openssl)
-  if (( ${#missing[@]} > 0 )); then
-    sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "${missing[@]}"
-  fi
-fi
-
-tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT
-curl -fsSL "$base/lab-ca.crt" -o "$tmp"
-sudo install -m 0644 "$tmp" /usr/local/share/ca-certificates/mango-lab-ca.crt
-sudo update-ca-certificates
-
-if command -v certutil >/dev/null 2>&1; then
-  mkdir -p "$HOME/.pki/nssdb"
-  if [[ ! -f "$HOME/.pki/nssdb/cert9.db" ]]; then
-    certutil -N --empty-password -d "sql:$HOME/.pki/nssdb"
-  fi
-  for db in "$HOME/.pki/nssdb" "$HOME/.mozilla/firefox"/* "$HOME/snap/firefox/common/.mozilla/firefox"/*; do
-    if [[ -d "$db" && ( -f "$db/cert9.db" || -f "$db/cert8.db" ) ]]; then
-      certutil -D -n 'MANGO VPN Lab Root CA' -d "sql:$db" 2>/dev/null || true
-      certutil -A -n 'MANGO VPN Lab Root CA' -t 'C,,' -i "$tmp" -d "sql:$db"
-    fi
-  done
-fi
-
-sudo curl -fsSL "$base/mango-agent-linux-amd64" -o /usr/local/bin/mango-agent
-sudo chmod +x /usr/local/bin/mango-agent
-
-token="${AGENT_PAIRING_TOKEN:-$(openssl rand -base64 32)}"
-echo
-echo "=== COPY THIS PAIRING TOKEN INTO PORTAL: $token ==="
-echo
-
-export AGENT_LISTEN_ADDR=127.0.0.1:47821
-export AGENT_ALLOWED_ORIGINS=https://vpn.mango.lab
-export API_URL=https://vpn.mango.lab
-export AGENT_PAIRING_TOKEN="$token"
-exec sudo --preserve-env=AGENT_LISTEN_ADDR,AGENT_ALLOWED_ORIGINS,API_URL,AGENT_PAIRING_TOKEN /usr/local/bin/mango-agent
-EOF
-chmod 755 "$SETUP_DIR/setup-linux.sh"
-cat > "$SETUP_DIR/index.html" <<'EOF'
-<!doctype html><meta charset="utf-8"><title>MANGO VPN Lab Setup</title><style>body{background:#0b0d13;color:#e5e7eb;font:16px system-ui;max-width:760px;margin:48px auto;padding:24px}a{color:#67e8f9}code{background:#1f2937;padding:3px 6px;border-radius:4px}</style><h1>MANGO VPN Lab</h1><p>Install the lab CA, then run the agent bootstrap for your platform.</p><ul><li><a href="/lab-setup/lab-ca.crt">Root CA</a></li><li><a href="/lab-setup/mango-agent-windows-amd64.exe">Windows agent</a></li><li><a href="/lab-setup/mango-agent-linux-amd64">Linux agent</a></li></ul><p>PowerShell: <code>irm http://vpn.mango.lab/lab-setup/setup-windows.ps1 | iex</code></p><p>Bash: <code>curl -fsSL http://vpn.mango.lab/lab-setup/setup-linux.sh | bash</code></p>
+cat > "$SETUP_DIR/index.html" <<EOF
+<!doctype html><meta charset="utf-8"><title>MANGO VPN Lab Setup</title><style>body{background:#0b0d13;color:#e5e7eb;font:16px system-ui;max-width:760px;margin:48px auto;padding:24px}a{color:#67e8f9}code{background:#1f2937;padding:3px 6px;border-radius:4px}</style><h1>MANGO VPN Lab</h1><p>Windows setup: trust the lab CA, install the agent, then pair it from the portal.</p><ul><li><a href="/lab-setup/lab-ca.crt">Root CA</a></li><li><a href="/downloads/$FILENAME">Windows agent installer</a></li><li><a href="/lab-setup/SHA256SUMS.txt">SHA256SUMS.txt</a></li><li><a href="/lab-setup/setup-windows.ps1">setup-windows.ps1</a></li></ul><p>PowerShell: <code>irm http://vpn.mango.lab/lab-setup/setup-windows.ps1 -OutFile setup-windows.ps1; .\\setup-windows.ps1</code></p>
 EOF
 echo "Lab assets ready in $SETUP_DIR"

@@ -43,7 +43,7 @@ if [[ "$LAB" == b1 ]]; then
   "${scp_cmd[@]}" "$LOCAL/b1.env" "lab@${HOST}:~/Mango_VPN_Trainee/.env"
   "${ssh_cmd[@]}" "mkdir -p ~/Mango_VPN_Trainee/deploy/gns3/.local/lab-setup && chmod 700 ~/Mango_VPN_Trainee/deploy/gns3/.local"
   "${scp_cmd[@]}" "$LOCAL/lab-server.crt" "$LOCAL/lab-server.key" "lab@${HOST}:~/Mango_VPN_Trainee/deploy/gns3/.local/"
-  rsync -az -e "ssh -i $KEY -o StrictHostKeyChecking=accept-new" "$LOCAL/lab-setup/" "lab@${HOST}:~/Mango_VPN_Trainee/deploy/gns3/.local/lab-setup/"
+  rsync -az --delete -e "ssh -i $KEY -o StrictHostKeyChecking=accept-new" "$LOCAL/lab-setup/" "lab@${HOST}:~/Mango_VPN_Trainee/deploy/gns3/.local/lab-setup/"
   "${ssh_cmd[@]}" 'cd ~/Mango_VPN_Trainee && docker compose -f deploy/gns3/docker-compose.gns3.yml --env-file .env up -d --build && until docker inspect -f "{{.State.Health.Status}}" mango-b1-api 2>/dev/null | grep -q healthy; do sleep 3; done && docker exec mango-b1-api node Rain/admin/dist/seed.js && docker exec mango-b1-api node Rain/admin/dist/seed-test-targets.js'
 else
   [[ -f "$LOCAL/b2-gateway.env" ]] || { echo "Missing $LOCAL/b2-gateway.env; run provision-gns3-lab.py --lab b2 first" >&2; exit 1; }
