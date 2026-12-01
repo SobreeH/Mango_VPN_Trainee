@@ -449,6 +449,9 @@ export interface AgentHealthResponse {
   uptimeSeconds?: number;
   tunnelActive: boolean;
   supportsDevUserHint?: boolean;
+  platform?: string;
+  supportsInteractivePairing?: boolean;
+  configLocked?: boolean;
 }
 
 export interface AgentStatusResponse {
