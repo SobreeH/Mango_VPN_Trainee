@@ -153,7 +153,7 @@ def load_secrets(
 
 
 def load_lab_agent_release() -> dict[str, str] | None:
-    path = LOCAL / "lab-setup/agent-release.env"
+    path = LOCAL / "agent-release.env"
     if not path.exists():
         return None
     values: dict[str, str] = {}

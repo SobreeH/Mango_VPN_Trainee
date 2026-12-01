@@ -35,16 +35,17 @@ bash "$ROOT/scripts/package-agent.sh" --out "$SETUP_DIR"
 release_line="$(grep -E 'mango-agent-setup-[0-9]+\.[0-9]+\.[0-9]+\.exe$' "$SETUP_DIR/SHA256SUMS.txt")"
 [[ -n "$release_line" ]] || { echo "Windows installer missing from SHA256SUMS.txt" >&2; exit 1; }
 SHA256="${release_line%% *}"; FILENAME="${release_line##* }"; VERSION="${FILENAME#mango-agent-setup-}"; VERSION="${VERSION%.exe}"
-cat > "$SETUP_DIR/agent-release.env" <<EOF
+rm -f "$SETUP_DIR/agent-release.env"
+cat > "$BASE/agent-release.env" <<EOF
 SEED_AGENT_VERSION=$VERSION
 SEED_AGENT_FILENAME=$FILENAME
 SEED_AGENT_SHA256=$SHA256
 EOF
-chmod 600 "$SETUP_DIR/agent-release.env"
+chmod 600 "$BASE/agent-release.env"
 
 cat > "$SETUP_DIR/setup-windows.ps1" <<EOF
-param([switch]\$InstallAgent)
 #Requires -RunAsAdministrator
+param([switch]\$InstallAgent)
 \$ErrorActionPreference = 'Stop'
 \$base = 'http://vpn.mango.lab/lab-setup'
 \$dir = 'C:\\ProgramData\\MangoVPN'; New-Item -ItemType Directory -Force \$dir | Out-Null

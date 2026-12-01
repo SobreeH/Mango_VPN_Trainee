@@ -48,9 +48,6 @@
 /ip firewall filter add chain=forward src-address=10.50.10.11 dst-address=10.50.10.13 protocol=tcp dst-port=5432 action=accept
 /ip firewall filter add chain=forward src-address=10.50.10.11 dst-address=10.50.1.20 protocol=tcp dst-port=50051 action=accept
 /ip firewall filter add chain=forward src-address=10.13.13.0/24 dst-address-list=private_zones action=accept
-/ip firewall filter add chain=forward src-address=10.50.0.0/16 out-interface=ether1 protocol=tcp dst-port=53,80,443 action=accept
-/ip firewall filter add chain=forward src-address=10.50.0.0/16 out-interface=ether1 protocol=udp dst-port=53,80,443 action=accept
-/ip firewall filter add chain=forward src-address=10.50.0.0/16 protocol=icmp action=accept
 /ip firewall filter add chain=forward src-address=10.50.0.0/16 dst-address=10.50.0.0/16 protocol=icmp action=accept
 /ip firewall filter add chain=forward src-address-list=private_targets dst-address=10.50.0.0/16 action=drop
 /ip firewall filter add chain=forward src-address-list=vpc_egress out-interface=ether1 dst-address=!203.0.113.0/24 action=accept comment="vpc-internet-egress"

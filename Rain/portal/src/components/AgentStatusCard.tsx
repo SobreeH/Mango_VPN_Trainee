@@ -108,6 +108,8 @@ function savePairingToken(token: string): void {
   }
 }
 
+const EMPTY_AGENT_VERSIONS: AgentVersionDto[] = [];
+
 export function AgentStatusCard({
   accessToken,
   userRole,
@@ -115,7 +117,7 @@ export function AgentStatusCard({
   auth,
   gateways: initialGateways,
   gatewaysLoading = false,
-  agentVersions = [],
+  agentVersions = EMPTY_AGENT_VERSIONS,
   apiBaseUrl,
   lang = 'th',
   isDark = true,
@@ -137,7 +139,7 @@ export function AgentStatusCard({
   const [isLoadingGateways, setIsLoadingGateways] = useState(false);
   const [showTechDetails, setShowTechDetails] = useState(false);
   const [disconnectMessage, setDisconnectMessage] = useState<string | null>(null);
-  const [liveUpgradeRequired, setLiveUpgradeRequired] = useState<{ message: string } | null>(null);
+  const [liveUpgradeRequired, setLiveUpgradeRequired] = useState<{ version: string; message: string } | null>(null);
 
   useEffect(() => {
     if (initialGateways === undefined) return;
@@ -180,7 +182,7 @@ export function AgentStatusCard({
     const activeToken = (tokenToCheck ?? '').trim();
     if (!activeToken) {
       setView({ kind: 'unpaired', health, error: null });
-      if (evaluateAgentUpdate(health.version, health.platform, agentVersions).kind !== 'required') setLiveUpgradeRequired(null);
+      setLiveUpgradeRequired((prev) => (prev && prev.version !== health.version ? null : prev));
       return;
     }
 
@@ -189,7 +191,7 @@ export function AgentStatusCard({
       const status = await fetchAgentStatus(activeToken, userHint);
       savePairingToken(activeToken);
       setView({ kind: 'paired', health, status });
-      if (evaluateAgentUpdate(health.version, health.platform, agentVersions).kind !== 'required') setLiveUpgradeRequired(null);
+      setLiveUpgradeRequired((prev) => (prev && prev.version !== health.version ? null : prev));
     } catch (err) {
       if (err instanceof AgentHttpError && err.statusCode === 401) {
         savePairingToken('');
@@ -202,7 +204,7 @@ export function AgentStatusCard({
             : 'Failed to pair with local agent';
       setView({ kind: 'unpaired', health, error: message });
     }
-  }, [username, userRole, agentVersions]);
+  }, [username, userRole]);
 
   const updateEval = view.kind === 'unpaired' || view.kind === 'paired'
     ? evaluateAgentUpdate(view.health.version, view.health.platform, agentVersions)
@@ -210,10 +212,10 @@ export function AgentStatusCard({
   const isMandatoryUpdate = updateEval.kind === 'required' || liveUpgradeRequired !== null;
 
   useEffect(() => {
-    if ((view.kind === 'unpaired' || view.kind === 'paired') && updateEval.kind !== 'required') {
+    if ((view.kind === 'unpaired' || view.kind === 'paired') && liveUpgradeRequired && liveUpgradeRequired.version !== view.health.version) {
       setLiveUpgradeRequired(null);
     }
-  }, [view.kind, view.kind === 'unpaired' || view.kind === 'paired' ? view.health.version : null, updateEval.kind]);
+  }, [view.kind, view.kind === 'unpaired' || view.kind === 'paired' ? view.health.version : null, liveUpgradeRequired]);
 
   useEffect(() => {
     const saved = getSavedPairingToken();
@@ -376,6 +378,7 @@ export function AgentStatusCard({
         );
         return;
       }
+      setLiveUpgradeRequired(null);
       setView({
         ...view,
         status: {
@@ -395,7 +398,7 @@ export function AgentStatusCard({
       });
     } catch (err) {
       if (err instanceof AgentHttpError && (err.statusCode === 426 || err.code === 'AGENT_VERSION_OUTDATED' || err.code === 'AGENT_VERSION_INACTIVE')) {
-        setLiveUpgradeRequired({ message: err.message });
+        setLiveUpgradeRequired({ version: view.health.version, message: err.message });
       }
       setTunnelError(err instanceof Error ? err.message : 'Failed to connect VPN');
     } finally {
@@ -438,12 +441,13 @@ export function AgentStatusCard({
   const activeProviderName = providerLabel(activeProvider);
   const windowsInstallers = getWindowsInstallers(agentVersions);
   const visibleInstallers = windowsInstallers.length > 0 ? windowsInstallers : agentVersions.filter((version) => version.isActive);
-  const updateTarget = updateEval.requiredVersion ?? updateEval.latest;
+  const updateTarget = updateEval.latest ?? updateEval.requiredVersion ?? windowsInstallers[0] ?? null;
 
   const renderUpdateBanner = () => {
     if (updateEval.kind === 'up-to-date' && !liveUpgradeRequired) return null;
     const mandatory = isMandatoryUpdate;
     const currentVersion = view.kind === 'unpaired' || view.kind === 'paired' ? view.health.version : '';
+    const minRequiredVersion = updateEval.requiredVersion?.version;
     return (
       <div className={`rounded-2xl border p-4 space-y-3 ${mandatory ? 'border-amber-500/40 bg-amber-500/10' : 'border-sky-500/30 bg-sky-500/10'}`}>
         <div className="flex items-start gap-2 text-xs">
@@ -451,7 +455,9 @@ export function AgentStatusCard({
           <div className="space-y-1">
             <strong>{mandatory ? (lang === 'th' ? 'ต้องอัปเดต Agent' : 'Agent update required') : (lang === 'th' ? 'มีเวอร์ชัน Agent ใหม่' : 'Agent update available')}</strong>
             <p className={t.muted}>{mandatory
-              ? (lang === 'th' ? `เวอร์ชันปัจจุบัน v${currentVersion} ต้องอัปเดตเป็นอย่างน้อย v${updateEval.requiredVersion?.version ?? ''}` : `Running v${currentVersion} must be upgraded to at least v${updateEval.requiredVersion?.version ?? ''}`)
+              ? (minRequiredVersion
+                  ? (lang === 'th' ? `เวอร์ชันปัจจุบัน v${currentVersion} ต้องอัปเดตเป็นอย่างน้อย v${minRequiredVersion}` : `Running v${currentVersion} must be upgraded to at least v${minRequiredVersion}`)
+                  : (lang === 'th' ? `เวอร์ชันปัจจุบัน v${currentVersion} ต้องอัปเดตก่อนเชื่อมต่อ` : `Running v${currentVersion} must be upgraded before connecting.`))
               : (lang === 'th' ? `มี v${updateEval.latest?.version} ให้ดาวน์โหลด` : `v${updateEval.latest?.version} is available.`)}</p>
             {liveUpgradeRequired && <p className={t.muted}>{liveUpgradeRequired.message}</p>}
             <p className={t.muted}>{lang === 'th' ? 'ติดตั้งไฟล์ .exe ซ้ำเพื่ออัปเกรดทับ โดยคงการจับคู่เดิมไว้' : 'Re-run the .exe installer to upgrade in place while preserving pairing.'}</p>
