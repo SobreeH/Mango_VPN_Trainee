@@ -13,6 +13,61 @@ import { fetchWithRefresh, type AuthRefreshContext } from './auth';
 
 export const AGENT_BASE_URL = getAgentBaseUrl();
 
+export function buildAgentPairUrl({ origin, apiUrl, nonce }: { origin: string; apiUrl?: string; nonce: string }): string {
+  const url = new URL(`${getAgentBaseUrl()}/pair`);
+  url.searchParams.set('origin', origin);
+  url.searchParams.set('api', apiUrl || origin);
+  url.searchParams.set('nonce', nonce);
+  return url.toString();
+}
+
+export function openAgentPairingPopup({ apiBaseUrl, timeoutMs = 120000 }: { apiBaseUrl?: string; timeoutMs?: number } = {}): Promise<string> {
+  const origin = window.location.origin;
+  const apiUrl = !apiBaseUrl || apiBaseUrl.startsWith('/')
+    ? new URL(apiBaseUrl || '/', origin).origin
+    : apiBaseUrl.replace(/\/+$/, '');
+  const bytes = new Uint8Array(32);
+  window.crypto.getRandomValues(bytes);
+  const nonce = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const pairUrl = buildAgentPairUrl({ origin, apiUrl, nonce });
+  const popup = window.open(pairUrl, 'mango-agent-pair', 'width=520,height=640');
+  if (!popup) return Promise.reject(new Error('Popup blocked by browser. Please allow popups for this site and try again.'));
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let closePoll: number | undefined;
+    let timeout: number | undefined;
+    const cleanup = () => {
+      window.removeEventListener('message', onMessage);
+      if (closePoll) window.clearInterval(closePoll);
+      if (timeout) window.clearTimeout(timeout);
+    };
+    const finish = (error?: Error, token?: string) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (error) reject(error); else resolve(token!);
+    };
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== new URL(getAgentBaseUrl()).origin) return;
+      if (event.source !== popup) return;
+      if (event.data?.type !== 'mango-agent-paired' || event.data?.nonce !== nonce) return;
+      if (typeof event.data?.pairingToken !== 'string' || !event.data.pairingToken.trim()) return;
+      finish(undefined, event.data.pairingToken);
+    };
+    window.addEventListener('message', onMessage);
+    closePoll = window.setInterval(() => {
+      if (popup.closed) {
+        // Let a postMessage queued by the approval page win this tick.
+        window.setTimeout(() => {
+          if (!settled) finish(new Error('Pairing was cancelled.'));
+        }, 0);
+      }
+    }, 250);
+    timeout = window.setTimeout(() => finish(new Error('Pairing timed out. Please try again.')), timeoutMs);
+  });
+}
+
 export class AgentHttpError extends Error {
   constructor(
     public readonly statusCode: number,
