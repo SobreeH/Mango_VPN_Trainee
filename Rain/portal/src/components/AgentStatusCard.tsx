@@ -14,6 +14,7 @@ import {
 import {
   VpnProviderType,
   type AgentHealthResponse,
+  type AgentVersionDto,
   type AgentStatusResponse,
   type RoleName,
   type VpnGatewayDto,
@@ -32,6 +33,7 @@ import {
   disconnectAgent,
   fetchAgentStatus,
   fetchAvailableGateways,
+  openAgentPairingPopup,
   requestConnectTicket,
 } from '../api/agent';
 import type { AuthRefreshContext } from '../api/auth';
@@ -50,6 +52,9 @@ export interface AgentStatusCardProps {
   username?: string;
   auth?: AuthRefreshContext;
   gateways?: VpnGatewayDto[];
+  gatewaysLoading?: boolean;
+  agentVersions?: AgentVersionDto[];
+  apiBaseUrl?: string;
   lang?: UiLang;
   isDark?: boolean;
 }
@@ -108,6 +113,9 @@ export function AgentStatusCard({
   username,
   auth,
   gateways: initialGateways,
+  gatewaysLoading = false,
+  agentVersions = [],
+  apiBaseUrl,
   lang = 'th',
   isDark = true,
 }: AgentStatusCardProps) {
@@ -123,11 +131,52 @@ export function AgentStatusCard({
       const def = initialGateways.find((g) => g.isDefault) ?? initialGateways[0]!;
       return `gw:${def.id}`;
     }
-    return `default:${VpnProviderType.WIREGUARD}`;
+    return '';
   });
   const [isLoadingGateways, setIsLoadingGateways] = useState(false);
   const [showTechDetails, setShowTechDetails] = useState(false);
+  const [showAllInstallers, setShowAllInstallers] = useState(false);
   const [disconnectMessage, setDisconnectMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialGateways === undefined) return;
+    setGateways(initialGateways);
+    setSelectedGatewayKey((current) => {
+      if (initialGateways.some((gateway) => `gw:${gateway.id}` === current)) return current;
+      const defaultGateway = initialGateways.find((gateway) => gateway.isDefault) ?? initialGateways[0];
+      return defaultGateway ? `gw:${defaultGateway.id}` : '';
+    });
+  }, [initialGateways]);
+
+  function detectClientOs(): 'windows' | 'linux' {
+    const value = `${navigator.userAgent} ${navigator.platform}`.toLowerCase();
+    if (value.includes('linux')) return 'linux';
+    return 'windows';
+  }
+
+  function installersFor(os: 'windows' | 'linux') {
+    const platform = os === 'windows' ? 'windows-x64' : 'linux-x64';
+    return agentVersions.filter((version) => version.isActive && (
+      version.platform.toLowerCase() === platform ||
+      (os === 'windows' && /\.exe(?:$|\?)/i.test(version.downloadUrl)) ||
+      (os === 'linux' && /\.(deb|rpm)(?:$|\?)/i.test(version.downloadUrl))
+    ));
+  }
+
+  async function handleInteractivePair() {
+    setIsPairing(true);
+    setTunnelError(null);
+    try {
+      const token = await openAgentPairingPopup({ apiBaseUrl });
+      setPairingToken(token);
+      savePairingToken(token);
+      await probeAgent(token);
+    } catch (err) {
+      setTunnelError(err instanceof Error ? err.message : 'Pairing failed. Please try again.');
+    } finally {
+      setIsPairing(false);
+    }
+  }
 
   const probeAgent = useCallback(async (tokenToCheck?: string) => {
     setView({ kind: 'checking' });
@@ -306,20 +355,13 @@ export function AgentStatusCard({
           gatewayId: gwId,
           userHint,
         });
-      } else if (selectedGatewayKey !== `default:${VpnProviderType.WIREGUARD}`) {
-        const providerType = selectedGatewayKey.slice('default:'.length) as VpnProviderType;
-        ticketRes = await requestConnectTicket(accessToken, auth);
-        res = await connectAgent(pairingToken.trim(), ticketRes.ticket, {
-          providerType,
-          userHint,
-        });
       } else {
-        ticketRes = await requestConnectTicket(accessToken, auth);
-        res = await connectAgent(
-          pairingToken.trim(),
-          ticketRes.ticket,
-          userHint ? { userHint } : undefined,
+        setTunnelError(
+          lang === 'th'
+            ? 'ไม่มีเกตเวย์ VPN ที่พร้อมใช้งานสำหรับบัญชีนี้'
+            : 'No VPN gateway is available for this account',
         );
+        return;
       }
       setView({
         ...view,
@@ -402,38 +444,88 @@ export function AgentStatusCard({
               Auto-reconnecting...
             </span>
           </div>
-          <div className="space-y-1">
+           <div className="space-y-1">
             <p className={`text-xs sm:text-sm font-medium ${t.text}`}>
               {lang === 'th'
                 ? 'ไม่สามารถเชื่อมต่อไปยัง Endpoint Agent (127.0.0.1:47821) ได้'
                 : 'Cannot connect to the local Endpoint Agent (127.0.0.1:47821).'}
             </p>
-            <p className={`text-xs leading-relaxed font-mono ${t.muted}`}>
-              Start the local MANGO Endpoint Agent on 127.0.0.1:47821 ({view.reason}).
-            </p>
-          </div>
+             <p className={`text-xs leading-relaxed ${t.muted}`}>{view.reason}</p>
+           </div>
 
-          <div className={`rounded-2xl border p-3.5 space-y-2 ${t.subCard}`}>
-            <span className="text-[11px] font-semibold text-amber-500 block">
-              {lang === 'th' ? '💡 วิธีเปิดใช้งาน Agent สำหรับทดสอบ:' : '💡 How to start the dev test Agent:'}
-            </span>
-            <div className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 border font-mono text-xs ${t.card}`}>
-              <code>npm run mock:agent</code>
-              <span className={`text-[10px] font-sans ${t.muted}`}>
-                {lang === 'th' ? '(รันใน Terminal เพื่อเปิด Agent)' : '(Run in Terminal)'}
-              </span>
-            </div>
-          </div>
+           <div className={`rounded-2xl border p-4 space-y-3 ${t.subCard}`}>
+             <div className="font-semibold text-sm">1. {lang === 'th' ? 'ติดตั้ง MANGO VPN Agent' : 'Install MANGO VPN Agent'}</div>
+             {(() => {
+               const detected = detectClientOs();
+               const primary = installersFor(detected);
+               const allActive = agentVersions.filter((version) => version.isActive);
+               const visible = showAllInstallers || primary.length === 0 ? allActive : primary;
+               return (
+                 <div className="space-y-2">
+                   {visible.length > 0 ? (
+                     <div className="flex flex-wrap gap-2">
+                       {visible.map((version) => (
+                         <a
+                           key={version.id}
+                           href={version.downloadUrl}
+                           target="_blank"
+                           rel="noreferrer"
+                           className="inline-flex items-center rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-bold text-white transition-colors"
+                         >
+                           {lang === 'th'
+                             ? `ดาวน์โหลด Agent (${version.platform})`
+                             : `Download Agent (${version.platform})`}{' '}
+                           · v{version.version}
+                         </a>
+                       ))}
+                     </div>
+                   ) : (
+                     <p className={`text-xs ${t.muted}`}>
+                       {lang === 'th'
+                         ? 'ยังไม่มีตัวติดตั้งที่ลงทะเบียนใน Agent Versions'
+                         : 'No installers are registered in Agent Versions yet.'}
+                     </p>
+                   )}
+                   {allActive.length > primary.length && primary.length > 0 && (
+                     <button
+                       type="button"
+                       onClick={() => setShowAllInstallers((prev) => !prev)}
+                       className={`text-[11px] underline ${t.muted}`}
+                     >
+                       {showAllInstallers
+                         ? (lang === 'th' ? 'แสดงเฉพาะระบบที่ตรวจพบ' : 'Show detected OS only')
+                         : (lang === 'th' ? 'แสดงตัวติดตั้งทุกระบบ' : 'Show all OS installers')}
+                     </button>
+                   )}
+                 </div>
+               );
+             })()}
+             <div className="font-semibold text-sm pt-2">2. {lang === 'th' ? 'จับคู่เบราว์เซอร์' : 'Pair This Browser'}</div>
+             {tunnelError && (
+               <div
+                 role="alert"
+                 className="flex items-start gap-2 rounded-2xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-400"
+               >
+                 <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0 text-red-400" />
+                 <span>{tunnelError}</span>
+               </div>
+             )}
+             <button type="button" onClick={() => void handleInteractivePair()} disabled={isPairing} className="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-bold text-white disabled:opacity-50 transition-colors">
+               {isPairing ? 'Pairing...' : (lang === 'th' ? 'จับคู่ Agent (คลิกเดียว)' : 'Pair Agent')}
+             </button>
+           </div>
+
+           {import.meta.env.DEV && <details className={`text-xs ${t.muted}`}><summary className="cursor-pointer">Developer note</summary><code>npm run mock:agent</code></details>}
 
           <div className="pt-1 flex flex-wrap items-center gap-3">
-            <button
+             <button
               type="button"
               onClick={() => void probeAgent(pairingToken || getSavedPairingToken())}
               className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-semibold transition-colors ${t.secondaryBtn}`}
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span>{lang === 'th' ? 'ลองเชื่อมต่อใหม่' : 'Retry Connection'}</span>
-            </button>
+             </button>
             <span className={`text-[11px] ${t.muted}`}>
               {lang === 'th'
                 ? 'ระบบจะลองเชื่อมต่อใหม่อัตโนมัติทุกๆ 4 วินาที'
@@ -470,17 +562,23 @@ export function AgentStatusCard({
             <span>Agent Reachable (Unpaired)</span>
           </div>
 
-          {view.error && (
+          {(view.error || tunnelError) && (
             <div
               role="alert"
               className="flex items-start gap-2 rounded-2xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-400"
             >
               <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0 text-red-400" />
-              <span>{view.error}</span>
+              <span>{view.error ?? tunnelError}</span>
             </div>
           )}
 
-          <form onSubmit={handlePairSubmit} className="space-y-3" noValidate>
+           <button type="button" onClick={() => void handleInteractivePair()} disabled={isPairing} className="w-full rounded-xl bg-emerald-600 px-4 py-3 text-xs font-bold text-white disabled:opacity-50">
+             {isPairing ? 'Pairing...' : (lang === 'th' ? 'จับคู่ Agent อัตโนมัติ' : 'Pair Agent (One Click)')}
+           </button>
+
+           <details>
+             <summary className={`cursor-pointer text-xs ${t.muted}`}>{lang === 'th' ? 'ขั้นสูง: กรอก Pairing Token ด้วยตนเอง' : 'Advanced: Enter pairing token manually'}</summary>
+             <form onSubmit={handlePairSubmit} className="space-y-3 pt-3" noValidate>
             <label
               htmlFor="agent-pairing-token"
               className={`block text-xs font-medium ${t.text}`}
@@ -496,15 +594,17 @@ export function AgentStatusCard({
                 placeholder="Paste X-Mango-Agent-Token"
                 className={`flex-1 h-11 rounded-xl border px-4 text-xs focus:outline-none ${t.input}`}
               />
-              <button
-                type="submit"
-                disabled={isPairing}
+               <button
+                 type="submit"
+                 aria-label="Submit pairing token"
+                 disabled={isPairing}
                 className="h-11 rounded-xl bg-[#059669] hover:bg-[#047857] px-5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 disabled:opacity-50"
               >
                 {isPairing ? 'Pairing...' : 'Pair Agent'}
               </button>
             </div>
-          </form>
+             </form>
+           </details>
         </div>
       )}
 
@@ -573,30 +673,20 @@ export function AgentStatusCard({
                   <div className="flex items-center gap-1.5">
                     <select
                       aria-label="VPN Provider"
-                      disabled={isTunnelBusy}
+                       disabled={isTunnelBusy || gatewaysLoading || gateways.length === 0}
                       value={selectedGatewayKey}
                       onChange={(e) => setSelectedGatewayKey(e.target.value)}
                       className={`h-10 rounded-xl border px-3 text-xs focus:outline-none disabled:opacity-50 ${t.input}`}
                     >
-                      {gateways.length > 0 ? (
+                       {gatewaysLoading ? (
+                         <option value="">Loading gateways...</option>
+                       ) : gateways.length > 0 ? (
                         gateways.map((gw) => (
                           <option key={gw.id} value={`gw:${gw.id}`}>
                             {gw.name} ({gw.providerType})
                           </option>
                         ))
-                      ) : (
-                        <>
-                          <option value={`default:${VpnProviderType.WIREGUARD}`}>
-                            WireGuard (Default)
-                          </option>
-                          <option value={`default:${VpnProviderType.FORTINET}`}>
-                            Fortinet SSL-VPN
-                          </option>
-                          <option value={`default:${VpnProviderType.CISCO}`}>
-                            Cisco AnyConnect
-                          </option>
-                        </>
-                      )}
+                       ) : <option value="">{lang === 'th' ? 'ไม่มีเกตเวย์สำหรับสิทธิ์ของคุณ — ติดต่อผู้ดูแลระบบ' : 'No VPN gateways available for your role — ask an administrator'}</option>}
                     </select>
                     <button
                       type="button"
@@ -630,7 +720,7 @@ export function AgentStatusCard({
                   accessToken && (
                     <button
                       type="button"
-                      disabled={isTunnelBusy}
+                      disabled={isTunnelBusy || gatewaysLoading || gateways.length === 0}
                       onClick={() => void handleConnectVpn()}
                       className="rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-7 py-2.5 text-xs sm:text-sm shadow-lg shadow-emerald-950/40 border border-emerald-500/40 transition-all hover:scale-[1.02] disabled:opacity-50"
                     >
@@ -748,24 +838,18 @@ export function AgentStatusCard({
                   {lang === 'th' ? 'เครือข่ายที่เข้าถึงได้ (Permitted Networks)' : 'Permitted Networks'}
                 </span>
                 <span className="text-xs font-mono text-emerald-500">
-                  {view.status.allowedIps?.length ?? 2} Subnets
+                   {view.status.allowedIps?.length ?? 0} Subnets
                 </span>
               </div>
 
-              <div className="space-y-2 text-xs">
-                <div className={`flex items-center justify-between py-1.5 border-b ${t.border}`}>
-                  <span className={`font-mono font-bold ${t.heading}`}>10.13.13.0/24</span>
-                  <span className={t.muted}>{lang === 'th' ? 'เครือข่าย VPN' : 'VPN Tunnel Subnet'}</span>
-                </div>
-                <div className={`flex items-center justify-between py-1.5 border-b ${t.border}`}>
-                  <span className={`font-mono font-bold ${t.heading}`}>
-                    {view.status.allowedIps?.[0] ?? (userRole === 'STAFF' ? '10.20.0.0/16' : '10.30.1.0/24')}
-                  </span>
-                  <span className={t.muted}>
-                    {lang === 'th' ? `เครือข่ายตามนโยบาย ${userRole ?? 'STAFF'}` : `Policy Subnet (${userRole ?? 'STAFF'})`}
-                  </span>
-                </div>
-              </div>
+               <div className="space-y-2 text-xs">
+                 {(view.status.allowedIps ?? []).length > 0 ? view.status.allowedIps!.map((network) => (
+                   <div key={network} className={`flex items-center justify-between py-1.5 border-b ${t.border}`}>
+                     <span className={`font-mono font-bold ${t.heading}`}>{network}</span>
+                     <span className={t.muted}>{lang === 'th' ? 'เครือข่ายตามนโยบาย' : 'Policy-permitted subnet'}</span>
+                   </div>
+                 )) : <p className={t.muted}>{lang === 'th' ? 'เชื่อมต่อเพื่อดูเครือข่ายตามนโยบาย' : 'Connect to view policy-permitted subnets'}</p>}
+               </div>
 
               <div className="pt-2">
                 <button

@@ -1,10 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { RoleName, VpnProviderType } from '@mango/shared';
+import { GatewayIpamMode, RoleName, VpnProviderType } from '@mango/shared';
 import { AgentStatusCard } from './AgentStatusCard';
 
 describe('AgentStatusCard (fetch seam)', () => {
   const fetchMock = vi.fn();
+  const wireguardGateway = {
+    id: 'gw-wireguard',
+    name: 'WireGuard HQ',
+    providerType: VpnProviderType.WIREGUARD,
+    endpoint: 'vpn.mango.internal:51820',
+    subnetCidr: '10.20.0.0/16',
+    ipamMode: GatewayIpamMode.API_MANAGED,
+    dns: [],
+    allowedRoles: [RoleName.STAFF],
+    isDefault: true,
+    isEnabled: true,
+    createdAt: '2026-11-24T00:00:00.000Z',
+    updatedAt: '2026-11-24T00:00:00.000Z',
+  };
 
   beforeEach(() => {
     fetchMock.mockReset();
@@ -88,7 +102,7 @@ describe('AgentStatusCard (fetch seam)', () => {
     fireEvent.change(screen.getByLabelText(/agent pairing token/i), {
       target: { value: 'wrong-token' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /pair agent/i }));
+    fireEvent.click(screen.getByRole('button', { name: /submit pairing token/i }));
 
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent(/missing or invalid pairing token/i);
@@ -136,7 +150,7 @@ describe('AgentStatusCard (fetch seam)', () => {
     fireEvent.change(screen.getByLabelText(/agent pairing token/i), {
       target: { value: 'valid-pairing-token' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /pair agent/i }));
+    fireEvent.click(screen.getByRole('button', { name: /submit pairing token/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/agent paired & ready/i)).toBeInTheDocument();
@@ -221,7 +235,7 @@ describe('AgentStatusCard (fetch seam)', () => {
         ),
       );
 
-    render(<AgentStatusCard accessToken="jwt-access-token" userRole={RoleName.STAFF} />);
+    render(<AgentStatusCard accessToken="jwt-access-token" userRole={RoleName.STAFF} gateways={[wireguardGateway]} />);
 
     await waitFor(() => {
       expect(screen.getByLabelText(/agent pairing token/i)).toBeInTheDocument();
@@ -230,7 +244,7 @@ describe('AgentStatusCard (fetch seam)', () => {
     fireEvent.change(screen.getByLabelText(/agent pairing token/i), {
       target: { value: 'valid-pairing-token' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /pair agent/i }));
+    fireEvent.click(screen.getByRole('button', { name: /submit pairing token/i }));
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /connect vpn/i })).toBeInTheDocument();
@@ -321,6 +335,7 @@ describe('AgentStatusCard (fetch seam)', () => {
         accessToken="jwt-access-token"
         username="staff01"
         userRole={RoleName.STAFF}
+        gateways={[wireguardGateway]}
       />,
     );
 
@@ -328,7 +343,7 @@ describe('AgentStatusCard (fetch seam)', () => {
     fireEvent.change(screen.getByLabelText(/agent pairing token/i), {
       target: { value: 'valid-pairing-token' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /pair agent/i }));
+    fireEvent.click(screen.getByRole('button', { name: /submit pairing token/i }));
     await waitFor(() => expect(screen.getByRole('button', { name: /connect vpn/i })).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole('button', { name: /connect vpn/i }));
@@ -417,7 +432,7 @@ describe('AgentStatusCard (fetch seam)', () => {
         ),
       );
 
-    render(<AgentStatusCard accessToken="jwt-access-token" userRole={RoleName.STAFF} />);
+    render(<AgentStatusCard accessToken="jwt-access-token" userRole={RoleName.STAFF} gateways={[wireguardGateway]} />);
 
     await waitFor(() => {
       expect(screen.getByLabelText(/agent pairing token/i)).toBeInTheDocument();
@@ -426,7 +441,7 @@ describe('AgentStatusCard (fetch seam)', () => {
     fireEvent.change(screen.getByLabelText(/agent pairing token/i), {
       target: { value: 'valid-pairing-token' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /pair agent/i }));
+    fireEvent.click(screen.getByRole('button', { name: /submit pairing token/i }));
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /connect vpn/i })).toBeInTheDocument();
@@ -441,6 +456,20 @@ describe('AgentStatusCard (fetch seam)', () => {
   });
 
   it('connects via selected Fortinet provider and forwards providerType to local agent', async () => {
+    const fortinetGateway = {
+      id: 'gw-fortinet',
+      name: 'Fortinet HQ',
+      providerType: VpnProviderType.FORTINET,
+      endpoint: 'fg.mango.internal:443',
+      subnetCidr: '10.40.0.0/24',
+      ipamMode: GatewayIpamMode.API_MANAGED,
+      dns: [],
+      allowedRoles: [RoleName.STAFF],
+      isDefault: true,
+      isEnabled: true,
+      createdAt: '2026-11-24T00:00:00.000Z',
+      updatedAt: '2026-11-24T00:00:00.000Z',
+    };
     fetchMock
       .mockResolvedValueOnce(
         new Response(
@@ -500,7 +529,13 @@ describe('AgentStatusCard (fetch seam)', () => {
         ),
       );
 
-    render(<AgentStatusCard accessToken="jwt-access-token" userRole={RoleName.STAFF} />);
+    render(
+      <AgentStatusCard
+        accessToken="jwt-access-token"
+        userRole={RoleName.STAFF}
+        gateways={[fortinetGateway]}
+      />,
+    );
 
     await waitFor(() => {
       expect(screen.getByLabelText(/agent pairing token/i)).toBeInTheDocument();
@@ -509,14 +544,14 @@ describe('AgentStatusCard (fetch seam)', () => {
     fireEvent.change(screen.getByLabelText(/agent pairing token/i), {
       target: { value: 'valid-pairing-token' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /pair agent/i }));
+    fireEvent.click(screen.getByRole('button', { name: /submit pairing token/i }));
 
     await waitFor(() => {
       expect(screen.getByLabelText(/vpn provider/i)).toBeInTheDocument();
     });
 
     fireEvent.change(screen.getByLabelText(/vpn provider/i), {
-      target: { value: `default:${VpnProviderType.FORTINET}` },
+      target: { value: `gw:${fortinetGateway.id}` },
     });
     fireEvent.click(screen.getByRole('button', { name: /connect vpn/i }));
 
@@ -577,7 +612,7 @@ describe('AgentStatusCard (fetch seam)', () => {
     fireEvent.change(screen.getByLabelText(/agent pairing token/i), {
       target: { value: 'valid-pairing-token' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /pair agent/i }));
+    fireEvent.click(screen.getByRole('button', { name: /submit pairing token/i }));
 
     expect(await screen.findByText('TUNNEL ACTIVE')).toBeInTheDocument();
 
@@ -646,11 +681,267 @@ describe('AgentStatusCard (fetch seam)', () => {
     fireEvent.change(screen.getByLabelText(/agent pairing token/i), {
       target: { value: 'valid-pairing-token' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /pair agent/i }));
+    fireEvent.click(screen.getByRole('button', { name: /submit pairing token/i }));
 
     expect(await screen.findByText('Ready to Connect VPN')).toBeInTheDocument();
     expect(screen.getByText('Your Device')).toBeInTheDocument();
     expect(screen.getByText('Corporate Network')).toBeInTheDocument();
     expect(screen.getByText('Permitted Networks')).toBeInTheDocument();
+  });
+
+  it('renders OS-matched installer links and popup errors in the unreachable onboarding card', async () => {
+    fetchMock.mockRejectedValueOnce(new Error('Failed to fetch'));
+    vi.spyOn(window, 'open').mockReturnValue(null);
+
+    render(
+      <AgentStatusCard
+        lang="en"
+        agentVersions={[
+          {
+            id: 'ver-win',
+            version: '2.1.0',
+            platform: 'windows-x64',
+            downloadUrl: 'https://downloads.mango.local/mango-agent-setup-2.1.0.exe',
+            sha256Checksum: 'a'.repeat(64),
+            isActive: true,
+            isRequired: false,
+            releasedAt: '2026-12-01T00:00:00.000Z',
+          },
+          {
+            id: 'ver-lnx',
+            version: '2.1.0',
+            platform: 'linux-x64',
+            downloadUrl: 'https://downloads.mango.local/mango-vpn-agent_2.1.0_amd64.deb',
+            sha256Checksum: 'b'.repeat(64),
+            isActive: true,
+            isRequired: false,
+            releasedAt: '2026-12-01T00:00:00.000Z',
+          },
+        ]}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/agent unreachable/i)).toBeInTheDocument();
+    });
+
+    const installerLinks = screen.getAllByRole('link', { name: /download agent/i });
+    expect(installerLinks.length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole('button', { name: /^pair agent$/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^pair agent$/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/popup blocked/i);
+    });
+
+    vi.restoreAllMocks();
+  });
+
+  it('completes one-click popup pairing in unpaired state, saves token, and ignores untrusted messages', async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, v); },
+      removeItem: (k: string) => { store.delete(k); },
+      clear: () => { store.clear(); },
+    });
+    const popup = { closed: false } as Window;
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(popup);
+
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            status: 'ok',
+            service: 'mango-agent-windows',
+            version: '2.1.0',
+            tunnelActive: false,
+            supportsInteractivePairing: true,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            status: 'ok',
+            service: 'mango-agent-windows',
+            version: '2.1.0',
+            tunnelActive: false,
+            supportsInteractivePairing: true,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            state: 'disconnected',
+            version: '2.1.0',
+            publicKey: 'PUBKEY1234567890ABCDEF',
+            assignedIp: null,
+            serverEndpoint: null,
+            allowedIps: [],
+            connectedSince: null,
+            bytesReceived: 0,
+            bytesSent: 0,
+            lastError: null,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+
+    render(<AgentStatusCard accessToken="jwt-token" userRole={RoleName.CLIENT} lang="en" apiBaseUrl="https://vpn.mango.lab" />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /pair agent \(one click\)/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /pair agent \(one click\)/i }));
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    const pairUrl = new URL(String(openSpy.mock.calls[0]![0]));
+    expect(pairUrl.pathname).toBe('/pair');
+    expect(pairUrl.searchParams.get('api')).toBe('https://vpn.mango.lab');
+    const nonce = pairUrl.searchParams.get('nonce')!;
+
+    // Wrong origin and wrong nonce must be ignored
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin: 'https://evil.example',
+        source: popup,
+        data: { type: 'mango-agent-paired', nonce, pairingToken: 'evil-tok' },
+      }),
+    );
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin: 'http://127.0.0.1:47821',
+        source: popup,
+        data: { type: 'mango-agent-paired', nonce: 'wrong-nonce', pairingToken: 'evil-tok' },
+      }),
+    );
+
+    // Matching origin + nonce completes pairing
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin: 'http://127.0.0.1:47821',
+        source: popup,
+        data: { type: 'mango-agent-paired', nonce, pairingToken: 'popup-paired-token' },
+      }),
+    );
+
+    expect(await screen.findByText('Ready to Connect VPN')).toBeInTheDocument();
+    expect(store.get('mango_agent_pairing_token')).toBe('popup-paired-token');
+    expect(fetchMock.mock.calls[2]?.[1]?.headers).toEqual(
+      expect.objectContaining({ 'X-Mango-Agent-Token': 'popup-paired-token' }),
+    );
+    vi.restoreAllMocks();
+  });
+
+  it('renders honest empty gateway and subnet states without fake fallbacks and keeps Disconnect enabled', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            status: 'ok',
+            service: 'mango-agent-windows',
+            version: '2.1.0',
+            tunnelActive: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            state: 'disconnected',
+            version: '2.1.0',
+            publicKey: 'PUBKEY1234567890ABCDEF',
+            assignedIp: null,
+            serverEndpoint: null,
+            allowedIps: [],
+            connectedSince: null,
+            bytesReceived: 0,
+            bytesSent: 0,
+            lastError: null,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+
+    render(
+      <AgentStatusCard
+        accessToken="jwt-token"
+        userRole={RoleName.CLIENT}
+        gateways={[]}
+        lang="en"
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/agent pairing token/i)).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText(/agent pairing token/i), {
+      target: { value: 'saved-tok' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /submit pairing token/i }));
+
+    expect(await screen.findByText('Ready to Connect VPN')).toBeInTheDocument();
+    expect(screen.getByLabelText(/vpn provider/i)).toHaveTextContent(/no vpn gateways available/i);
+    expect(screen.getByRole('button', { name: /connect vpn/i })).toBeDisabled();
+    expect(screen.getByText(/connect to view policy-permitted subnets/i)).toBeInTheDocument();
+    expect(screen.queryByText('10.20.0.0/16')).not.toBeInTheDocument();
+
+    // Even if gateways become empty while connected, Disconnect must remain usable
+    cleanup();
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            status: 'ok',
+            service: 'mango-agent-windows',
+            version: '2.1.0',
+            tunnelActive: true,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            state: 'connected',
+            version: '2.1.0',
+            publicKey: 'PUBKEY1234567890ABCDEF',
+            assignedIp: '10.13.13.5',
+            serverEndpoint: 'vpn.mango.lab:51820',
+            allowedIps: ['10.30.1.0/24'],
+            connectedSince: '2026-12-01T02:00:00Z',
+            bytesReceived: 100,
+            bytesSent: 200,
+            lastError: null,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+
+    render(
+      <AgentStatusCard
+        accessToken="jwt-token"
+        userRole={RoleName.CLIENT}
+        gateways={[]}
+        lang="en"
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/agent pairing token/i)).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText(/agent pairing token/i), {
+      target: { value: 'saved-tok' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /submit pairing token/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /disconnect/i })).toBeEnabled();
+    });
   });
 });

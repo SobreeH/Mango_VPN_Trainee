@@ -25,6 +25,7 @@ import QRCode from 'qrcode';
 import { RoleName, type AuthTokensResponse, type AuthUserDto, type LoginResponse } from '@mango/shared';
 import { loginUser, logoutUser, verifyOtpCode, type AuthRefreshContext } from './api/auth';
 import { AgentStatusCard } from './components/AgentStatusCard';
+import { fetchAvailableGateways } from './api/agent';
 import { BrandLogo } from './components/BrandLogo';
 import { DEFAULT_API_URL, fetchAvailableAgentVersions, fetchUsers, fetchDevices, fetchSessions } from './lib/adminApi';
 import { ToastProvider } from './components/Toast';
@@ -282,17 +283,20 @@ function AppPortal({ initialSession = null, apiBaseUrl = DEFAULT_API_URL }: AppP
       : undefined;
 
   const isAdmin = step.kind === 'authenticated' && step.session.user.role === RoleName.ADMIN;
-  const isStaffHelpOpen =
-    step.kind === 'authenticated' &&
-    step.session.user.role === RoleName.STAFF &&
-    clientTab === 'help';
   const currentToken = step.kind === 'authenticated' ? step.session.accessToken : '';
   const [copiedChecksumId, setCopiedChecksumId] = useState<string | null>(null);
 
-  const staffAgentVersionsQuery = useQuery({
+  const agentVersionsQuery = useQuery({
     queryKey: ['vpn-agent-versions', apiBaseUrl],
     queryFn: () => fetchAvailableAgentVersions(apiBaseUrl, currentToken, authContext),
-    enabled: isStaffHelpOpen && Boolean(currentToken),
+    enabled: step.kind === 'authenticated' && Boolean(currentToken),
+    staleTime: 30000,
+  });
+
+  const vpnGatewaysQuery = useQuery({
+    queryKey: ['vpn-gateways', apiBaseUrl],
+    queryFn: () => fetchAvailableGateways(currentToken, authContext),
+    enabled: step.kind === 'authenticated' && Boolean(currentToken),
     staleTime: 30000,
   });
 
@@ -646,6 +650,10 @@ function AppPortal({ initialSession = null, apiBaseUrl = DEFAULT_API_URL }: AppP
                     userRole={step.session.user.role}
                     username={step.session.user.username}
                     auth={authContext}
+                    gateways={vpnGatewaysQuery.data?.items}
+                    gatewaysLoading={vpnGatewaysQuery.isLoading}
+                    agentVersions={agentVersionsQuery.data?.items}
+                    apiBaseUrl={apiBaseUrl}
                     lang={lang}
                     isDark={isDark}
                   />
@@ -831,6 +839,10 @@ function AppPortal({ initialSession = null, apiBaseUrl = DEFAULT_API_URL }: AppP
                 userRole={step.session.user.role}
                 username={step.session.user.username}
                 auth={authContext}
+                gateways={vpnGatewaysQuery.data?.items}
+                gatewaysLoading={vpnGatewaysQuery.isLoading}
+                agentVersions={agentVersionsQuery.data?.items}
+                apiBaseUrl={apiBaseUrl}
                 lang={lang}
                 isDark={isDark}
               />
@@ -994,6 +1006,10 @@ function AppPortal({ initialSession = null, apiBaseUrl = DEFAULT_API_URL }: AppP
                     userRole={step.session.user.role}
                     username={step.session.user.username}
                     auth={authContext}
+                    gateways={vpnGatewaysQuery.data?.items}
+                    gatewaysLoading={vpnGatewaysQuery.isLoading}
+                    agentVersions={agentVersionsQuery.data?.items}
+                    apiBaseUrl={apiBaseUrl}
                     lang={lang}
                     isDark={isDark}
                   />
@@ -1075,20 +1091,20 @@ function AppPortal({ initialSession = null, apiBaseUrl = DEFAULT_API_URL }: AppP
                       </div>
                     </div>
 
-                    {staffAgentVersionsQuery.isLoading ? (
+                     {agentVersionsQuery.isLoading ? (
                       <p className={`text-xs ${isDark ? 'text-stone-400' : 'text-stone-500'}`}>
                         {lang === 'th' ? 'กำลังโหลดรายการตัวติดตั้ง Agent...' : 'Loading available agent installers...'}
                       </p>
-                    ) : staffAgentVersionsQuery.error ? (
+                     ) : agentVersionsQuery.error ? (
                       <div
                         role="alert"
                         className="rounded-2xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-400"
                       >
-                        {staffAgentVersionsQuery.error instanceof Error
-                          ? staffAgentVersionsQuery.error.message
+                         {agentVersionsQuery.error instanceof Error
+                           ? agentVersionsQuery.error.message
                           : 'Failed to load agent installers'}
                       </div>
-                    ) : (staffAgentVersionsQuery.data?.items.length ?? 0) === 0 ? (
+                     ) : (agentVersionsQuery.data?.items.length ?? 0) === 0 ? (
                       <div className={`rounded-2xl border p-4 text-xs ${isDark ? 'border-white/5 bg-slate-950/60 text-stone-400' : 'border-stone-200 bg-stone-50 text-stone-600'}`}>
                         {lang === 'th'
                           ? 'ยังไม่มีตัวติดตั้ง Agent ที่เผยแพร่ในระบบ กรุณาติดต่อฝ่ายไอที'
@@ -1096,7 +1112,7 @@ function AppPortal({ initialSession = null, apiBaseUrl = DEFAULT_API_URL }: AppP
                       </div>
                     ) : (
                       <div className="space-y-3">
-                        {staffAgentVersionsQuery.data!.items.map((ver) => (
+                         {agentVersionsQuery.data!.items.map((ver) => (
                           <div
                             key={ver.id}
                             className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border ${

@@ -105,6 +105,36 @@ const DEVICE_FINGERPRINT =
   'mock-' + crypto.createHash('sha256').update(HOSTNAME).digest('hex').slice(0, 24);
 const START_TIME = Date.now();
 const DEFAULT_VERSION = '2.0.0';
+const pairChallenges = new Map();
+
+function validPairUrl(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  let parsed;
+  try { parsed = new URL(raw.trim()); } catch { return null; }
+  if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password ||
+      parsed.pathname !== '/' || parsed.search || parsed.hash) return null;
+  if (parsed.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(parsed.hostname.toLowerCase())) return null;
+  return `${parsed.protocol}//${parsed.host}`;
+}
+
+function validNonce(value) {
+  return typeof value === 'string' && value.length >= 8 && value.length <= 128 && /^[A-Za-z0-9_-]+$/.test(value);
+}
+
+function pairHeaders(res) {
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'");
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Cache-Control', 'no-store');
+}
+
+function pairHtml(payload, origin, challenge) {
+  const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  if (payload) {
+    return `<!doctype html><meta charset="utf-8"><title>MANGO VPN Pairing</title><p>Pairing approved. This window will close.</p><script>window.opener&&window.opener.postMessage(${JSON.stringify(payload)},${JSON.stringify(origin)});window.close()</script>`;
+  }
+  return `<!doctype html><meta charset="utf-8"><title>MANGO VPN Pairing</title><style>body{font:16px system-ui;max-width:620px;margin:10vh auto;padding:2rem;background:#111827;color:#e5e7eb}main{background:#1f2937;border-radius:12px;padding:2rem}code{word-break:break-all;color:#93c5fd}button{padding:.7rem 1.2rem;margin:.4rem}</style><main><h1>MANGO VPN Agent</h1><p>Approve this portal connection?</p><p>Origin: <code>${esc(challenge.origin)}</code></p><p>API: <code>${esc(challenge.api)}</code></p><form method="post" action="/pair"><input type="hidden" name="csrf_token" value="${esc(challenge.csrf)}"><button type="submit">Approve</button><button type="button" onclick="window.close()">Cancel</button></form></main>`;
+}
 
 function generateX25519PublicKeyB64() {
   const { publicKey } = crypto.generateKeyPairSync('x25519');
@@ -223,6 +253,59 @@ function sendError(res, statusCode, code, message) {
 }
 
 const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
+  const pathname = url.pathname;
+
+  // Pairing is a browser navigation, not a CORS API. Keep it outside the JSON
+  // CORS/preflight gate so the approval page never receives ACAO.
+  if (pathname === '/pair') {
+    pairHeaders(res);
+    if (req.method === 'GET') {
+      const origin = validPairUrl(url.searchParams.get('origin'));
+      const api = validPairUrl(url.searchParams.get('api') || origin || '');
+      const nonce = url.searchParams.get('nonce');
+      if (!origin || !api || !validNonce(nonce)) {
+        res.writeHead(400, { 'Content-Type': 'text/plain' });
+        res.end('Invalid pairing request');
+        return;
+      }
+      const csrf = crypto.randomBytes(32).toString('base64url');
+      pairChallenges.set(csrf, { origin, api, nonce, expires: Date.now() + 5 * 60 * 1000 });
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(pairHtml(null, origin, { origin, api, nonce, csrf }));
+      return;
+    }
+    if (req.method === 'POST') {
+      let body = '';
+      req.on('data', (chunk) => { body += chunk; });
+      req.on('end', () => {
+        const form = new URLSearchParams(body);
+        const csrf = form.get('csrf_token') || '';
+        const challenge = pairChallenges.get(csrf);
+        pairChallenges.delete(csrf);
+        if (!challenge || Date.now() > challenge.expires) {
+          res.writeHead(400, { 'Content-Type': 'text/plain' });
+          res.end('Invalid or expired pairing request');
+          return;
+        }
+        if (!ALLOWED_ORIGINS.includes(challenge.origin)) ALLOWED_ORIGINS.push(challenge.origin);
+        const payload = {
+          type: 'mango-agent-paired',
+          pairingToken: PAIRING_TOKEN,
+          nonce: challenge.nonce,
+          version: agentState.version,
+          platform: PLATFORM,
+        };
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end(pairHtml(payload, challenge.origin));
+      });
+      return;
+    }
+    res.writeHead(405);
+    res.end();
+    return;
+  }
+
   const origin = req.headers.origin;
   if (origin) {
     if (!isOriginAllowed(origin)) {
@@ -240,9 +323,6 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  const url = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
-  const pathname = url.pathname;
-
   try {
     if (req.method === 'GET' && pathname === '/health') {
       const uptimeSeconds = Math.floor((Date.now() - START_TIME) / 1000);
@@ -253,6 +333,9 @@ const server = http.createServer(async (req, res) => {
         uptimeSeconds,
         tunnelActive: agentState.state === 'connected',
         supportsDevUserHint: true,
+        platform: PLATFORM,
+        supportsInteractivePairing: true,
+        configLocked: false,
       });
     }
 

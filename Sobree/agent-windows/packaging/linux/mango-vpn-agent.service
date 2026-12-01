@@ -1,0 +1,15 @@
+[Unit]
+Description=MANGO VPN Zero-Trust Endpoint Agent
+Documentation=https://github.com/SobreeH/Mango_VPN_Trainee
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/local/bin/mango-agent run
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
