@@ -7,7 +7,12 @@ import (
 	"net/http"
 )
 
-func runAgent(addr string, handler http.Handler) error {
+func runAgent(addr string, agent *Agent) error {
 	log.Printf("MANGO Windows Agent listening on %s", addr)
-	return http.ListenAndServe(addr, handler)
+	closeTray, err := startTrayIPC(agent)
+	if err != nil {
+		return err
+	}
+	defer closeTray()
+	return http.ListenAndServe(addr, agent)
 }
