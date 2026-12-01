@@ -39,14 +39,6 @@ services:
       WG_PRIVATE_KEY: ${WG_PRIVATE_KEY:?Set WG_PRIVATE_KEY}
     ports:
       - "${WG_LISTEN_PORT:-51820}:51820/udp"
-    entrypoint: ["/bin/sh", "-c"]
-    command: >-
-      set -eu;
-      nft list table inet mango_vpn >/dev/null 2>&1 ||
-        nft add table inet mango_vpn;
-      nft list chain inet mango_vpn forward >/dev/null 2>&1 ||
-        nft add chain inet mango_vpn forward '{ type filter hook forward priority 0 ; policy drop ; }';
-      exec /usr/local/bin/vpn-daemon
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:50051/health >/dev/null || exit 1"]
       interval: 10s
