@@ -10,7 +10,7 @@ Track A is the fastest way to learn the portal. It needs **no Docker**. Three lo
 
 - **Embedded PostgreSQL 16** via `npm run db:start`, listening on `127.0.0.1:15432`. Data lives in `.local/postgres`.
 - **Mock VPN Gateway Daemon** via `npm run mock:daemon`, a dev-only simulator of the gateway API on `http://127.0.0.1:50051`. It prints `[DEV MOCK DAEMON – no wg/nftables enforcement]`.
-- **Mock Local Agent** via `npm run mock:agent`, on `http://127.0.0.1:47821`. It runs on Windows or Linux and detects your OS for its platform value.
+- **Mock Local Agent** via `npm run mock:agent`, on `http://127.0.0.1:47821`. It is a dev-only simulator. It reports platform `windows-x64` by default, which matches the real Windows agent. Set `AGENT_PLATFORM` to override it.
 
 Connect, policy creation, and device or session revocation call the gateway at `127.0.0.1:50051`. Running `npm run mock:daemon` prevents `502 Bad Gateway` responses without Docker. It proves the API and UI flow, **not** real network enforcement. The mock agent simulates the loopback contract and the connected display; it does **not** install a WireGuard tunnel or carry real traffic.
 
@@ -111,7 +111,7 @@ npm run mock:daemon
 npm run mock:agent
 ```
 
-**What you should see:** A startup box headed `MANGO VPN - Local Windows Agent Simulator (v2)`, with address `http://127.0.0.1:47821`. Find `PairingToken:` and copy the complete value. Leave this terminal running. The mock picks a fresh token on each start unless you configure one. The banner name is historical: the simulator also runs on Linux, and its platform value follows your OS (`linux-x64` on Linux, `windows-x64` on Windows).
+**What you should see:** A startup box headed `MANGO VPN - Local Windows Agent Simulator (v2)`, with address `http://127.0.0.1:47821`, its version (`2.0.0` by default), and its platform. Leave this terminal running. The portal pairs with the mock through **Pair Agent (One Click)**, so you do not copy a token. The mock still prints a `PairingToken:` line for the advanced token form. The banner name is historical.
 
 **Terminal 4: Control Plane API**
 
@@ -128,6 +128,19 @@ npm run dev:portal
 ```
 
 **What you should see:** Vite prints `http://localhost:3000/`. Open that address in your browser. All roles (`ADMIN`, `STAFF`, `CLIENT`) sign in through this single portal URL.
+
+### Optional: test the installer download and the update prompt
+
+Users get the agent from the portal's `/downloads/` folder. In Track A, Vite serves `Rain/portal/public/` at the site root, so the installer goes there.
+
+1. Build an installer with `scripts/package-agent.sh --version 2.0.0 --out dist/agent-packages` (see [chapter 03, C1.5](03-track-c-cloud-deployment.md#c15-install-the-windows-agent-on-your-pc-and-connect-over-the-internet)). Copy `mango-agent-setup-2.0.0.exe` into `Rain/portal/public/downloads/`. The file is then at `http://localhost:3000/downloads/mango-agent-setup-2.0.0.exe`.
+2. Start the mock as an older agent. In Bash: `AGENT_VERSION=1.9.0 npm run mock:agent`. In PowerShell: `$env:AGENT_VERSION="1.9.0"; npm run mock:agent`.
+3. Sign in as ADMIN and open **Agent Versions**. Publish version `2.0.0` with Platform `windows-x64`, the Download URL above, and the SHA-256 from `SHA256SUMS.txt`. Leave **Required** unticked, then click **Publish Version**.
+4. Pair the mock with **Pair Agent (One Click)**. The agent card shows **Agent update available** and a link to the installer.
+5. Tick **Required** on the 2.0.0 row, using **Mark Required** in the version list. The agent card changes to **Agent update required**. Connect attempts from the 1.9.0 mock are rejected with HTTP 426 (`AGENT_VERSION_OUTDATED`).
+6. Stop the mock and restart it without the override: `npm run mock:agent` (version 2.0.0). Pair and connect again.
+
+The mock does not install anything. It only shows the prompt and the rejection. A real Windows upgrade is an in-place install of the new `.exe`; see [chapter 05](05-troubleshooting-and-reference.md#in-place-upgrade-of-the-windows-agent).
 
 ### Shortcut: `npm run dev:demo`
 

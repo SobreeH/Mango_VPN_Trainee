@@ -14,12 +14,14 @@ Welcome! This chapter explains what MANGO VPN does, how a connection moves throu
 
 ## 1. The 60-second big picture
 
-MANGO VPN lets a user sign in with a password and a time-based one-time password (TOTP) from an authenticator app. Users never download a VPN `.conf` file. After sign-in, the portal obtains a **single-use connect ticket that expires after 60 seconds**. A local **client agent** on the user's machine (Windows or Linux) listens at `127.0.0.1:47821`. It generates a fresh Curve25519 keypair in memory, sends its public key to the Control Plane API, and activates WireGuard. The gateway installs that peer and enforces the user's role policies with `nftables`.
+MANGO VPN lets a user sign in with a password and a time-based one-time password (TOTP) from an authenticator app. Users never download a VPN `.conf` file. After sign-in, the portal obtains a **single-use connect ticket that expires after 60 seconds**. A local **client agent** on the user's Windows PC listens at `127.0.0.1:47821`. It generates a fresh Curve25519 keypair in memory, sends its public key to the Control Plane API, and activates WireGuard. The gateway installs that peer and enforces the user's role policies with `nftables`.
 
 The client agent comes in two forms:
 
-- **`Sobree/agent-windows`** (Go): the real agent. On **Windows** it runs `wireguard.exe /installtunnelservice`. On **Linux** it runs `wg-quick up`.
-- **`scripts/mock-agent.js`** (Node.js): a simulator of the same loopback contract for UI work. It does **not** install a tunnel on either OS.
+- **`Sobree/agent-windows`** (Go): the real agent, shipped to users as the installer `mango-agent-setup-<version>.exe`. It runs as the `MangoVpnAgent` Windows service and brings up the tunnel with `wireguard.exe`. A tray app (`mango-agent-tray.exe`) shows its status. See [section 1.5](#15-the-windows-agent-and-tray).
+- **`scripts/mock-agent.js`** (Node.js): a simulator of the same loopback contract for UI work. It does **not** install a tunnel. It is a developer tool only.
+
+There is no end-user client for Linux. Developers who want to run the agent from source can find the notes in [chapter 05](05-troubleshooting-and-reference.md#environment-variable-reference).
 
 ### 1.1 Components
 
@@ -39,7 +41,7 @@ flowchart LR
 | Web Portal | `http://localhost:3000` | Sign-in, TOTP enrollment, VPN controls, and the Admin Governance UI. |
 | Control Plane API | `http://localhost:4000` | Password/TOTP auth, short-lived connect tickets, IP allocation, and gateway coordination. |
 | PostgreSQL 16 | `localhost:15432` (container port `5432`) | Stores users, sessions, policies, devices, and audit history. Track A runs it embedded with `npm run db:start` (data in `.local/postgres`); Tracks B and C run PostgreSQL in Docker. |
-| Local Client Agent | `http://127.0.0.1:47821` | `scripts/mock-agent.js` for UI demos, or the Go `Sobree/agent-windows` for a real WireGuard tunnel. |
+| Local Client Agent | `http://127.0.0.1:47821` | `scripts/mock-agent.js` for UI demos, or the Windows agent (`MangoVpnAgent` service plus tray) for a real WireGuard tunnel. |
 | Gateway Daemon | `http://127.0.0.1:50051` (HTTP); `51820/udp` (WireGuard) | Programs `wg0` and role-based `nftables` rules. Track A simulates it with `npm run mock:daemon` (dev-only; no `wg` or `nftables` enforcement). Tracks B and C run the real `vpn-daemon` container (`mango-b1-vpn-gateway` / `mango-b2-vpn-gateway` in Track B; `vpn-gateway` / `mango-vpn-daemon` in Track C). |
 
 ### 1.2 The v2 connection lifecycle
@@ -57,7 +59,7 @@ flowchart TD
     F --> G["4. Agent creates Curve25519 keypair in memory"]
     G --> H["5. API checks role, allocates IP, programs gateway peer and policies"]
     H --> I{"Agent type"}
-    I -->|Go agent| J["6a. Agent activates WireGuard (wireguard.exe or wg-quick)"]
+    I -->|Windows agent| J["6a. Agent activates WireGuard (wireguard.exe)"]
     I -->|mock-agent.js| K["6b. Mock simulates connected state only"]
 ```
 
@@ -78,7 +80,7 @@ sequenceDiagram
     API->>GW: Add peer and role policies (Bearer DAEMON_SHARED_SECRET)
     GW-->>API: Peer and policies accepted
     API-->>A: Assigned IP and gateway public key and endpoint
-    A->>A: Activate tunnel (Go agent only)
+    A->>A: Activate tunnel (Windows agent; mock-agent.js skips this)
     A-->>P: Connected status
 ```
 
@@ -93,20 +95,52 @@ Key rules that the lifecycle enforces:
 The portal runs at one URL (`http://localhost:3000`) for all roles. In development it needs a way to tell the mock agent which user is signed in, so each user gets an isolated agent state.
 
 - The mock agent reports `supportsDevUserHint: true` from its `GET /health` response.
-- The portal's `AgentStatusCard` sends the `X-Mango-Dev-User` header **only** when the agent reports `supportsDevUserHint: true`. With the real Go agent the hint is never sent.
+- The portal's `AgentStatusCard` sends the `X-Mango-Dev-User` header **only** when the agent reports `supportsDevUserHint: true`. The Windows agent never sends the hint.
 - The mock agent then appends `-<username>` to the device fingerprint, so `admin`, `staff01`, and `client01` each have their own device identity.
-- The Go agent's production CORS allow-list does not include `X-Mango-Dev-User`, and it does not add this suffix. For multi-user tests with the Go agent, set a different `AGENT_DEVICE_FINGERPRINT` per user.
+- The Windows agent's production CORS allow-list does not include `X-Mango-Dev-User`, and it does not add this suffix. A real Windows PC has one device identity per install.
 
 ### 1.4 Why HTTPS matters for remote portals
 
 Browsers apply **Private Network Access (PNA)** rules. A page loaded from a public or remote origin is not allowed to call `127.0.0.1` without a permission handshake. The agent answers PNA preflight requests, but a plain `http://` page served from a remote hostname is still blocked from reaching the loopback agent. This is why local work uses `http://localhost:3000` (which the browser treats as local), [chapter 02](02-track-b-gns3-mock-cloud.md) uses a reusable local Lab Root CA (`https://vpn.mango.lab`, trusted via `/lab-setup/`), and [chapter 03](03-track-c-cloud-deployment.md) covers HTTPS via `<IP>.sslip.io`, custom domains, ACM, or SSH/SSM port forwarding.
+
+### 1.5 The Windows agent and tray
+
+End users never run the agent by hand. They run one installer, `mango-agent-setup-<version>.exe`, which is published from the portal's **Help** tab (or served from `/downloads/`). The installer:
+
+- installs the `MangoVpnAgent` Windows service, which listens on `127.0.0.1:47821` and brings the WireGuard tunnel up and down;
+- installs the tray app, `mango-agent-tray.exe`, and starts it at sign-in through a `Run` registry entry (`MangoVpnAgentTray`) and a Start Menu shortcut (`MANGO VPN\MANGO VPN Tray`);
+- installs WireGuard for Windows if it is missing.
+
+The default install folder is `C:\Program Files\MangoVPN`. The installer asks for the **API URL** (the portal's HTTPS address) on its own page, and saves it in `C:\ProgramData\MangoVPN\config.json`. It also accepts silent-install flags (`/S`, `/API_URL=`, `/ORIGIN=`, `/CA_CERT=`, `/LOCK=1`) for administrators.
+
+**Pairing.** In the portal's agent card, click **Pair Agent (One Click)**. The agent's pairing page opens. Click **Approve**. If the portal origin is new to this agent, tick the confirmation box first. Then click **Connect VPN**. You do not copy a token by hand.
+
+**The tray.** The tray icon's tooltip and menu header show the current state:
+
+| What you see | Meaning |
+|---|---|
+| Tooltip `MANGO VPN v<version> - Connected (<ip>)` | Tunnel is up. The menu shows `Connected: <ip> (<provider>)`. |
+| Tooltip `MANGO VPN v<version> - Disconnected` | Service is running, no tunnel. The menu shows `Status: Disconnected (Ready)`. |
+| Tooltip `MANGO VPN Agent - Service Stopped` | The service is stopped. The menu header reads `(Service Stopped)` and shows `Status: Service not running`. |
+
+The menu has these items:
+
+| Menu item | What it does |
+|---|---|
+| **Open Portal** | Opens the portal in your browser. It is enabled only when the API URL is `http` or `https`. |
+| **Disconnect VPN** | Tears down the tunnel. It talks to the agent over the named pipe `\\.\pipe\MangoVpnAgentTray` and does **not** ask for admin rights. |
+| **Start Agent Service** or **Stop Agent Service** | Starts or stops the `MangoVpnAgent` service. This asks for administrator approval (UAC), because it runs `sc.exe`. |
+| **Stop Service & Exit** | Stops the service (UAC prompt) and closes the tray. |
+| **Close Tray Icon** | Hides the tray icon. The service and tunnel keep running. |
+
+Left-click the tray icon to open the same menu.
 
 ## 2. Which track should I choose?
 
 The full chooser table is on the [tutorial index](../../TUTORIAL.md#which-track-should-i-choose). In short:
 
 - **Track A** (chapter [01](01-track-a-local-dev.md)): Docker-free. Best for learning the portal and Admin CRUD.
-- **Track B** (chapter [02](02-track-b-gns3-mock-cloud.md)): two lean GNS3 mock-cloud PoC labs (Single-EC2 and AWS Split-VPC) using real WireGuard across simulated ISPs and multi-ISP Windows and Linux desktop clients (two ADMIN, two STAFF, and two CLIENT desktops, one Windows and one Linux per role).
+- **Track B** (chapter [02](02-track-b-gns3-mock-cloud.md)): two lean GNS3 mock-cloud PoC labs (Single-EC2 and AWS Split-VPC) using real WireGuard across simulated ISPs and three Windows client desktops, one ADMIN, one STAFF, and one CLIENT, split across two ISPs.
 - **Track C** (chapter [03](03-track-c-cloud-deployment.md)): a single cloud VM (C1) or the managed AWS stack (C2).
 
 ## 3. Phase 1: Check your computer is ready

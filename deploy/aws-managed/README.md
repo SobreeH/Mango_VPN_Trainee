@@ -358,7 +358,16 @@ Routing is path-based. `/api/*` and `/health` go to the API. Everything else goe
 
 ## 8. Connect a VPN client
 
-The Windows agent (`Sobree/agent-windows`) uses the gateway's Elastic IP on UDP `WgListenPort`. The API's `WG_SERVER_ENDPOINT` is set to `<WireGuardGatewayEip>:<WgListenPort>` by the template, and `WG_SERVER_PUBLIC_KEY` comes from `WgServerPublicKey`. Make sure `AllowedWireGuardCidr` covers the client's public IP. The admin signs in, a device is enrolled, and the agent connects with a one-time connect ticket.
+The Windows agent uses the gateway's Elastic IP on UDP `WgListenPort`. The API's `WG_SERVER_ENDPOINT` is set to `<WireGuardGatewayEip>:<WgListenPort>` by the template, and `WG_SERVER_PUBLIC_KEY` comes from `WgServerPublicKey`. Make sure `AllowedWireGuardCidr` covers the client's public IP.
+
+Each user installs the agent from the portal:
+
+1. Build the installer with `scripts/package-agent.sh --version 2.0.0 --out dist/agent-packages`, then copy `mango-agent-setup-2.0.0.exe` into `Rain/portal/public/downloads/` **before** you build the portal image (see [chapter 03, C2.4](../../docs/tutorial/03-track-c-cloud-deployment.md#c24-build-and-push-the-three-images)). The portal serves it at `https://<portal origin>/downloads/`.
+2. As ADMIN, publish the version in **Agent Versions**: Platform `windows-x64`, the Download URL `https://<portal origin>/downloads/mango-agent-setup-2.0.0.exe`, and the SHA-256 from `SHA256SUMS.txt`.
+3. On the PC, run the installer. On the **API URL** page, enter the portal's HTTPS origin.
+4. Sign in, click **Pair Agent (One Click)**, approve the request on the agent's pairing page, and click **Connect VPN**. The pairing token is exchanged automatically.
+
+The tray and the `MangoVpnAgent` service are described in [chapter 00, section 1.5](../../docs/tutorial/00-overview-and-setup.md#15-the-windows-agent-and-tray).
 
 ## Cost and operations notes
 

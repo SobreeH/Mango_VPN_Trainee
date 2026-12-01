@@ -38,15 +38,15 @@ Above the active tab, four KPI cards (**Total Users**, **Devices**, **Active Ses
 
 ## 🎯 Mission 2: Pair the local agent and connect to the VPN
 
-1. Click **VPN Connect** in the sidebar under **VPN & Live Monitoring**. In the agent card, check that the agent is reachable. For the mock, it should say **Agent Reachable (Unpaired)** and show version `v2.0.0`. Paste the copied `PairingToken` (or your chosen Go-agent token) into **Agent Pairing Token** (placeholder **Paste X-Mango-Agent-Token**), then click **Pair Agent**.
+1. Click **VPN Connect** in the sidebar under **VPN & Live Monitoring**. In the agent card, check that the agent is reachable. For the mock, it should say **Agent Reachable (Unpaired)** and show version `v2.0.0`. Click **Pair Agent (One Click)**. The agent's pairing page opens. Click **Approve** there. You do not copy a token. The advanced token form is for troubleshooting only.
 
-   **What you should see:** **Agent Paired & Ready**, `Tunnel State: disconnected`, a **VPN Provider** selector (default `WireGuard (Default)`, with a refresh button for registered gateways), and a **Connect VPN** button. If pairing fails, confirm the token exactly matches the running agent.
+   **What you should see:** **Agent Paired & Ready**, `Tunnel State: disconnected`, a **VPN Provider** selector (default `WireGuard (Default)`, with a refresh button for registered gateways), and a **Connect VPN** button. If pairing fails, check the agent's status in its terminal (mock) or the tray (Windows agent), then see [chapter 05](05-troubleshooting-and-reference.md).
 
-2. Click **Connect VPN**. The portal requests a single-use ticket that is valid for 60 seconds. The agent creates a fresh Curve25519 keypair in memory and presents the ticket and public key to the API. The API allocates the first free IP (normally `10.13.13.2`) and asks the gateway to add the peer and its role policies. With the Go agent, the agent then activates WireGuard. The mock only simulates the agent state.
+2. Click **Connect VPN**. The portal requests a single-use ticket that is valid for 60 seconds. The agent creates a fresh Curve25519 keypair in memory and presents the ticket and public key to the API. The API allocates the first free IP (normally `10.13.13.2`) and asks the gateway to add the peer and its role policies. With the Windows agent, the agent then brings up the tunnel with `wireguard.exe`. The mock only simulates the agent state.
 
    **What you should see (mock demo):** The card turns green as **connected**, with an interactive three-hop **Network Topology** view, **Assigned VPN IP** (`10.13.13.2`), **Active Role** (`ADMIN`), **Protocol Status** (`WireGuard`), live **Data Usage** counters, **Permitted Networks** (click **Technical Details** to see the `Curve25519 Key` and `Protocol`), and a **Disconnect** button.
 
-   For a real tunnel (Tracks B and C), you should also see the `mango0` interface on your host: a WireGuard tunnel service on Windows, or `wg show mango0` on Linux. The mock's displayed state and counters are **not** proof of real WireGuard traffic.
+   For a real tunnel (Tracks B and C), the **WireGuard for Windows** app shows the `mango0` tunnel on your PC, and the tray shows `Connected: <ip> (<provider>)`. The mock's displayed state and counters are **not** proof of real WireGuard traffic.
 
 ---
 
@@ -107,17 +107,17 @@ Click **Gateways** under **Management**.
    | Field | Value |
    |---|---|
    | Version | `2.0.0` |
-   | Platform | `windows-x64` on Windows, or `linux-x64` on Linux (must match your client OS) |
-   | Download URL | `https://downloads.mango.local/mango-agent-2.0.0.exe` |
-   | SHA-256 Checksum | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+   | Platform | `windows-x64` (the only platform the Windows agent installer and the mock report by default) |
+   | Download URL | `http://localhost:3000/downloads/mango-agent-setup-2.0.0.exe` (Track A; see [chapter 01](01-track-a-local-dev.md#optional-test-the-installer-download-and-the-update-prompt)) |
+   | SHA-256 Checksum | the 64-character hash on the `SHA256SUMS.txt` line for the installer |
 
-   **Platform must match your client OS.** Both `Sobree/agent-windows` and `scripts/mock-agent.js` detect the host OS (`windows-x64` on Windows, `linux-x64` on Linux) unless you set `AGENT_PLATFORM`. A version published for the wrong platform will not match. On Linux, use `linux-x64` with a matching URL and checksum.
+   The Download URL must serve the installer you hashed. A wrong checksum makes the installer fail verification.
 
-2. Check **Minimum required version**, then click **Publish Version**.
+2. Leave **Required** unticked, then click **Publish Version**.
 
-   **What you should see:** Version `2.0.0` appears as Active and Required. The URL is a sample registration value, not a real download location.
+   **What you should see:** Version `2.0.0` appears as Active. It is **Required** only if you tick the box.
 
-3. **Optional enforcement test (careful):** Disconnect the VPN if connected. Publish version `2.1.0` for your platform with a valid URL and a 64-hex checksum, and check **Minimum required version**. On the agent card, click **Connect VPN** again.
+3. **Optional enforcement test (careful):** Disconnect the VPN if connected. Publish version `2.1.0` with a valid URL and a 64-hex checksum, tick **Required**, and publish. On the agent card, click **Connect VPN** again.
 
    **What you should see:** The API rejects the agent's `2.0.0` version with HTTP `426` and `AGENT_VERSION_OUTDATED`. In **Agent Versions**, click **Mark Optional** on `2.1.0`, and the `2.0.0` agent can connect again. Alternatively, **Deactivate** on the `2.1.0` record blocks that exact version. Do not deactivate `2.0.0` by mistake.
 
@@ -165,15 +165,15 @@ You can test every role on the single portal URL (`http://localhost:3000`) by si
    npm run mock:agent
    ```
 
-   **What you should see:** A new mock startup box with a new `PairingToken:`. Pair with that token. If you revoked `mock-device-02` earlier, choose another unused fingerprint. Clear the variable afterwards with `Remove-Item Env:AGENT_DEVICE_FINGERPRINT` (PowerShell) or `unset AGENT_DEVICE_FINGERPRINT` (Bash).
+   **What you should see:** A new mock startup box. Click **Pair Agent (One Click)** in the portal and approve. If you revoked `mock-device-02` earlier, choose another unused fingerprint. Clear the variable afterwards with `Remove-Item Env:AGENT_DEVICE_FINGERPRINT` (PowerShell) or `unset AGENT_DEVICE_FINGERPRINT` (Bash).
 
-   **Per-user fingerprint isolation (mock agent):** `scripts/mock-agent.js` builds the fingerprint from the base value (`AGENT_DEVICE_FINGERPRINT`, or a hash of the hostname) and **appends `-<username>`** when the portal sends `X-Mango-Dev-User`. Each of `admin`, `staff01`, and `client01` therefore gets its own agent state and device identity. The Go agent does **not** add this suffix. With the Go agent, set a different `AGENT_DEVICE_FINGERPRINT` per user instead (see step 4).
+   **Per-user fingerprint isolation (mock agent):** `scripts/mock-agent.js` builds the fingerprint from the base value (`AGENT_DEVICE_FINGERPRINT`, or a hash of the hostname) and **appends `-<username>`** when the portal sends `X-Mango-Dev-User`. Each of `admin`, `staff01`, and `client01` therefore gets its own agent state and device identity. The Windows agent does **not** add this suffix. On real PCs, each install has its own identity, so use one PC or VM per user.
 
 3. Before switching users, disconnect the local agent if it still shows connected. Click **Log Out**, then sign in as `staff01` with `StaffTestPass#2026`. The first sign-in for `staff01` enrolls its own TOTP: scan its QR code (or enter its Base32 key), type the current **6-Digit Code**, and click **Verify**.
 
    **What you should see:** The Staff sidebar dashboard showing `staff01 · STAFF`, with three tabs: **Connection**, **Profile & Security**, and **Help**. Staff users do not see the **Admin Governance** tabs. Click **Help** to confirm the **Download MANGO Agent Installer** card loads active releases from `GET /api/vpn/agent-versions`, including the `2.0.0` release from Mission 3, with its SHA-256 copy button and download link. If you sign in as `client01`, you see a focused **CLIENT PORTAL** with only the VPN connection card.
 
-4. With the **mock agent**, `staff01` already gets its own fingerprint suffix (`-staff01`), and the pairing token persists in `localStorage`. You may only need to click **Connect VPN**, or pair again if you restarted the mock. To test with an explicit fingerprint instead (or with the **Go agent**, which adds no suffix), set `AGENT_DEVICE_FINGERPRINT` before restarting the agent:
+4. With the **mock agent**, `staff01` already gets its own fingerprint suffix (`-staff01`). You may only need to click **Connect VPN**, or click **Pair Agent (One Click)** again if you restarted the mock. To test with an explicit fingerprint instead, set `AGENT_DEVICE_FINGERPRINT` before restarting the mock:
 
    **Windows (PowerShell):**
 
@@ -189,7 +189,7 @@ You can test every role on the single portal URL (`http://localhost:3000`) by si
    npm run mock:agent
    ```
 
-   Paste the newly printed token, click **Pair Agent**, then click **Connect VPN**. With the **Go agent**, set `AGENT_DEVICE_FINGERPRINT` the same way before `go run .` (`$env:...` in an Administrator PowerShell, or `export` before `sudo -E go run .`).
+   Click **Pair Agent (One Click)**, then click **Connect VPN**.
 
    **What you should see:** `staff01` connects as `STAFF`. Because Mission 3 created an `ALLOW` policy for `STAFF`, **Permitted Networks** includes `10.20.0.0/16`. It may list other allowed networks depending on the policy data. The Admin Governance tabs stay hidden. The fingerprint must differ from the one used for `admin`.
 
@@ -214,11 +214,11 @@ The commands in this table are the ones the Track B and C guides use. The `docke
 
 **What you should see:** `wg show` lists interface `wg0`, the listening port, and a peer with its public key and allowed IPs. The `nft` command prints the `inet mango_vpn` table and its forwarding rules. These commands show gateway configuration. A mock session still does not establish a real client tunnel or prove that traffic flows.
 
-On Linux with a real Go tunnel, you can also inspect the client side with `sudo wg show mango0`. On Windows, use the WireGuard for Windows app to view the `mango0` tunnel.
+On a Windows PC with a real tunnel, use the WireGuard for Windows app to view the `mango0` tunnel.
 
 ### 5.2 Probe the local agent
 
-Replace `<your-pairing-token>` with the token printed by the mock, or the value you set for the Go agent. A wrong or stale token returns `401`.
+This probe is for developers. Replace `<your-pairing-token>` with the `PairingToken:` line printed by the mock. The installed Windows agent does not print a token, so probe `/health` only. A wrong or stale token returns `401`.
 
 **Windows (PowerShell):**
 
