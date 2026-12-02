@@ -111,9 +111,10 @@ export function DevicesTab({ apiBaseUrl, accessToken, auth, lang = 'th', isDark 
 
   const handleCopyFingerprint = async (fingerprint: string) => {
     try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(fingerprint);
+      if (!navigator.clipboard?.writeText) {
+        throw new Error('Clipboard unavailable');
       }
+      await navigator.clipboard.writeText(fingerprint);
       showToast({
         type: 'success',
         title: 'Copied Fingerprint',
@@ -495,7 +496,7 @@ export function DevicesTab({ apiBaseUrl, accessToken, auth, lang = 'th', isDark 
               {lang === 'th' ? ' อย่างถาวรหรือไม่?' : '?'}
             </p>
             <p className={`font-mono text-xs ${t.muted}`}>
-              Fingerprint: {deviceToInspect?.fingerprint ?? deviceToRevoke?.fingerprint}
+              Fingerprint: {deviceToRevoke?.fingerprint}
             </p>
             <p className="text-xs text-rose-400 font-medium pt-1">
               {lang === 'th'

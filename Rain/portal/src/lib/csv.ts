@@ -1,9 +1,15 @@
+const FORMULA_PREFIX_PATTERN = /^[=+\-@\t\r]/;
+
 /**
  * Escapes a single cell value according to RFC 4180 CSV rules.
+ * Values starting with a spreadsheet formula trigger get a leading `'` to prevent CSV injection.
  */
 export function escapeCsv(val: unknown): string {
   if (val === null || val === undefined) return '';
-  const str = typeof val === 'object' ? JSON.stringify(val) : String(val);
+  let str = typeof val === 'object' ? JSON.stringify(val) : String(val);
+  if (FORMULA_PREFIX_PATTERN.test(str)) {
+    str = `'${str}`;
+  }
   if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
     return `"${str.replace(/"/g, '""')}"`;
   }

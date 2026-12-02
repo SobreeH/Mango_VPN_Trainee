@@ -76,6 +76,8 @@ export function fetchAuditLogs(
   if (query.action?.trim()) params.set('action', query.action.trim());
   if (query.targetType?.trim()) params.set('targetType', query.targetType.trim());
   if (query.actorUserId?.trim()) params.set('actorUserId', query.actorUserId.trim());
+  if (query.from?.trim()) params.set('from', query.from.trim());
+  if (query.to?.trim()) params.set('to', query.to.trim());
   if (query.search?.trim()) params.set('search', query.search.trim());
   const qs = params.toString();
   return requestJson<AuditLogListResponse>(

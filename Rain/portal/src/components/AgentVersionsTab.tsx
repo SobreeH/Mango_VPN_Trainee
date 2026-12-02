@@ -142,15 +142,17 @@ export function AgentVersionsTab({ apiBaseUrl, accessToken, auth, lang = 'th', i
             <label htmlFor="agent-platform" className={`block text-xs font-medium ${t.muted}`}>
               {lang === 'th' ? 'แพลตฟอร์ม (Platform)' : 'Platform'}
             </label>
-            <input
+            <select
               id="agent-platform"
               aria-label="Platform"
-              type="text"
               required
               value={platform}
               onChange={(e) => setPlatform(e.target.value)}
               className={`w-full h-10 rounded-xl border px-3.5 text-xs focus:outline-none transition-colors ${t.input}`}
-            />
+            >
+              <option value="windows-x64">windows-x64</option>
+              <option value="linux-x64">linux-x64</option>
+            </select>
           </div>
 
           <div className="space-y-1.5">

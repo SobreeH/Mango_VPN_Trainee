@@ -38,11 +38,16 @@ export function AuditLogsTab({ apiBaseUrl, accessToken, auth, lang = 'th', isDar
   const [actionFilter, setActionFilter] = useState('');
   const [targetTypeFilter, setTargetTypeFilter] = useState('');
   const [searchFilter, setSearchFilter] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [selectedLog, setSelectedLog] = useState<AuditLogDto | null>(null);
 
+  const fromIso = fromDate ? `${fromDate}T00:00:00.000Z` : undefined;
+  const toIso = toDate ? `${toDate}T23:59:59.999Z` : undefined;
+
   const query = useQuery({
-    queryKey: ['audit-logs', apiBaseUrl, page, actionFilter, targetTypeFilter, searchFilter],
+    queryKey: ['audit-logs', apiBaseUrl, page, actionFilter, targetTypeFilter, searchFilter, fromIso, toIso],
     queryFn: () =>
       fetchAuditLogs(
         apiBaseUrl,
@@ -53,6 +58,8 @@ export function AuditLogsTab({ apiBaseUrl, accessToken, auth, lang = 'th', isDar
           action: actionFilter || undefined,
           targetType: targetTypeFilter || undefined,
           search: searchFilter || undefined,
+          from: fromIso,
+          to: toIso,
         },
         auth,
       ),
@@ -131,7 +138,41 @@ export function AuditLogsTab({ apiBaseUrl, accessToken, auth, lang = 'th', isDar
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div>
+            <label htmlFor="audit-from-date" className={`block text-xs font-medium mb-1.5 ${t.muted}`}>
+              {lang === 'th' ? 'ตั้งแต่วันที่' : 'From date'}
+            </label>
+            <input
+              id="audit-from-date"
+              aria-label="From date"
+              type="date"
+              value={fromDate}
+              max={toDate || undefined}
+              onChange={(e) => {
+                setFromDate(e.target.value);
+                setPage(1);
+              }}
+              className={`w-full rounded-xl border px-3.5 py-2 text-xs focus:outline-none transition-colors ${t.input}`}
+            />
+          </div>
+          <div>
+            <label htmlFor="audit-to-date" className={`block text-xs font-medium mb-1.5 ${t.muted}`}>
+              {lang === 'th' ? 'ถึงวันที่' : 'To date'}
+            </label>
+            <input
+              id="audit-to-date"
+              aria-label="To date"
+              type="date"
+              value={toDate}
+              min={fromDate || undefined}
+              onChange={(e) => {
+                setToDate(e.target.value);
+                setPage(1);
+              }}
+              className={`w-full rounded-xl border px-3.5 py-2 text-xs focus:outline-none transition-colors ${t.input}`}
+            />
+          </div>
           <div>
             <label htmlFor="audit-action-filter" className={`block text-xs font-medium mb-1.5 ${t.muted}`}>
               {lang === 'th' ? 'กรองตาม Action' : 'Action filter'}
