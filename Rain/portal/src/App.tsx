@@ -125,7 +125,7 @@ function AppPortal({ initialSession = null, apiBaseUrl = DEFAULT_API_URL }: AppP
     return { kind: 'login' };
   });
   const [activeTab, setActiveTab] = useState<AdminTab>('vpn-connect');
-  const [clientTab, setClientTab] = useState<'connection' | 'profile' | 'help'>('connection');
+  const [customerTab, setCustomerTab] = useState<'connection' | 'profile' | 'help'>('connection');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [otpCode, setOtpCode] = useState('');
@@ -326,7 +326,7 @@ function AppPortal({ initialSession = null, apiBaseUrl = DEFAULT_API_URL }: AppP
   const activeSessions = kpiSessionsQuery.data?.items?.filter((s) => s.status === 'ACTIVE').length ?? 0;
 
   if (step.kind === 'authenticated') {
-    const isClient = step.session.user.role === RoleName.CLIENT;
+    const isCustomer = step.session.user.role === RoleName.CUSTOMER;
 
     return (
       <main className={`min-h-screen p-4 sm:p-6 lg:p-8 relative overflow-hidden transition-colors duration-300 ${
@@ -724,15 +724,15 @@ function AppPortal({ initialSession = null, apiBaseUrl = DEFAULT_API_URL }: AppP
               </div>
             </section>
           </div>
-        ) : isClient ? (
-          /* Client Focused Clean Portal - Simple, 1-Click VPN Access without Clutter */
+        ) : isCustomer ? (
+          /* Customer Focused Clean Portal - Simple, 1-Click VPN Access without Clutter */
           <div className="max-w-5xl mx-auto w-full space-y-6 relative z-10 py-2 sm:py-4">
             {/* Top Navbar */}
             <header className={`rounded-3xl border shadow-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 backdrop-blur-xl transition-colors ${
               isDark ? 'border-slate-800/80 bg-slate-900/90 shadow-black/80' : 'border-slate-200/90 bg-white/95 shadow-stone-200/60'
             }`}>
               {/* Brand & User Role */}
-              <BrandLogo variant="header" isDark={isDark} badgeText="CLIENT PORTAL" />
+              <BrandLogo variant="header" isDark={isDark} badgeText="CUSTOMER PORTAL" />
 
               {/* Utility Controls & Logout */}
               <div className="flex items-center gap-3 flex-wrap">
@@ -820,7 +820,7 @@ function AppPortal({ initialSession = null, apiBaseUrl = DEFAULT_API_URL }: AppP
               </div>
             </header>
 
-            {/* Client Greeting Header */}
+            {/* Customer Greeting Header */}
             <div>
               <h2 className={`text-2xl sm:text-3xl font-extrabold tracking-tight ${isDark ? 'text-stone-100' : 'text-slate-900'}`}>
                 {lang === 'th' ? `ยินดีต้อนรับ, ${step.session.user.username}` : `Welcome, ${step.session.user.username}`}
@@ -828,7 +828,7 @@ function AppPortal({ initialSession = null, apiBaseUrl = DEFAULT_API_URL }: AppP
               <p className={`text-xs font-medium mt-1 ${isDark ? 'text-stone-400' : 'text-stone-500'}`}>
                 {lang === 'th'
                   ? 'ระบบเครือข่ายระยะไกลความปลอดภัยสูง (สิทธิ์การเข้าถึงสำหรับลูกค้า)'
-                  : 'Zero-Trust Secure Remote Access (Client Access Privilege)'}
+                  : 'Zero-Trust Secure Remote Access (Customer Access Privilege)'}
               </p>
             </div>
 
@@ -860,13 +860,13 @@ function AppPortal({ initialSession = null, apiBaseUrl = DEFAULT_API_URL }: AppP
                 <div className={`pb-5 border-b ${isDark ? 'border-slate-800/80' : 'border-slate-200/80'}`}><BrandLogo variant="sidebar" isDark={isDark} /></div>
 
                 {/* Non-Admin Navigation Menu */}
-                <nav role="tablist" aria-label="Client Navigation" className="space-y-2">
+                <nav role="tablist" aria-label="Customer Navigation" className="space-y-2">
                   {[
                     { id: 'connection', labelTh: 'การเชื่อมต่อ', labelEn: 'Connection', icon: Activity },
                     { id: 'profile', labelTh: 'โปรไฟล์และความปลอดภัย', labelEn: 'Profile & Security', icon: ShieldCheck },
                     { id: 'help', labelTh: 'ช่วยเหลือ', labelEn: 'Help', icon: HelpCircle },
                   ].map((item) => {
-                    const isActive = clientTab === item.id;
+                    const isActive = customerTab === item.id;
                     const ItemIcon = item.icon;
                     return (
                       <button
@@ -875,7 +875,7 @@ function AppPortal({ initialSession = null, apiBaseUrl = DEFAULT_API_URL }: AppP
                         role="tab"
                         aria-label={item.labelEn}
                         aria-selected={isActive}
-                        onClick={() => setClientTab(item.id as 'connection' | 'profile' | 'help')}
+                        onClick={() => setCustomerTab(item.id as 'connection' | 'profile' | 'help')}
                         className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-2xl text-xs sm:text-sm transition-all text-left ${
                           isActive
                             ? isDark
@@ -999,7 +999,7 @@ function AppPortal({ initialSession = null, apiBaseUrl = DEFAULT_API_URL }: AppP
               </header>
 
               {/* Tab Views */}
-              {clientTab === 'connection' && (
+              {customerTab === 'connection' && (
                 <div className="w-full">
                   <AgentStatusCard
                     accessToken={step.session.accessToken}
@@ -1016,7 +1016,7 @@ function AppPortal({ initialSession = null, apiBaseUrl = DEFAULT_API_URL }: AppP
                 </div>
               )}
 
-              {clientTab === 'profile' && (
+              {customerTab === 'profile' && (
                 <div className="w-full space-y-6">
                   {/* Profile Card */}
                   <div className={`rounded-3xl border p-6 sm:p-8 space-y-6 shadow-2xl backdrop-blur-xl ${
@@ -1071,7 +1071,7 @@ function AppPortal({ initialSession = null, apiBaseUrl = DEFAULT_API_URL }: AppP
                 </div>
               )}
 
-              {clientTab === 'help' && (
+              {customerTab === 'help' && (
                 <div className="w-full space-y-6">
                   {/* Agent Installer Download Card */}
                   <div className={`rounded-3xl border p-6 sm:p-8 space-y-5 shadow-2xl backdrop-blur-xl ${

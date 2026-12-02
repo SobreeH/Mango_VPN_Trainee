@@ -31,7 +31,7 @@ describe('Portal Admin Audit Logs & Agent Versions (fetch seam)', () => {
     try { window.sessionStorage?.clear?.(); } catch {}
   });
 
-  it('does not render Admin Audit Logs or Agent Versions tabs for STAFF or CLIENT', () => {
+  it('does not render Admin Audit Logs or Agent Versions tabs for STAFF or CUSTOMER', () => {
     renderWithQuery(
       <App
         initialSession={{

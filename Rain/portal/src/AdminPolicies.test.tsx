@@ -31,8 +31,8 @@ describe('Portal Admin Policies Tab (fetch seam)', () => {
     try { window.sessionStorage?.clear?.(); } catch {}
   });
 
-  it('does not render Policies tab for STAFF or CLIENT', () => {
-    for (const role of [RoleName.STAFF, RoleName.CLIENT]) {
+  it('does not render Policies tab for STAFF or CUSTOMER', () => {
+    for (const role of [RoleName.STAFF, RoleName.CUSTOMER]) {
       renderWithQuery(
         <App
           initialSession={{
@@ -274,7 +274,7 @@ describe('Portal Admin Policies Tab (fetch seam)', () => {
       {
         id: 'pol-2',
         name: 'Deny Database Direct',
-        role: RoleName.CLIENT,
+        role: RoleName.CUSTOMER,
         targetCidr: '10.30.0.0/16',
         protocol: PolicyProtocol.TCP,
         portRange: '5432',
@@ -336,13 +336,13 @@ describe('Portal Admin Policies Tab (fetch seam)', () => {
     fireEvent.click(screen.getByLabelText(/Clear search/i));
     expect(screen.getByText('Deny Database Direct')).toBeInTheDocument();
 
-    // Filter by Role: CLIENT
+    // Filter by Role: CUSTOMER
     const roleSelect = screen.getByLabelText(/Role:/i);
-    fireEvent.change(roleSelect, { target: { value: RoleName.CLIENT } });
+    fireEvent.change(roleSelect, { target: { value: RoleName.CUSTOMER } });
     expect(screen.queryByText('Allow Internal Web')).not.toBeInTheDocument();
     expect(screen.getByText('Deny Database Direct')).toBeInTheDocument();
 
-    // Filter by Action: ALLOW (no match for CLIENT + ALLOW)
+    // Filter by Action: ALLOW (no match for CUSTOMER + ALLOW)
     const actionSelect = screen.getByLabelText(/Action:/i);
     fireEvent.change(actionSelect, { target: { value: PolicyAction.ALLOW } });
     expect(screen.getByText(/No policies match your search or filters/i)).toBeInTheDocument();

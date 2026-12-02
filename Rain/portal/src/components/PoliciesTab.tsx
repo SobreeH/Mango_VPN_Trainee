@@ -178,7 +178,7 @@ export function PoliciesTab({ apiBaseUrl, accessToken, auth, lang = 'th', isDark
             >
               <option value={RoleName.ADMIN}>ADMIN</option>
               <option value={RoleName.STAFF}>STAFF</option>
-              <option value={RoleName.CLIENT}>CLIENT</option>
+              <option value={RoleName.CUSTOMER}>CUSTOMER</option>
             </select>
           </div>
 
@@ -332,7 +332,7 @@ export function PoliciesTab({ apiBaseUrl, accessToken, auth, lang = 'th', isDark
                 <option value="ALL">{lang === 'th' ? 'ทุกบทบาท' : 'All Roles'}</option>
                 <option value={RoleName.ADMIN}>ADMIN</option>
                 <option value={RoleName.STAFF}>STAFF</option>
-                <option value={RoleName.CLIENT}>CLIENT</option>
+                <option value={RoleName.CUSTOMER}>CUSTOMER</option>
               </select>
             </div>
 
