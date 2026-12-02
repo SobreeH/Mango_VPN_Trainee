@@ -25,6 +25,28 @@ Track B พิสูจน์เส้นทาง Zero-Trust แบบครบ
 
 > **ขอบเขตแยกกับส่วนที่ใช้ร่วมกัน:** เราเตอร์ MikroTik, switches, Windows VMs, zone targets และฐานข้อมูลเป็นคนละชุดในแต่ละโปรเจกต์ การติดตั้ง Agent, CA trust, บัญชี `staff01`/`client01` และ TOTP ที่ทำใน B1 **ไม่**ติดไป B2 (และกลับกัน) ส่วน Linux host ใช้ `virbr-gns3` (`203.0.113.1/24`), TAP `mango-inet0`, pseudo-ISP NAT และ IP plan `203.0.113.0/24` ร่วมกัน จึงเปิดได้ครั้งละ **หนึ่งโปรเจกต์** เท่านั้น
 
+## 3. เว็บแอปภายในทั้งสามโซนที่ใช้ตรวจสอบ
+
+แต่ละ zone target เป็น Nginx container ที่เสิร์ฟเว็บแอปภายในที่ออกแบบไว้แล้ว ให้ตรวจสอบแล็บด้วยสายตาใน **Microsoft Edge ผ่าน HTTP** โดยใช้ชื่อ DNS ภายใน แต่ละแอปยังตอบ `/health.json` สำหรับการตรวจสอบด้วย CLI แบบเลือกทำ
+
+| URL ภายใน | Address | แอป (ป้าย) | สีหลัก | บทบาทที่เข้าได้ |
+|---|---|---|---|---|
+| `http://admin.internal.mango.lab/` | `10.99.0.10` | Admin Restricted Console (`ADMIN ZONE`) | โทนชมพูเข้ม (Rose) บนพื้นหลังมืด | ADMIN เท่านั้น |
+| `http://staff.internal.mango.lab/` | `10.20.0.10` | Staff Internal Web (`STAFF ZONE`) | โทนเหลืองอำพัน (Amber) บนพื้นหลังมืด | ADMIN และ STAFF |
+| `http://client.internal.mango.lab/` | `10.30.0.10` | Client Shared Portal (`CLIENT ZONE`) | โทนเขียวมรกต (Emerald) บนพื้นหลังมืด | ADMIN, STAFF และ CLIENT |
+
+URL แบบ IP โดยตรง เช่น `http://10.99.0.10/` ให้ผลเหมือนกัน แต่ละหน้ามีการ์ด **Live request diagnostics** ซึ่งแสดง client VPN IP ตามที่ target เห็น ซึ่งก็คือ WireGuard tunnel address ของคุณ (`10.13.13.x`)
+
+เบราว์เซอร์แสดงผลได้สามสถานะ:
+
+| สถานะ | Edge แสดงอะไร | เหตุผล |
+|---|---|---|
+| ก่อนเชื่อม VPN | ทุก URL ของโซนหมดเวลา (`ERR_CONNECTION_TIMED_OUT`) | โซน private เข้าไม่ถึงโดยไม่มี tunnel |
+| หลังเชื่อม VPN และเป็นโซนที่อนุญาต | แอปแสดงผลตามปกติ การ์ด **Live request diagnostics** แสดง `Client VPN IP: 10.13.13.x` | Tunnel ทำงานและ nftables อนุญาตบทบาทนั้น |
+| หลังเชื่อม VPN และเป็นโซนที่ถูกปฏิเสธ | หน้าหมดเวลา (`ERR_CONNECTION_TIMED_OUT`) | นโยบาย nftables ของ gateway ทิ้งแพ็กเก็ตแบบเงียบ จึงไม่มีหน้าปฏิเสธการเข้าถึง |
+
+> **หมายเหตุของ build ปัจจุบัน:** หน้าของ target ยังไม่มีแบนเนอร์ "Connected via Mango VPN", ตัวสลับโซนข้ามโซน หรือหน้า "Not Authorized" โซนที่ถูกปฏิเสธจึงหมดเวลาเสมอ และจะไม่แสดงหน้าปฏิเสธที่ออกแบบไว้ ให้ใช้ **Live request diagnostics** แสดง client VPN IP เป็นหลักฐานว่าเชื่อมต่อสำเร็จ
+
 ---
 
 ## Part B0: เตรียม Linux host และ GNS3 (ทำครั้งเดียว)
@@ -233,6 +255,8 @@ Test-NetConnection 10.30.0.10 -Port 80
 
 ทั้งสามรายการควรได้ `TcpTestSucceeded : False` เพราะ ISP routers ปิดกั้น private RFC1918 destinations ไปทาง WAN ก่อนมี tunnel
 
+จากนั้นเปิด URL ทั้งสามใน Microsoft Edge: `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/` และ `http://client.internal.mango.lab/` ก่อนมี tunnel แต่ละ URL ควรหมดเวลาพร้อม `ERR_CONNECTION_TIMED_OUT`
+
 ### B1.5 Onboard `admin-win11`, enroll TOTP และสร้างผู้ใช้
 
 ที่ VNC console ของ `admin-win11` เปิด PowerShell **as Administrator** เพื่อติดตั้ง Lab Root CA ไปยัง `LocalMachine\Root`:
@@ -274,7 +298,11 @@ sudo tcpdump -ni virbr-gns3 udp port 51820
 
 ควรเห็น UDP ระหว่าง `203.0.113.21`/`203.0.113.22` กับ `203.0.113.10.51820`
 
-ทดสอบ RBAC ในแต่ละ VM ด้วย raw IP, `/health.json`, HTTPS และชื่อ DNS ภายใน `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/`, `http://client.internal.mango.lab/` ใช้เบราว์เซอร์พร้อม PowerShell probes (`Invoke-WebRequest`/`Test-NetConnection`):
+ทดสอบ RBAC ในแต่ละ VM โดยตรวจด้วยเบราว์เซอร์ก่อน แล้วตามด้วยการตรวจด้วย CLI แบบเลือกทำ ทั้งสองแบบอ้างอิงกับตารางด้านล่าง
+
+**การตรวจด้วยเบราว์เซอร์ใน Edge (วิธีหลัก):** เปิด URL เหล่านี้ใน Microsoft Edge ผ่าน HTTP บนแต่ละ VM: `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/` และ `http://client.internal.mango.lab/` โซนที่ได้สิทธิ์จะแสดงแอปเต็มรูปแบบ และการ์ด **Live request diagnostics** จะแสดง `Client VPN IP: 10.13.13.x` ส่วนโซนที่ถูกปฏิเสธจะหมดเวลาพร้อม `ERR_CONNECTION_TIMED_OUT` URL แบบ IP โดยตรง (`http://10.99.0.10/`, `http://10.20.0.10/`, `http://10.30.0.10/`) ให้ผลเหมือนกัน
+
+**การตรวจด้วย CLI (ทางเลือก):** ลูป PowerShell นี้เป็นการตรวจอัตโนมัติแทนการดูด้วยเบราว์เซอร์ ไม่ใช่การทดสอบหลัก ให้รันบนแต่ละ VM:
 
 ```powershell
 foreach ($t in '10.99.0.10','10.20.0.10','10.30.0.10') {
@@ -398,6 +426,8 @@ Test-NetConnection 10.30.0.10 -Port 80
 
 ทุกคำสั่งควรได้ `TcpTestSucceeded : False`
 
+จากนั้นเปิด URL ภายในทั้งสามใน Microsoft Edge: `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/` และ `http://client.internal.mango.lab/` แต่ละ URL ควรหมดเวลาพร้อม `ERR_CONNECTION_TIMED_OUT` จนกว่า tunnel จะทำงาน
+
 ### B2.5 Onboard `admin-win11`, enroll TOTP และสร้างบัญชี
 
 ที่ **B2 `admin-win11`** เปิด PowerShell as Administrator และติดตั้ง CA ใหม่สำหรับโปรเจกต์นี้:
@@ -432,7 +462,11 @@ sudo tcpdump -ni virbr-gns3 udp port 51820
 
 ควรมี 3 peers และ recent handshakes: ISP-A ใช้ endpoint `203.0.113.21:<port>`, ISP-B ใช้ `203.0.113.22:<port>`; tcpdump เห็น UDP ระหว่าง `.21`/`.22` กับ `203.0.113.20.51820` ซึ่งยืนยัน WG EIP ผ่าน `aws-igw` dst-nat ไป `10.50.1.20` แยกจาก ALB HTTPS ที่ `203.0.113.10:443`
 
-ตรวจ RBAC บน B2 Windows VMs ด้วย raw IP, `/health.json`, HTTPS และชื่อ `*.internal.mango.lab` ทั้งในเบราว์เซอร์และ PowerShell `Invoke-WebRequest`/`Test-NetConnection`:
+ตรวจ RBAC บน B2 Windows VMs โดยตรวจด้วยเบราว์เซอร์ก่อน แล้วตามด้วยการตรวจด้วย CLI แบบเลือกทำ ทั้งสองแบบอ้างอิงกับตารางด้านล่าง
+
+**การตรวจด้วยเบราว์เซอร์ใน Edge (วิธีหลัก):** บน B2 Windows VM แต่ละเครื่อง เปิด `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/` และ `http://client.internal.mango.lab/` ใน Microsoft Edge ผ่าน HTTP โซนที่ได้สิทธิ์จะแสดงแอปเต็มรูปแบบ พร้อม `Client VPN IP: 10.13.13.x` ในการ์ด **Live request diagnostics** ส่วนโซนที่ถูกปฏิเสธจะหมดเวลาพร้อม `ERR_CONNECTION_TIMED_OUT` URL แบบ IP โดยตรงให้ผลเหมือนกัน
+
+**การตรวจด้วย CLI (ทางเลือก):** ลูป PowerShell นี้เป็นการตรวจอัตโนมัติแทนการดูด้วยเบราว์เซอร์ ไม่ใช่การทดสอบหลัก ให้รันบนแต่ละ B2 VM:
 
 ```powershell
 foreach ($t in '10.99.0.10','10.20.0.10','10.30.0.10') {

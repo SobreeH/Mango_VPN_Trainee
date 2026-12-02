@@ -52,6 +52,28 @@ The complete technical reference, including every address, script flag, and cont
 > - Generated files in `deploy/gns3/.local/`, such as the lab CA, the lab secrets, and the SSH key.
 > - QEMU base images and seed ISOs in `~/GNS3/images/QEMU/`.
 
+## 3. The three internal web apps you verify
+
+Each zone target is an Nginx container that serves a styled internal web app. Verify the labs visually in **Microsoft Edge over HTTP**, using the internal DNS names. Each app also answers `/health.json` for the optional CLI check.
+
+| Internal URL | Address | App (badge) | Accent | Allowed roles |
+|---|---|---|---|---|
+| `http://admin.internal.mango.lab/` | `10.99.0.10` | Admin Restricted Console (`ADMIN ZONE`) | Rose on a dark background | ADMIN only |
+| `http://staff.internal.mango.lab/` | `10.20.0.10` | Staff Internal Web (`STAFF ZONE`) | Amber on a dark background | ADMIN and STAFF |
+| `http://client.internal.mango.lab/` | `10.30.0.10` | Client Shared Portal (`CLIENT ZONE`) | Emerald on a dark background | ADMIN, STAFF, and CLIENT |
+
+The direct IP URLs, such as `http://10.99.0.10/`, are equivalent. Each page has a **Live request diagnostics** card. It shows the client VPN IP that the target sees, which is your WireGuard tunnel address (`10.13.13.x`).
+
+The browser shows three states:
+
+| State | What Edge shows | Why |
+|---|---|---|
+| Before the VPN connects | Every zone URL times out (`ERR_CONNECTION_TIMED_OUT`). | The private zones are unreachable without the tunnel. |
+| After the VPN connects, allowed zone | The styled app renders. **Live request diagnostics** shows `Client VPN IP: 10.13.13.x`. | The tunnel is up and nftables allows the role. |
+| After the VPN connects, restricted zone | The page times out (`ERR_CONNECTION_TIMED_OUT`). | The gateway's nftables policy drops the packets silently, so there is no refusal page. |
+
+> **Current build note:** The target pages do not yet include a "Connected via Mango VPN" banner, a cross-zone switcher, or a "Not Authorized" screen. A restricted zone therefore times out. It never shows a styled refusal page. Show the client VPN IP in **Live request diagnostics** as your connection proof.
+
 ---
 
 ## Part B0: Shared Linux Host & First-Time GNS3 Setup
@@ -340,6 +362,8 @@ Test-NetConnection 10.30.0.10 -Port 80
 
 **What you should see:** `TcpTestSucceeded : False` for all three. The ISP routers drop traffic to the private RFC 1918 zones until the tunnel is up.
 
+Then open these three URLs in Microsoft Edge: `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/`, and `http://client.internal.mango.lab/`. Before the tunnel exists, each one times out with `ERR_CONNECTION_TIMED_OUT`.
+
 ### B1.5 Onboard `admin-win11`, enroll TOTP, connect, and create `staff01` and `client01`
 
 Open the `admin-win11` VNC console in GNS3 and follow these steps in order.
@@ -412,7 +436,11 @@ sudo tcpdump -ni virbr-gns3 udp port 51820
 
 **What you should see:** UDP packets between `203.0.113.21` or `203.0.113.22` and `203.0.113.10.51820`.
 
-**RBAC matrix.** Test each desktop against the three zones, both by IP and by internal DNS name. Browse to `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/`, and `http://client.internal.mango.lab/`. For a quick check, run this in PowerShell on each desktop:
+**RBAC matrix.** Test each desktop against the three zones. Use the visual check first, and the optional CLI check second. Both are read against the matrix table below.
+
+**Visual check in Edge (primary).** On each desktop, open these URLs in Microsoft Edge over HTTP: `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/`, and `http://client.internal.mango.lab/`. An allowed zone renders its styled app, and **Live request diagnostics** shows your `Client VPN IP: 10.13.13.x`. A denied zone times out with `ERR_CONNECTION_TIMED_OUT`. The direct IP URLs (`http://10.99.0.10/`, `http://10.20.0.10/`, `http://10.30.0.10/`) behave the same way.
+
+**Optional CLI check.** This PowerShell loop is an automated alternative to the browser check, not the main test. Run it on each desktop:
 
 ```powershell
 foreach ($t in '10.99.0.10','10.20.0.10','10.30.0.10') {
@@ -574,6 +602,8 @@ Test-NetConnection 10.30.0.10 -Port 80
 
 **What you should see:** `TcpTestSucceeded : False` for all three.
 
+Then open the three internal URLs in Microsoft Edge: `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/`, and `http://client.internal.mango.lab/`. Each one should time out with `ERR_CONNECTION_TIMED_OUT` until the tunnel is up.
+
 ### B2.5 Onboard Lab 2's `admin-win11`, enroll TOTP, connect, and create `staff01` and `client01`
 
 Open the Lab 2 `admin-win11` VNC console and follow these steps in order. The enrollment is new, because this lab uses its own `rds-postgres`.
@@ -631,7 +661,11 @@ sudo tcpdump -ni virbr-gns3 udp port 51820
 
 **What you should see:** UDP packets between `203.0.113.21` or `203.0.113.22` and `203.0.113.20.51820`. This confirms that the WireGuard EIP works through `aws-igw` dst-nat to `10.50.1.20`, separately from the ALB HTTPS path on `203.0.113.10:443`.
 
-**RBAC matrix.** Test each desktop against the three zones, both by IP and by internal DNS name. Browse to `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/`, and `http://client.internal.mango.lab/`. For a quick check, run this in PowerShell on each Lab 2 desktop:
+**RBAC matrix.** Test each desktop against the three zones. Use the visual check first, and the optional CLI check second. Both are read against the matrix table below.
+
+**Visual check in Edge (primary).** On each Lab 2 desktop, open these URLs in Microsoft Edge over HTTP: `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/`, and `http://client.internal.mango.lab/`. An allowed zone renders its styled app, and **Live request diagnostics** shows your `Client VPN IP: 10.13.13.x`. A denied zone times out with `ERR_CONNECTION_TIMED_OUT`. The direct IP URLs (`http://10.99.0.10/`, `http://10.20.0.10/`, `http://10.30.0.10/`) behave the same way.
+
+**Optional CLI check.** This PowerShell loop is an automated alternative to the browser check, not the main test. Run it on each Lab 2 desktop:
 
 ```powershell
 foreach ($t in '10.99.0.10','10.20.0.10','10.30.0.10') {

@@ -59,6 +59,18 @@ Both ISP routers resolve these names for the client desktops:
 | `staff.internal.mango.lab` | `10.20.0.10` |
 | `client.internal.mango.lab` | `10.30.0.10` |
 
+### Zone web apps
+
+Each zone target is an Nginx container (`mango-gns3-target`, built from `deploy/gns3/images/target/`). On start, `setup-target-node.sh` copies that zone's page from `test-targets/sites/<zone>/index.html` and serves it, with `/health.json`, on ports 80 and 443. The pages are visual internal apps, and you verify them in Microsoft Edge over HTTP.
+
+| Zone (`ZONE`) | Internal URL | Address | Page accent | Allowed roles |
+|---|---|---|---|---|
+| `admin` | `http://admin.internal.mango.lab/` | `10.99.0.10` | Rose ("Admin Restricted Console") | ADMIN |
+| `staff` | `http://staff.internal.mango.lab/` | `10.20.0.10` | Amber ("Staff Internal Web") | ADMIN, STAFF |
+| `client` | `http://client.internal.mango.lab/` | `10.30.0.10` | Emerald ("Client Shared Portal") | ADMIN, STAFF, CLIENT |
+
+Each page shows a **Live request diagnostics** card with the client VPN IP as the target sees it. The `/health.json` response reports the same value as `clientVpnIp`. The current pages have no "Connected via Mango VPN" banner, no cross-zone switcher, and no "Not Authorized" screen. A denied zone times out in the browser.
+
 ### Lab 1 (`--lab b1`, `Mango-VPN-TrackB1-SingleEC2`)
 
 | Node | Address | Role |
@@ -154,6 +166,7 @@ If you pass neither `--start-core` nor `--start-clients`, the script stops the c
   - Lab 1 (`b1`): the script runs `mango-vpc-internet.sh` on `cloud-ec2-server` over SSH with the lab key.
   - Lab 2 (`b2`): the script toggles the MikroTik filter `vpc-internet-egress` on `aws-igw`.
 - **Split-tunnel DNS.** The labs set `WG_DNS=""`, so the agent does not push a DNS server into the tunnel. Desktops keep their own resolver. Only the private zones are routed through WireGuard.
+- **Blocked traffic is silent.** The gateway's `inet mango_vpn` forward chain has the policy `drop`, and every peer gets an explicit per-peer `drop` after its role rules (`Sobree/vpn-daemon/main.go`). A denied connection therefore times out (`ERR_CONNECTION_TIMED_OUT` in Edge) and never gets a refusal page.
 - **Lateral block.** `aws-igw` drops traffic from the private targets (`172.28.0.0/24`, `10.99.0.0/24`, `10.20.0.0/16`, `10.30.0.0/24`) to the VPC (`10.50.0.0/16`). On `cloud-ec2-server`, forwarding to `203.0.113.0/24` and `172.29.0.0/24` is dropped.
 
 ## 7. Repository files and generated artifacts
@@ -194,4 +207,4 @@ For the step-by-step checks, see the tutorial: [Part B1](../tutorial/02-track-b-
 1. The pseudo-ISP answers on `203.0.113.10`, `.21`, and `.22` (`sudo ./deploy/gns3/host-pseudo-isp.sh status`).
 2. Zone targets are unreachable before a tunnel exists.
 3. Each desktop has a WireGuard peer with a recent handshake (`wg show` on the gateway), and the UDP traffic arrives from the ISP addresses.
-4. The RBAC matrix matches the seeded policies, and `nft list table inet mango_vpn` on the gateway shows the same rules.
+4. The RBAC matrix matches the seeded policies, and `nft list table inet mango_vpn` on the gateway shows the same rules. Check it visually first: open the three `*.internal.mango.lab` URLs in Microsoft Edge (see [Zone web apps](#zone-web-apps)). Allowed zones render, and denied zones time out. `/health.json` through PowerShell is the optional automated check.
