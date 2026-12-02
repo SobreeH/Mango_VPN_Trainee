@@ -8,10 +8,10 @@ MANGO VPN removes manual `.conf` file handling for corporate VPN users. Users si
 
 ## 📚 Documentation
 
-- **[🎓 First-Time Beginner Tutorial & Testing Manual (`TUTORIAL.md`)](TUTORIAL.md)** *(หรือฉบับภาษาไทย [TUTORIAL.th.md](TUTORIAL.th.md))*: **Start here if it is your first time**. The index links to the chapter handbook in [`docs/tutorial/`](docs/tutorial/00-overview-and-setup.md): Track A (Docker-free local dev), Track B (GNS3 mock cloud lab), and Track C (single cloud VM or managed AWS stack), plus automatic `.env` generation and click-by-click testing missions.
+- **[🎓 First-Time Beginner Tutorial & Testing Manual (`docs/tutorial/README.md`)](docs/tutorial/README.md)** *(หรือฉบับภาษาไทย [docs/th/tutorial/README.md](docs/th/tutorial/README.md))*: **Start here if it is your first time**. The index links to the chapter handbook in [`docs/tutorial/`](docs/tutorial/00-overview-and-setup.md): Track A (Docker-free local dev), Track B (GNS3 mock cloud lab), and Track C (single cloud VM or managed AWS stack), plus automatic `.env` generation and click-by-click testing missions.
 - **[🤖 AI Development & Project Scoping Guide (`AGENTS.md`)](AGENTS.md)**: **Mandatory reading for all AI coding assistants**: scope rules, cross-boundary collaboration, protected paths, and anti-hallucination guardrails.
-- **[🚀 Quick Start & Environment Readiness Guide (`QUICKSTART.md`)](QUICKSTART.md)**: Tool prerequisites, `.env` setup, port map, first-time setup, interactive walkthrough, debugging, and shipping checklist.
-- **[📊 Project Progress & Ship Tracker (`PROGRESS.md`)](PROGRESS.md)**: Current v2 verification status, completed tickets (`#5`–`#13`), component readiness matrix, and remaining pre-ship action items.
+- **[🚀 Quick Start & Environment Readiness Guide (`docs/quickstart.md`)](docs/quickstart.md)**: Tool prerequisites, `.env` setup, port map, first-time setup, interactive walkthrough, debugging, and shipping checklist.
+- **[📊 Project Progress & Ship Tracker (`docs/progress.md`)](docs/progress.md)**: Current v2 verification status, completed tickets (`#5`–`#13`), component readiness matrix, and remaining pre-ship action items.
 
 ---
 
@@ -131,7 +131,7 @@ Mango_VPN_Trainee/
 
 ## 3. Workflow for Rain
 
-Rain works inside `Rain/` and only reads Sobree's API. **Rain's workflow needs no Docker**: Node.js and Git are enough. `npm run env:init` writes `.env` and its secrets and WireGuard keys, `npm run db:start` runs embedded PostgreSQL 16 (data in `.local/postgres`), `npm run mock:daemon` simulates the gateway daemon, and `npm run mock:agent` simulates the client agent. The `.env` file still needs its `POSTGRES_*`, `DATABASE_URL`, and secret values (see [QUICKSTART.md](QUICKSTART.md)).
+Rain works inside `Rain/` and only reads Sobree's API. **Rain's workflow needs no Docker**: Node.js and Git are enough. `npm run env:init` writes `.env` and its secrets and WireGuard keys, `npm run db:start` runs embedded PostgreSQL 16 (data in `.local/postgres`), `npm run mock:daemon` simulates the gateway daemon, and `npm run mock:agent` simulates the client agent. The `.env` file still needs its `POSTGRES_*`, `DATABASE_URL`, and secret values (see [QUICKSTART.md](docs/quickstart.md)).
 
 The commands below are shown for PowerShell. They are plain `npm run` commands, so they work unchanged in Bash on Linux and macOS.
 
@@ -248,7 +248,7 @@ Run `go vet ./...` and `go test ./...` in each Go module before you push.
 
 ## 6. Configuration
 
-- **Backend and gateway:** copy `.env.example` to `.env` and replace every placeholder secret. The API validates its configuration at startup and refuses to start when a secret is missing or too short. See [QUICKSTART.md](QUICKSTART.md) for the variable reference.
+- **Backend and gateway:** copy `.env.example` to `.env` and replace every placeholder secret. The API validates its configuration at startup and refuses to start when a secret is missing or too short. See [QUICKSTART.md](docs/quickstart.md) for the variable reference.
 - **Portal runtime config:** `Rain/portal/index.html` loads `/env-config.js` before the app. In Docker, `Rain/portal/docker-entrypoint.sh` writes that file from `VITE_API_URL` and `VITE_AGENT_URL` each time the container starts, so changing those values does not require a rebuild. `Rain/portal/src/lib/env.ts` uses `window.__MANGO_ENV__` first, then the build-time `VITE_*` values, then the defaults (`http://localhost:4000` for the API and `http://127.0.0.1:47821` for the agent).
 
 ---

@@ -1,6 +1,6 @@
-> 🌐 **Language / ภาษา**: **English** | [🇹🇭 ภาษาไทย](th/03-track-c-cloud-deployment.md)
+> 🌐 **Language / ภาษา**: **English** | [🇹🇭 ภาษาไทย](../th/tutorial/03-track-c-cloud-deployment.md)
 
-← Previous: [Track B: GNS3 Mock Cloud](02-track-b-gns3-mock-cloud.md) | 📚 [Tutorial Index](../../TUTORIAL.md) | Next: [Testing Playbook](04-testing-playbook.md) →
+← Previous: [Track B: GNS3 Mock Cloud](02-track-b-gns3-mock-cloud.md) | 📚 [Tutorial Index](README.md) | Next: [Testing Playbook](04-testing-playbook.md) →
 
 # ☁️ Track C: Live Cloud Deployment Demo
 
@@ -290,7 +290,7 @@ IP** so it stops billing.
 
 This path deploys `deploy/aws-managed/template.yaml` with CloudFormation. It creates a VPC, a private RDS PostgreSQL 16 instance, Secrets Manager secrets, three ECR repositories (`api`, `portal`, `vpn-daemon`), ECS Fargate services for the API and portal, an internet-facing Application Load Balancer, and an EC2 WireGuard gateway with an Elastic IP. The template installs gateway dependencies and writes `/opt/mango-gateway/start-daemon.sh`, but does **not** start the daemon automatically; you run that script after pushing the daemon image and populating the WireGuard key secret.
 
-The full, command-by-command reference is [`deploy/aws-managed/README.md`](../../deploy/aws-managed/README.md). This chapter walks you through the same steps with checkpoints. Use the README when you need the parameter table, the architecture notes, or the troubleshooting list.
+The full, command-by-command reference is [`deploy/aws-managed/README.md`](../deploy/aws-managed.md). This chapter walks you through the same steps with checkpoints. Use the README when you need the parameter table, the architecture notes, or the troubleshooting list.
 
 ## C2.0 What you will have when you finish
 
@@ -529,4 +529,4 @@ The gateway shows the peer and its allowed IP. A real tunnel exists only when th
 
 The stack bills for the NAT gateway, the ALB, the gateway instance and its Elastic IP, RDS, ECS tasks, ECR storage, and Secrets Manager. Check current prices in the AWS Pricing Calculator.
 
-To tear the stack down, follow [Cleanup and Stack Deletion](../../deploy/aws-managed/README.md#cleanup-and-stack-deletion) in the README. The order matters: scale the services to zero, delete the ECR images (the template does not set `EmptyOnDelete`), then delete the stack. RDS keeps a final snapshot.
+To tear the stack down, follow [Cleanup and Stack Deletion](../deploy/aws-managed.md#cleanup-and-stack-deletion) in the README. The order matters: scale the services to zero, delete the ECR images (the template does not set `EmptyOnDelete`), then delete the stack. RDS keeps a final snapshot.

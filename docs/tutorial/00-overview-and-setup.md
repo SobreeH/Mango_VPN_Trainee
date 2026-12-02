@@ -1,6 +1,6 @@
-> 🌐 **Language / ภาษา**: **English** | [🇹🇭 ภาษาไทย](th/00-overview-and-setup.md)
+> 🌐 **Language / ภาษา**: **English** | [🇹🇭 ภาษาไทย](../th/tutorial/00-overview-and-setup.md)
 
-> 🏠 [Tutorial index](../../TUTORIAL.md) › **00 Overview & Setup** › [01 Track A](01-track-a-local-dev.md) · [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · [04 Testing](04-testing-playbook.md) · [05 Troubleshooting](05-troubleshooting-and-reference.md) · [06 Appendix](06-appendix-local-docker-smoke-test.md)
+> 🏠 [Tutorial index](README.md) › **00 Overview & Setup** › [01 Track A](01-track-a-local-dev.md) · [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · [04 Testing](04-testing-playbook.md) · [05 Troubleshooting](05-troubleshooting-and-reference.md) · [06 Appendix](06-appendix-local-docker-smoke-test.md)
 
 ---
 
@@ -137,7 +137,7 @@ Left-click the tray icon to open the same menu.
 
 ## 2. Which track should I choose?
 
-The full chooser table is on the [tutorial index](../../TUTORIAL.md#which-track-should-i-choose). In short:
+The full chooser table is on the [tutorial index](README.md#which-track-should-i-choose). In short:
 
 - **Track A** (chapter [01](01-track-a-local-dev.md)): Docker-free. Best for learning the portal and Admin CRUD.
 - **Track B** (chapter [02](02-track-b-gns3-mock-cloud.md)): two lean GNS3 mock-cloud PoC labs (Single-EC2 and AWS Split-VPC) using real WireGuard across simulated ISPs and three Windows client desktops, one ADMIN, one STAFF, and one CLIENT, split across two ISPs.
@@ -379,4 +379,4 @@ The complete reference is in [chapter 05](05-troubleshooting-and-reference.md#en
 
 **Next:** [01 Track A: Local Dev (Docker-free)](01-track-a-local-dev.md) →
 
-> 🏠 [Tutorial index](../../TUTORIAL.md) › **00 Overview & Setup** › [01 Track A](01-track-a-local-dev.md) · [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · [04 Testing](04-testing-playbook.md) · [05 Troubleshooting](05-troubleshooting-and-reference.md) · [06 Appendix](06-appendix-local-docker-smoke-test.md)
+> 🏠 [Tutorial index](README.md) › **00 Overview & Setup** › [01 Track A](01-track-a-local-dev.md) · [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · [04 Testing](04-testing-playbook.md) · [05 Troubleshooting](05-troubleshooting-and-reference.md) · [06 Appendix](06-appendix-local-docker-smoke-test.md)

@@ -3,10 +3,10 @@
 คู่มือฉบับนี้รวบรวม **เครื่องมือ, สภาพแวดล้อมการทำงาน (Runtimes) และการตั้งค่าคอนฟิก** ที่จำเป็นสำหรับการรันระบบ MANGO VPN v2 ในเครื่องของคุณ (Local Environment) พร้อมวิธีตรวจสอบความพร้อมของเครื่องก่อนเริ่มใช้งาน
 
 > [!TIP]
-> **เพิ่งเคยรันหรือทดสอบ MANGO VPN เป็นครั้งแรกใช่ไหม?** แนะนำให้อ่านคู่มือฉบับจับมือทำที่อธิบายละเอียดทุกขั้นตอน พร้อมสคริปต์สร้าง `.env` อัตโนมัติและภารกิจทดสอบทีละคลิก: **[🇹🇭 ภาษาไทย (`TUTORIAL.th.md`)](TUTORIAL.th.md)** | **[🇬🇧 English (`TUTORIAL.md`)](TUTORIAL.md)** คู่มือแบบแบ่งบทอยู่ใน [`docs/tutorial/th/`](docs/tutorial/th/00-overview-and-setup.md)
+> **เพิ่งเคยรันหรือทดสอบ MANGO VPN เป็นครั้งแรกใช่ไหม?** แนะนำให้อ่านคู่มือฉบับจับมือทำที่อธิบายละเอียดทุกขั้นตอน พร้อมสคริปต์สร้าง `.env` อัตโนมัติและภารกิจทดสอบทีละคลิก: **[🇹🇭 ภาษาไทย (`TUTORIAL.th.md`)](tutorial/README.md)** | **[🇬🇧 English (`TUTORIAL.md`)](../tutorial/README.md)** คู่มือแบบแบ่งบทอยู่ใน [`docs/tutorial/th/`](tutorial/00-overview-and-setup.md)
 
 > [!IMPORTANT]
-> **หากคุณใช้งาน AI ผู้ช่วย (AI Assistant)?** โปรดสั่งให้ AI ของคุณอ่าน [`AGENTS.md`](AGENTS.md) (หรือ [`AGENTS.th.md`](AGENTS.th.md)) ก่อนเริ่มต้นทำงานใดๆ เสมอ เอกสารดังกล่าวระบุขอบเขตของโปรเจกต์ กฎการทำงานร่วมกันข้ามโฟลเดอร์ (`Rain/`, `Sobree/`, `packages/shared/`) และปราการป้องกันการใส่ Mock หลอก
+> **หากคุณใช้งาน AI ผู้ช่วย (AI Assistant)?** โปรดสั่งให้ AI ของคุณอ่าน [`AGENTS.md`](AGENTS.md) (หรือ [`AGENTS.th.md`](AGENTS.md)) ก่อนเริ่มต้นทำงานใดๆ เสมอ เอกสารดังกล่าวระบุขอบเขตของโปรเจกต์ กฎการทำงานร่วมกันข้ามโฟลเดอร์ (`Rain/`, `Sobree/`, `packages/shared/`) และปราการป้องกันการใส่ Mock หลอก
 
 ---
 
@@ -99,7 +99,7 @@ go version
 
 ## 4. การตั้งค่าตัวแปรสภาพแวดล้อม (`.env`)
 
-การตั้งค่าระบบ Backend และ Gateway ทั้งหมดจะรวมอยู่ที่ไฟล์ `.env` เพียงไฟล์เดียว ณ Root ของโปรเจกต์ โดยมีไฟล์แม่แบบคือ [`.env.example`](.env.example)
+การตั้งค่าระบบ Backend และ Gateway ทั้งหมดจะรวมอยู่ที่ไฟล์ `.env` เพียงไฟล์เดียว ณ Root ของโปรเจกต์ โดยมีไฟล์แม่แบบคือ [`.env.example`](../../.env.example)
 
 ### สร้างอัตโนมัติด้วยคำสั่งเดียว (ข้ามแพลตฟอร์ม)
 
@@ -148,8 +148,8 @@ openssl rand -hex 32      # สำหรับ TOTP_ENCRYPTION_KEY (จะได
 
 หน้าเว็บ Portal จะอ่านค่า URL ของ API และ Agent ในขณะทำงานจริง (Runtime) จาก `window.__MANGO_ENV__`:
 - `Rain/portal/index.html` จะโหลด `/env-config.js` ก่อนชุดโค้ดของแอป
-- ในโหมด Local Vite Dev จะใช้ไฟล์แม่แบบที่ [`Rain/portal/public/env-config.js`](Rain/portal/public/env-config.js)
-- เมื่อรันในคอนเทนเนอร์ สคริปต์ [`Rain/portal/docker-entrypoint.sh`](Rain/portal/docker-entrypoint.sh) จะเขียนทับ `/usr/share/nginx/html/env-config.js` จากค่า `VITE_API_URL` และ `VITE_AGENT_URL` ทุกครั้งที่คอนเทนเนอร์เริ่มทำงาน ทำให้การเปลี่ยนค่าเหล่านี้ไม่จำเป็นต้อง Build Image ใหม่
+- ในโหมด Local Vite Dev จะใช้ไฟล์แม่แบบที่ [`Rain/portal/public/env-config.js`](../../Rain/portal/public/env-config.js)
+- เมื่อรันในคอนเทนเนอร์ สคริปต์ [`Rain/portal/docker-entrypoint.sh`](../../Rain/portal/docker-entrypoint.sh) จะเขียนทับ `/usr/share/nginx/html/env-config.js` จากค่า `VITE_API_URL` และ `VITE_AGENT_URL` ทุกครั้งที่คอนเทนเนอร์เริ่มทำงาน ทำให้การเปลี่ยนค่าเหล่านี้ไม่จำเป็นต้อง Build Image ใหม่
 
 ### การสร้างบัญชีผู้ดูแลระบบคนแรก (Seed Admin)
 
@@ -276,7 +276,7 @@ sudo -E go run .
 
 ### ตัวเลือกเสริม: เป้าหมายทดสอบการบังคับใช้สิทธิ์ของ Track B
 
-เริ่มเป้าหมายเว็บแบบคงที่และหน้า Role Harness บน localhost ขั้นตอนการตั้งค่าและเมทริกซ์สิทธิ์ที่คาดหวังอยู่ใน [`docs/tutorial/th/06-appendix-local-docker-smoke-test.md`](docs/tutorial/th/06-appendix-local-docker-smoke-test.md)
+เริ่มเป้าหมายเว็บแบบคงที่และหน้า Role Harness บน localhost ขั้นตอนการตั้งค่าและเมทริกซ์สิทธิ์ที่คาดหวังอยู่ใน [`docs/tutorial/th/06-appendix-local-docker-smoke-test.md`](tutorial/06-appendix-local-docker-smoke-test.md)
 
 ```bash
 npm run docker:test-targets:up     # postgres, vpn-gateway, เป้าหมาย 3 เครื่อง, target-routes, test-harness
@@ -291,7 +291,7 @@ npm run docker:test-targets:down   # หยุด Test Stack เมื่อท�
 
 ### การรัน Docker Stack ครบชุด
 
-[`Rain/portal/nginx.conf`](Rain/portal/nginx.conf) ให้บริการ SPA บนพอร์ต `3000` พร้อม `Cache-Control: no-store` ที่ `/env-config.js` ให้ Build และเริ่ม Stack ครบชุด ตรวจ Healthcheck ของคอนเทนเนอร์ และ Seed บัญชี `ADMIN` คนแรก:
+[`Rain/portal/nginx.conf`](../../Rain/portal/nginx.conf) ให้บริการ SPA บนพอร์ต `3000` พร้อม `Cache-Control: no-store` ที่ `/env-config.js` ให้ Build และเริ่ม Stack ครบชุด ตรวจ Healthcheck ของคอนเทนเนอร์ และ Seed บัญชี `ADMIN` คนแรก:
 
 ```powershell
 docker compose up -d --build   # rebuild & เริ่ม postgres, vpn-gateway, api, portal

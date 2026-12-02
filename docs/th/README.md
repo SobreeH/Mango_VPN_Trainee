@@ -13,11 +13,11 @@ MANGO VPN ออกแบบมาเพื่อ **"ขจัดความย
 
 ## 📚 เอกสารประกอบโปรเจกต์ (Documentation)
 
-- **[🎓 คู่มือเริ่มต้นใช้งานและทดสอบระบบฉบับจับมือทำ (`TUTORIAL.th.md`)](TUTORIAL.th.md)** *(หรือฉบับภาษาอังกฤษ [TUTORIAL.md](TUTORIAL.md))*:  
-  **แนะนำให้อ่านก่อนหากเริ่มใช้งานครั้งแรก**: สารบัญที่ลิงก์ไปยังคู่มือแบบแบ่งบทใน [`docs/tutorial/th/`](docs/tutorial/th/00-overview-and-setup.md): Track A (พัฒนาในเครื่องแบบไม่ใช้ Docker), Track B (ห้องแล็บ GNS3 จำลองคลาวด์) และ Track C (VM คลาวด์เครื่องเดียวหรือสแตก AWS แบบ Managed) พร้อมการสร้าง `.env` อัตโนมัติและภารกิจทดสอบทีละคลิก
-- **[🤖 คู่มือการพัฒนาด้วย AI และการกำหนดขอบเขต (`AGENTS.th.md`)](AGENTS.th.md)** *(หรือฉบับภาษาอังกฤษ [AGENTS.md](AGENTS.md))*:  
+- **[🎓 คู่มือเริ่มต้นใช้งานและทดสอบระบบฉบับจับมือทำ (`TUTORIAL.th.md`)](tutorial/README.md)** *(หรือฉบับภาษาอังกฤษ [TUTORIAL.md](../tutorial/README.md))*:  
+  **แนะนำให้อ่านก่อนหากเริ่มใช้งานครั้งแรก**: สารบัญที่ลิงก์ไปยังคู่มือแบบแบ่งบทใน [`docs/tutorial/th/`](tutorial/00-overview-and-setup.md): Track A (พัฒนาในเครื่องแบบไม่ใช้ Docker), Track B (ห้องแล็บ GNS3 จำลองคลาวด์) และ Track C (VM คลาวด์เครื่องเดียวหรือสแตก AWS แบบ Managed) พร้อมการสร้าง `.env` อัตโนมัติและภารกิจทดสอบทีละคลิก
+- **[🤖 คู่มือการพัฒนาด้วย AI และการกำหนดขอบเขต (`AGENTS.th.md`)](AGENTS.md)** *(หรือฉบับภาษาอังกฤษ [AGENTS.md](AGENTS.md))*:  
   **เอกสารบังคับอ่านสำหรับ AI ทุกตัว**: อธิบายขอบเขตงาน, การทำงานร่วมกันข้ามโฟลเดอร์ (`Rain/`, `Sobree/`, `packages/shared/`), และปราการป้องกันการทำ Mock หลอก
-- **[🚀 คู่มือเริ่มต้นใช้งานด่วน & เตรียมความพร้อมเครื่องมือ (`QUICKSTART.th.md`)](QUICKSTART.th.md)** *(หรือฉบับภาษาอังกฤษ [QUICKSTART.md](QUICKSTART.md))*:  
+- **[🚀 คู่มือเริ่มต้นใช้งานด่วน & เตรียมความพร้อมเครื่องมือ (`QUICKSTART.th.md`)](quickstart.md)** *(หรือฉบับภาษาอังกฤษ [QUICKSTART.md](../quickstart.md))*:  
   รายการเครื่องมือที่ต้องติดตั้ง, การตั้งค่าตัวแปรใน `.env`, แผนผังพอร์ต และการรันระบบครั้งแรก
 
 ---
@@ -99,7 +99,7 @@ Mango_VPN_Trainee/
 └── package.json                       # Root workspaces configuration
 ```
 
-> **การทดสอบ Track B แบบเลือกใช้ (Role Enforcement):** `docker-compose.test-targets.yml` และ `test-targets/` เพิ่มเป้าหมายเว็บแบบคงที่ 3 เครื่องที่แยกจาก VPN (`10.99.0.10`, `10.20.0.10`, `10.30.0.10`) และหน้า Role Harness บน localhost ที่ `http://localhost:3090` ใช้ตรวจการบังคับใช้กฎ `nftables` ตาม Role ของ `ADMIN`, `STAFF` และ `CLIENT` ดูรายละเอียดได้ที่ [`docs/tutorial/th/06-appendix-local-docker-smoke-test.md`](docs/tutorial/th/06-appendix-local-docker-smoke-test.md)
+> **การทดสอบ Track B แบบเลือกใช้ (Role Enforcement):** `docker-compose.test-targets.yml` และ `test-targets/` เพิ่มเป้าหมายเว็บแบบคงที่ 3 เครื่องที่แยกจาก VPN (`10.99.0.10`, `10.20.0.10`, `10.30.0.10`) และหน้า Role Harness บน localhost ที่ `http://localhost:3090` ใช้ตรวจการบังคับใช้กฎ `nftables` ตาม Role ของ `ADMIN`, `STAFF` และ `CLIENT` ดูรายละเอียดได้ที่ [`docs/tutorial/th/06-appendix-local-docker-smoke-test.md`](tutorial/06-appendix-local-docker-smoke-test.md)
 
 ---
 
@@ -307,7 +307,7 @@ sudo -E go run .
 
 ## 🛡️ 7. การตรวจสอบความปลอดภัยและการรวมโค้ด (CI & Guardrails)
 
-ระบบมี GitHub Actions Workflow ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) คอยตรวจเช็กทุกครั้งที่มีการเปิด PR หรือ Push โค้ด:
+ระบบมี GitHub Actions Workflow ([`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)) คอยตรวจเช็กทุกครั้งที่มีการเปิด PR หรือ Push โค้ด:
 1. **Security Guardrail Scanner (`scripts/check-guardrails.mjs`)**: สแกนห้ามมี Secret ฮาร์ดโค้ด, ห้ามมี Mock หลอกใน Production และห้ามเปิด CORS Wildcard บน Agent
 2. **Type Checking & Build**: รัน `npm run build` ต้องผ่าน 100% ไม่มี Error
 3. **Automated Unit Tests**: รันชุดทดสอบทั้งฝั่ง TypeScript (Vitest) และฝั่ง Go (`go vet`, `go test`)

@@ -1,12 +1,12 @@
-> 🌐 **Language / ภาษา**: [🇬🇧 English](../02-track-b-gns3-mock-cloud.md) | **🇹🇭 ภาษาไทย**
+> 🌐 **Language / ภาษา**: [🇬🇧 English](../../tutorial/02-track-b-gns3-mock-cloud.md) | **🇹🇭 ภาษาไทย**
 
-← ก่อนหน้า: [Track A: รันในเครื่อง (Local Dev)](01-track-a-local-dev.md) | 📚 [สารบัญคู่มือ](../../../TUTORIAL.th.md) | ถัดไป: [Track C: การ Deploy บน Cloud](03-track-c-cloud-deployment.md) →
+← ก่อนหน้า: [Track A: รันในเครื่อง (Local Dev)](01-track-a-local-dev.md) | 📚 [สารบัญคู่มือ](README.md) | ถัดไป: [Track C: การ Deploy บน Cloud](03-track-c-cloud-deployment.md) →
 
 # 🌩️ Track B: ห้องปฏิบัติการ GNS3 Mock Cloud
 
 Track B รันเส้นทางการเข้าถึงระยะไกลของ MANGO VPN บนห้องปฏิบัติการ GNS3 ที่จำลอง ISP สองราย มี Windows Client VM **สามเครื่องเท่านั้น** (`admin-win11`, `client-win11`, `staff-win10`) และ Cloud ส่วนประกอบจริงทำงานในจุดที่สำคัญ ได้แก่ อุโมงค์ WireGuard จริงและนโยบายบทบาทด้วย nftables ห้องปฏิบัติการนี้เป็นต้นแบบแบบกะทัดรัด ไม่มีตัวจำลองไฟร์วอลล์ของผู้ผลิต และไม่มี Stack สำหรับมอนิเตอร์ ผู้ใช้ทุกบทบาทติดตั้ง Agent ด้วย Windows installer จาก Portal แล้วจับคู่ด้วยคลิกเดียว
 
-เอกสารอ้างอิงฉบับเต็ม รวมทุกที่อยู่ IP, แฟล็กของสคริปต์ และชื่อคอนเทนเนอร์ อยู่ที่ [`deploy/gns3/README.md`](../../../deploy/gns3/README.md) บทนี้อธิบายว่า lab พิสูจน์อะไรบ้าง และเดินตามลำดับการทำงาน
+เอกสารอ้างอิงฉบับเต็ม รวมทุกที่อยู่ IP, แฟล็กของสคริปต์ และชื่อคอนเทนเนอร์ อยู่ที่ [`deploy/gns3/README.md`](../../deploy/gns3.md) บทนี้อธิบายว่า lab พิสูจน์อะไรบ้าง และเดินตามลำดับการทำงาน
 
 ## 1. Lab พิสูจน์อะไร
 
@@ -176,4 +176,4 @@ Secret และ key ที่สร้างไว้ยังอยู่ใ�
 
 ---
 
-← ก่อนหน้า: [Track A: รันในเครื่อง (Local Dev)](01-track-a-local-dev.md) | 📚 [สารบัญคู่มือ](../../../TUTORIAL.th.md) | ถัดไป: [Track C: การ Deploy บน Cloud](03-track-c-cloud-deployment.md) →
+← ก่อนหน้า: [Track A: รันในเครื่อง (Local Dev)](01-track-a-local-dev.md) | 📚 [สารบัญคู่มือ](README.md) | ถัดไป: [Track C: การ Deploy บน Cloud](03-track-c-cloud-deployment.md) →

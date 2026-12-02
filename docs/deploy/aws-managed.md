@@ -1,6 +1,6 @@
 # MANGO VPN managed AWS stack (Track C2)
 
-This directory deploys the MANGO VPN control plane to AWS with one CloudFormation template, [`template.yaml`](template.yaml):
+This directory deploys the MANGO VPN control plane to AWS with one CloudFormation template, [`template.yaml`](../../deploy/aws-managed/template.yaml):
 
 - A VPC (`10.50.0.0/16`) with two public and two private subnets across two Availability Zones.
 - A private RDS PostgreSQL 16 instance, encrypted, with a snapshot on deletion.
@@ -362,12 +362,12 @@ The Windows agent uses the gateway's Elastic IP on UDP `WgListenPort`. The API's
 
 Each user installs the agent from the portal:
 
-1. Build the installer with `scripts/package-agent.sh --version 2.0.0 --out dist/agent-packages`, then copy `mango-agent-setup-2.0.0.exe` into `Rain/portal/public/downloads/` **before** you build the portal image (see [chapter 03, C2.4](../../docs/tutorial/03-track-c-cloud-deployment.md#c24-build-and-push-the-three-images)). The portal serves it at `https://<portal origin>/downloads/`.
+1. Build the installer with `scripts/package-agent.sh --version 2.0.0 --out dist/agent-packages`, then copy `mango-agent-setup-2.0.0.exe` into `Rain/portal/public/downloads/` **before** you build the portal image (see [chapter 03, C2.4](../tutorial/03-track-c-cloud-deployment.md#c24-build-and-push-the-three-images)). The portal serves it at `https://<portal origin>/downloads/`.
 2. As ADMIN, publish the version in **Agent Versions**: Platform `windows-x64`, the Download URL `https://<portal origin>/downloads/mango-agent-setup-2.0.0.exe`, and the SHA-256 from `SHA256SUMS.txt`.
 3. On the PC, run the installer. On the **API URL** page, enter the portal's HTTPS origin.
 4. Sign in, click **Pair Agent (One Click)**, approve the request on the agent's pairing page, and click **Connect VPN**. The pairing token is exchanged automatically.
 
-The tray and the `MangoVpnAgent` service are described in [chapter 00, section 1.5](../../docs/tutorial/00-overview-and-setup.md#15-the-windows-agent-and-tray).
+The tray and the `MangoVpnAgent` service are described in [chapter 00, section 1.5](../tutorial/00-overview-and-setup.md#15-the-windows-agent-and-tray).
 
 ## Cost and operations notes
 
@@ -427,6 +427,6 @@ The RDS instance uses `DeletionPolicy: Snapshot`, so CloudFormation takes a fina
 
 ## Related documents
 
-- [`template.yaml`](template.yaml): the source of truth for parameters, resources, outputs, and the gateway UserData.
-- [`parameters.example.json`](parameters.example.json): a starter parameter set.
-- [`docs/tutorial/03-track-c-cloud-deployment.md`](../../docs/tutorial/03-track-c-cloud-deployment.md): the Track C tutorial, including this stack.
+- [`template.yaml`](../../deploy/aws-managed/template.yaml): the source of truth for parameters, resources, outputs, and the gateway UserData.
+- [`parameters.example.json`](../../deploy/aws-managed/parameters.example.json): a starter parameter set.
+- [`docs/tutorial/03-track-c-cloud-deployment.md`](../tutorial/03-track-c-cloud-deployment.md): the Track C tutorial, including this stack.

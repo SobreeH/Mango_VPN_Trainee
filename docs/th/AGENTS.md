@@ -10,7 +10,7 @@
 ในช่วงแรก MANGO VPN เริ่มต้นด้วยการกั้นกำแพงโฟลเดอร์อย่างเข้มงวดระหว่าง (`Rain/` กับ `Sobree/`) เพื่อหลีกเลี่ยงข้อขัดแย้งของโค้ดใน Git (Merge Conflicts) อย่างไรก็ตาม การแยกขาดจากกันอย่างเข้มงวดทำให้ AI ผู้ช่วยพยายามแก้ปัญหาช่องว่างระหว่างรอยต่อด้วยวิธีที่ไม่ถูกต้อง เช่น:
 - สร้าง **Toast แจ้งเตือนความสำเร็จปลอมๆ บนหน้าเว็บ (Fake Client-side Success Toasts)** และเขียน **ข้อมูลจำลองหลอกใน Production (`MOCK_*`)** เมื่อ Route ของ Backend หรือ Auth Hook ยังไม่ได้ต่อสายข้ามโฟลเดอร์
 - ทิ้งโค้ดที่เป็นเพียง **Stub แสดง Log (`log.Printf`, `TODO`)** แทนที่จะเชื่อมต่อ `Sobree/api` เข้ากับ `Sobree/vpn-daemon` จริงๆ หรือติดตั้ง Auth Middleware ให้กับ `Rain/admin`
-- สร้าง DTO ซ้ำซ้อน แทนที่จะอัปเดตไฟล์กลางที่ [`packages/shared/src/contracts.ts`](packages/shared/src/contracts.ts)
+- สร้าง DTO ซ้ำซ้อน แทนที่จะอัปเดตไฟล์กลางที่ [`packages/shared/src/contracts.ts`](../../packages/shared/src/contracts.ts)
 
 ### สิ่งที่เปลี่ยนแปลงไป:
 1. **ผ่อนคลายขอบเขตของ Workspace บน Feature Branch**: ขณะนี้ อนุญาตและสนับสนุนให้ AI ของนักพัฒนาทั้งสองฝ่าย **สามารถแก้ไขไฟล์ข้ามโฟลเดอร์ระหว่าง `Rain/`, `Sobree/` และ `packages/shared/` ได้** บน Feature/Fix Branch เมื่อการเปลี่ยนแปลงนั้นจำเป็นต้องบูรณาการระบบแบบต้นน้ำถึงปลายน้ำ (End-to-End)
@@ -27,14 +27,14 @@ MANGO VPN คือระบบ **Zero-Trust Role-Based WireGuard Remote Access 
 
 | แพ็กเกจ / พาธ | ผู้รับผิดชอบหลัก | เทคโนโลยีที่ใช้ | ขอบเขตความรับผิดชอบ |
 | :--- | :--- | :--- | :--- |
-| [`packages/shared/`](packages/shared/) (`@mango/shared`) | ร่วมกัน (ทั้งสองฝ่าย) | TypeScript | แหล่งอ้างอิงความจริงแห่งเดียว (Single Source of Truth) สำหรับ API Contracts, DTOs และ Enums ทั้งหมด ([`contracts.ts`](packages/shared/src/contracts.ts)) |
-| [`Sobree/api/`](Sobree/api/) (`@mango/api`) | Sobree ⚡ | Node.js, Fastify, Prisma, PostgreSQL 16 | Control Plane API (พอร์ต `:4000`), Prisma/PostgreSQL schema, ระบบ Auth ด้วยรหัสผ่าน + TOTP MFA, หมุนเวียน JWT Session, ตั๋วเชื่อมต่อแบบใช้ครั้งเดียว (Connect Ticket), VPN IPAM แจก IP (`10.13.13.0/24`), นำ `@mango/rain-admin` มา Mount ไว้ใต้ `/api` |
-| [`Rain/admin/`](Rain/admin/) (`@mango/rain-admin`) | Rain 🌧️ | TypeScript, Fastify plugin, Prisma | Endpoints จัดการ CRUD ฝั่งแอดมิน (`/api/users`, `/api/devices`, `/api/sessions`, `/api/policies`, `/api/audit-logs`, `/api/agent-versions`) และตัว Seeder ข้อมูลลงฐานข้อมูล ([`seed.ts`](Rain/admin/src/seed.ts)) |
-| [`Rain/portal/`](Rain/portal/) (`@mango/portal`) | Rain 🌧️ | React 18, Vite, Tailwind CSS, TanStack Query, Zod | หน้าเว็บ Dark-mode Web Portal (พอร์ต `:3000` / `:3001` / `:3002` ผ่าน `npm run dev:portal:all`): หน้า Login พร้อม MFA, แดชบอร์ดตามบทบาทผู้ใช้ (`ADMIN`, `STAFF`, `CLIENT`), UI สั่งต่อ VPN, คอนโซลจัดการสำหรับแอดมิน |
-| [`Sobree/agent-windows/`](Sobree/agent-windows/) | Sobree ⚡ | Go (`golang.org/x/sys/windows/svc`, คอนโซลบน Linux) | Agent ข้ามแพลตฟอร์ม: Windows Service ผ่าน `wireguard.exe` (`windows-x64`) หรือ Linux console ผ่าน `wg-quick` (`linux-x64`); ดักฟังที่ `127.0.0.1:47821` รองรับ Chromium Private Network Access (PNA), สร้างกุญแจ Curve25519 ในแรม, และสั่งเปิดใช้งานอุโมงค์ WireGuard |
-| [`Sobree/vpn-daemon/`](Sobree/vpn-daemon/) | Sobree ⚡ | Go (Linux daemon) | รันบน Linux ทำหน้าที่จัดการ WireGuard (`wg set`) และคุมนโยบายสิทธิ์เครือข่ายด้วย `nftables` ตาม Role, มี HTTP API ที่ยืนยันตัวตนด้วย Bearer บนพอร์ต `:50051` |
-| [`scripts/mock-agent.js`](scripts/mock-agent.js) | ร่วมกัน (เครื่องมือ Dev) | Node.js | สคริปต์จำลอง Agent บน Loopback (`127.0.0.1:47821`) เลียนแบบ `Sobree/agent-windows` เพื่อให้ทดสอบ Frontend ได้โดยไม่ต้องรัน Windows Service หรือมีเคอร์เนล WireGuard จริง; อนุญาต `localhost:3000-3002` สำหรับ `npm run dev:portal:all` |
-| [`scripts/mock-daemon.js`](scripts/mock-daemon.js) | ร่วมกัน (เครื่องมือ Dev) | Node.js | สคริปต์จำลอง Daemon สำหรับ Dev แบบ Loopback (`127.0.0.1:50051`) เลียนแบบ `Sobree/vpn-daemon` โดยไม่บังคับใช้ WireGuard / nftables |
+| [`packages/shared/`](../../packages/shared) (`@mango/shared`) | ร่วมกัน (ทั้งสองฝ่าย) | TypeScript | แหล่งอ้างอิงความจริงแห่งเดียว (Single Source of Truth) สำหรับ API Contracts, DTOs และ Enums ทั้งหมด ([`contracts.ts`](../../packages/shared/src/contracts.ts)) |
+| [`Sobree/api/`](../../Sobree/api) (`@mango/api`) | Sobree ⚡ | Node.js, Fastify, Prisma, PostgreSQL 16 | Control Plane API (พอร์ต `:4000`), Prisma/PostgreSQL schema, ระบบ Auth ด้วยรหัสผ่าน + TOTP MFA, หมุนเวียน JWT Session, ตั๋วเชื่อมต่อแบบใช้ครั้งเดียว (Connect Ticket), VPN IPAM แจก IP (`10.13.13.0/24`), นำ `@mango/rain-admin` มา Mount ไว้ใต้ `/api` |
+| [`Rain/admin/`](../../Rain/admin) (`@mango/rain-admin`) | Rain 🌧️ | TypeScript, Fastify plugin, Prisma | Endpoints จัดการ CRUD ฝั่งแอดมิน (`/api/users`, `/api/devices`, `/api/sessions`, `/api/policies`, `/api/audit-logs`, `/api/agent-versions`) และตัว Seeder ข้อมูลลงฐานข้อมูล ([`seed.ts`](../../Rain/admin/src/seed.ts)) |
+| [`Rain/portal/`](../../Rain/portal) (`@mango/portal`) | Rain 🌧️ | React 18, Vite, Tailwind CSS, TanStack Query, Zod | หน้าเว็บ Dark-mode Web Portal (พอร์ต `:3000` / `:3001` / `:3002` ผ่าน `npm run dev:portal:all`): หน้า Login พร้อม MFA, แดชบอร์ดตามบทบาทผู้ใช้ (`ADMIN`, `STAFF`, `CLIENT`), UI สั่งต่อ VPN, คอนโซลจัดการสำหรับแอดมิน |
+| [`Sobree/agent-windows/`](../../Sobree/agent-windows) | Sobree ⚡ | Go (`golang.org/x/sys/windows/svc`, คอนโซลบน Linux) | Agent ข้ามแพลตฟอร์ม: Windows Service ผ่าน `wireguard.exe` (`windows-x64`) หรือ Linux console ผ่าน `wg-quick` (`linux-x64`); ดักฟังที่ `127.0.0.1:47821` รองรับ Chromium Private Network Access (PNA), สร้างกุญแจ Curve25519 ในแรม, และสั่งเปิดใช้งานอุโมงค์ WireGuard |
+| [`Sobree/vpn-daemon/`](../../Sobree/vpn-daemon) | Sobree ⚡ | Go (Linux daemon) | รันบน Linux ทำหน้าที่จัดการ WireGuard (`wg set`) และคุมนโยบายสิทธิ์เครือข่ายด้วย `nftables` ตาม Role, มี HTTP API ที่ยืนยันตัวตนด้วย Bearer บนพอร์ต `:50051` |
+| [`scripts/mock-agent.js`](../../scripts/mock-agent.js) | ร่วมกัน (เครื่องมือ Dev) | Node.js | สคริปต์จำลอง Agent บน Loopback (`127.0.0.1:47821`) เลียนแบบ `Sobree/agent-windows` เพื่อให้ทดสอบ Frontend ได้โดยไม่ต้องรัน Windows Service หรือมีเคอร์เนล WireGuard จริง; อนุญาต `localhost:3000-3002` สำหรับ `npm run dev:portal:all` |
+| [`scripts/mock-daemon.js`](../../scripts/mock-daemon.js) | ร่วมกัน (เครื่องมือ Dev) | Node.js | สคริปต์จำลอง Daemon สำหรับ Dev แบบ Loopback (`127.0.0.1:50051`) เลียนแบบ `Sobree/vpn-daemon` โดยไม่บังคับใช้ WireGuard / nftables |
 
 ### ขอบเขตสิ่งที่อยู่ในระบบ (In-Scope) เทียบกับ นอกระบบ (Out-of-Scope)
 - **อยู่ในขอบเขต (IN-SCOPE)**:
@@ -58,7 +58,7 @@ MANGO VPN คือระบบ **Zero-Trust Role-Based WireGuard Remote Access 
 - **การอนุญาตแก้ไขข้ามโฟลเดอร์ (เปิดใช้งานแล้ว)**:
   - **AI ของนักพัฒนาฝ่ายใดฝ่ายหนึ่งสามารถแก้ไขไฟล์ใน `packages/shared/`, `Rain/` หรือ `Sobree/` ได้** เมื่อกำลังพัฒนางานหรือแก้ไขบักที่จำเป็นต้องเชื่อมต่อระบบเข้าด้วยกัน
   - *ตัวอย่างที่ 1*: หาก Rain กำลังแก้ไขระบบยืนยันตัวตนใน Route ของ Admin, AI ของ Rain สามารถ Import/นำ Auth Middleware จาก `Sobree/api` มาใช้ต่อ หรือแก้ไข `Sobree/api/src/app.ts` และ `Rain/admin/src/index.ts` ไปพร้อมกันได้
-  - *ตัวอย่างที่ 2*: หาก Sobree แก้ไขรูปแบบ Response ใน `Sobree/api`, AI ของ Sobree ควรจะอัปเดต [`packages/shared/src/contracts.ts`](packages/shared/src/contracts.ts) พร้อมกับอัปเดตโค้ดฝั่งเรียกใช้ใน `Rain/portal` หรือ `Rain/admin` ด้วย เพื่อให้คำสั่ง `npm run build` รันผ่านทั้ง Monorepo
+  - *ตัวอย่างที่ 2*: หาก Sobree แก้ไขรูปแบบ Response ใน `Sobree/api`, AI ของ Sobree ควรจะอัปเดต [`packages/shared/src/contracts.ts`](../../packages/shared/src/contracts.ts) พร้อมกับอัปเดตโค้ดฝั่งเรียกใช้ใน `Rain/portal` หรือ `Rain/admin` ด้วย เพื่อให้คำสั่ง `npm run build` รันผ่านทั้ง Monorepo
 
 ### B. กฎการแตกกิ่ง Git (Branching) และการทำ PR
 1. **ห้าม Commit ลงกิ่ง `main` โดยตรงเด็ดขาด**: ก่อนแก้ไขไฟล์ใดๆ ให้ตรวจสอบ `git status` และ `git branch --show-current` เสมอ หากอยู่ที่กิ่ง `main` ให้สร้างกิ่งใหม่ก่อน:
@@ -103,14 +103,14 @@ AI ผู้ช่วยทุกคนต้องปฏิบัติตา�
 - ต้องโหลด Secret จาก Environment Variables (`.env`) และกำหนดให้โปรแกรมหยุดทำงานทันที (Fail Fast) ตั้งแต่ตอนเริ่มสตาร์ท หากพบว่าค่า Secret ที่จำเป็นขาดหายไป
 
 ### กฎข้อที่ 4: ยึด Contract-First (`@mango/shared`) — ห้ามประกาศ Type ซ้ำซ้อน
-- โครงสร้างข้อมูลใดๆ ที่มีการส่งผ่านระหว่าง `Rain/portal`, `Rain/admin`, `Sobree/api` และ `scripts/mock-agent.js` จะต้องถูกนิยามไว้ใน [`packages/shared/src/contracts.ts`](packages/shared/src/contracts.ts) เท่านั้น
+- โครงสร้างข้อมูลใดๆ ที่มีการส่งผ่านระหว่าง `Rain/portal`, `Rain/admin`, `Sobree/api` และ `scripts/mock-agent.js` จะต้องถูกนิยามไว้ใน [`packages/shared/src/contracts.ts`](../../packages/shared/src/contracts.ts) เท่านั้น
 - ห้ามประกาศ Interface ซ้ำซ้อนใน `Rain/portal/src/App.tsx`, `Rain/portal/src/components/*.tsx` หรือ `Rain/admin/src/*.ts` หากชนิดข้อมูลนั้นมีหรือควรอยู่ใน `@mango/shared`
 
 ### กฎข้อที่ 5: ปรับปรุง `mock-agent.js` ให้สอดคล้องกับ `Sobree/agent-windows` เสมอ
-- เมื่อใดก็ตามที่มีการแก้ไข Loopback Contract บน `127.0.0.1:47821` (`/health`, `/status`, `/connect`, `/disconnect`, Headers ของ PNA/CORS หรือการตรวจสอบ Token) ใน [`Sobree/agent-windows/main.go`](Sobree/agent-windows/main.go) AI **จะต้อง** อัปเดต [`scripts/mock-agent.js`](scripts/mock-agent.js) ภายใน Branch เดียวกันเสมอ เพื่อให้การทดสอบของฝั่ง Frontend แม่นยำถูกต้อง
+- เมื่อใดก็ตามที่มีการแก้ไข Loopback Contract บน `127.0.0.1:47821` (`/health`, `/status`, `/connect`, `/disconnect`, Headers ของ PNA/CORS หรือการตรวจสอบ Token) ใน [`Sobree/agent-windows/main.go`](../../Sobree/agent-windows/main.go) AI **จะต้อง** อัปเดต [`scripts/mock-agent.js`](../../scripts/mock-agent.js) ภายใน Branch เดียวกันเสมอ เพื่อให้การทดสอบของฝั่ง Frontend แม่นยำถูกต้อง
 
 ### กฎข้อที่ 6: ปรับปรุง `mock-daemon.js` ให้สอดคล้องกับ `Sobree/vpn-daemon` เสมอ
-- เมื่อใดก็ตามที่ Daemon HTTP Contract (Routes, Authentication, Validation หรือ JSON ของ Response/Error) ใน [`Sobree/vpn-daemon/main.go`](Sobree/vpn-daemon/main.go) มีการเปลี่ยนแปลง AI **จะต้อง** อัปเดต [`scripts/mock-daemon.js`](scripts/mock-daemon.js) ภายใน Branch เดียวกันเสมอ Mock นี้ใช้สำหรับ Dev เท่านั้นและต้องเป็น Loopback เท่านั้น ห้ามอ้างอิงจาก `docker-compose.yml` หรือ Dockerfiles และห้ามอ้างว่า Mock ทำหน้าที่บังคับใช้ WireGuard/nftables
+- เมื่อใดก็ตามที่ Daemon HTTP Contract (Routes, Authentication, Validation หรือ JSON ของ Response/Error) ใน [`Sobree/vpn-daemon/main.go`](../../Sobree/vpn-daemon/main.go) มีการเปลี่ยนแปลง AI **จะต้อง** อัปเดต [`scripts/mock-daemon.js`](../../scripts/mock-daemon.js) ภายใน Branch เดียวกันเสมอ Mock นี้ใช้สำหรับ Dev เท่านั้นและต้องเป็น Loopback เท่านั้น ห้ามอ้างอิงจาก `docker-compose.yml` หรือ Dockerfiles และห้ามอ้างว่า Mock ทำหน้าที่บังคับใช้ WireGuard/nftables
 
 ---
 

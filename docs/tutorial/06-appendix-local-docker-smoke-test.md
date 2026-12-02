@@ -1,6 +1,6 @@
-> 🌐 **Language / ภาษา**: **English** | [🇹🇭 ภาษาไทย](th/06-appendix-local-docker-smoke-test.md)
+> 🌐 **Language / ภาษา**: **English** | [🇹🇭 ภาษาไทย](../th/tutorial/06-appendix-local-docker-smoke-test.md)
 
-← Previous: [Troubleshooting & Reference](05-troubleshooting-and-reference.md) | 📚 [Tutorial Index](../../TUTORIAL.md) | Next: —
+← Previous: [Troubleshooting & Reference](05-troubleshooting-and-reference.md) | 📚 [Tutorial Index](README.md) | Next: —
 
 # 🧪 Appendix: Local Docker Smoke Test (Single Machine)
 
@@ -319,4 +319,4 @@ Then stop Docker.
 
 ---
 
-← Previous: [Troubleshooting & Reference](05-troubleshooting-and-reference.md) | 📚 [Tutorial Index](../../TUTORIAL.md) | Next: —
+← Previous: [Troubleshooting & Reference](05-troubleshooting-and-reference.md) | 📚 [Tutorial Index](README.md) | Next: —

@@ -62,19 +62,19 @@ The full monorepo builds cleanly, passes all 70 Vitest tests on both `mangovpn_v
 ### High Priority — Dev / Testing / CI Readiness (Resolved)
 
 - [x] **1. Add `Rain/portal/nginx.conf` and fix `docker-entrypoint.sh` line endings (Docker Blocker)**
-  - Added [`Rain/portal/nginx.conf`](Rain/portal/nginx.conf) listening on `:3000` with SPA fallback (`try_files $uri $uri/ /index.html;`) and `Cache-Control: no-store` on `/env-config.js`.
-  - Converted [`Rain/portal/docker-entrypoint.sh`](Rain/portal/docker-entrypoint.sh) from CRLF to LF and added [`.gitattributes`](.gitattributes) (`*.sh text eol=lf`).
+  - Added [`Rain/portal/nginx.conf`](../Rain/portal/nginx.conf) listening on `:3000` with SPA fallback (`try_files $uri $uri/ /index.html;`) and `Cache-Control: no-store` on `/env-config.js`.
+  - Converted [`Rain/portal/docker-entrypoint.sh`](../Rain/portal/docker-entrypoint.sh) from CRLF to LF and added [`.gitattributes`](../.gitattributes) (`*.sh text eol=lf`).
 
 - [x] **2. Align Go version, Prisma deploy, and Windows tests in `.github/workflows/ci.yml`**
   - Updated `go-version` from `'1.23'` to `'1.26'`, added `npx prisma migrate deploy --schema=Sobree/api/prisma/schema.prisma` before `npm test`, and added the `windows-agent-tests` job on `windows-latest`.
 
 - [x] **3. Provision local `.env`, enable root `.env` auto-loading, and reset `mangovpn` DB to v2**
   - Created untracked root `.env` with cryptographic secrets and a Curve25519 keypair, reset `mangovpn` cleanly to the v2 migrations, and seeded `admin`.
-  - Updated [`Sobree/api/src/server.ts`](Sobree/api/src/server.ts) and [`Rain/admin/src/seed.ts`](Rain/admin/src/seed.ts) to fall back to loading the monorepo root `.env` when run via workspace scripts.
-  - Pinned port `3000` in [`Rain/portal/vite.config.ts`](Rain/portal/vite.config.ts), fixed false empty-state rendering on errors across 5 Admin tabs + `priority: 0` coercion in [`PoliciesTab.tsx`](Rain/portal/src/components/PoliciesTab.tsx), aligned env aliases in `Sobree/agent-windows/main.go` / `scripts/mock-agent.js` / `.env.example`, and cleaned up rotated ephemeral keys on reconnect in `Sobree/api/src/modules/vpn/vpn.routes.ts`.
+  - Updated [`Sobree/api/src/server.ts`](../Sobree/api/src/server.ts) and [`Rain/admin/src/seed.ts`](../Rain/admin/src/seed.ts) to fall back to loading the monorepo root `.env` when run via workspace scripts.
+  - Pinned port `3000` in [`Rain/portal/vite.config.ts`](../Rain/portal/vite.config.ts), fixed false empty-state rendering on errors across 5 Admin tabs + `priority: 0` coercion in [`PoliciesTab.tsx`](../Rain/portal/src/components/PoliciesTab.tsx), aligned env aliases in `Sobree/agent-windows/main.go` / `scripts/mock-agent.js` / `.env.example`, and cleaned up rotated ephemeral keys on reconnect in `Sobree/api/src/modules/vpn/vpn.routes.ts`.
 
 - [x] **4. Run and verify the full 4-container Docker Compose stack end-to-end**
-  - Bound `127.0.0.1:${DAEMON_PORT:-50051}:50051` on `vpn-gateway` in [`docker-compose.yml`](docker-compose.yml) so host-run `npm run dev:api` can reach the containerized daemon.
+  - Bound `127.0.0.1:${DAEMON_PORT:-50051}:50051` on `vpn-gateway` in [`docker-compose.yml`](../docker-compose.yml) so host-run `npm run dev:api` can reach the containerized daemon.
   - Verified `docker compose up -d --build` reaches `healthy` across `mango-postgres`, `mango-vpn-gateway`, `mango-api`, and `mango-portal`, and confirmed `/health`, `/env-config.js`, `wg show`, `nft list table inet mango_vpn`, and `POST /api/auth/login`.
 
 ### Deferred — Pre-Production Hardening & Live Cloud/Windows Rollout

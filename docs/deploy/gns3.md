@@ -7,7 +7,7 @@ Two labs share one pseudo-ISP and one set of Windows client desktops:
 | Lab | Flag | What it models |
 |---|---|---|
 | Lab 1 (`Mango-VPN-TrackB1-SingleEC2`) | `--lab b1` | One EC2-style Linux server (`cloud-ec2-server`) that runs the whole control plane in Docker Compose (Postgres, gateway, API, portal, Caddy). |
-| Lab 2 (`Mango-VPN-TrackB2-AWS-VPC`) | `--lab b2` | The managed AWS shape from [`deploy/aws-managed`](../aws-managed/README.md): a VPC, an ALB, a WireGuard gateway EC2 instance, ECS-style API and portal nodes, and an RDS-style Postgres node. |
+| Lab 2 (`Mango-VPN-TrackB2-AWS-VPC`) | `--lab b2` | The managed AWS shape from [`deploy/aws-managed`](aws-managed.md): a VPC, an ALB, a WireGuard gateway EC2 instance, ECS-style API and portal nodes, and an RDS-style Postgres node. |
 
 ## Design
 
@@ -178,7 +178,7 @@ irm http://vpn.mango.lab/lab-setup/setup-windows.ps1 -OutFile setup-windows.ps1
 
 `setup-windows.ps1` installs `lab-ca.crt` into the **LocalMachine\Root** store. With `-InstallAgent` it also downloads the installer from `https://vpn.mango.lab/downloads/` and runs it silently with `/S`. The silent install skips the API URL page, so the wizard is the recommended path. Then run the installer from `https://vpn.mango.lab/downloads/mango-agent-setup-<version>.exe`, and on the **API URL** page enter `https://vpn.mango.lab`.
 
-After install, the tray icon starts and the `MangoVpnAgent` service runs. Sign in to the portal, click **Pair Agent (One Click)**, approve the request on the agent's pairing page, and click **Connect VPN**. The [chapter 00 tray reference](../../docs/tutorial/00-overview-and-setup.md#15-the-windows-agent-and-tray) lists each tray item.
+After install, the tray icon starts and the `MangoVpnAgent` service runs. Sign in to the portal, click **Pair Agent (One Click)**, approve the request on the agent's pairing page, and click **Connect VPN**. The [chapter 00 tray reference](../tutorial/00-overview-and-setup.md#15-the-windows-agent-and-tray) lists each tray item.
 
 If the browser cannot reach `https://vpn.mango.lab`, check the DNS override on the client's ISP router and that the lab server's Caddy container is running.
 

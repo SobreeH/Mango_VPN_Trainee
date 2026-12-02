@@ -1,6 +1,6 @@
-> 🌐 **Language / ภาษา**: [🇬🇧 English](../03-track-c-cloud-deployment.md) | **🇹🇭 ภาษาไทย**
+> 🌐 **Language / ภาษา**: [🇬🇧 English](../../tutorial/03-track-c-cloud-deployment.md) | **🇹🇭 ภาษาไทย**
 
-← ก่อนหน้า: [Track B: GNS3 Mock Cloud](02-track-b-gns3-mock-cloud.md) | 📚 [สารบัญคู่มือ](../../../TUTORIAL.th.md) | ถัดไป: [คู่มือการทดสอบระบบ](04-testing-playbook.md) →
+← ก่อนหน้า: [Track B: GNS3 Mock Cloud](02-track-b-gns3-mock-cloud.md) | 📚 [สารบัญคู่มือ](README.md) | ถัดไป: [คู่มือการทดสอบระบบ](04-testing-playbook.md) →
 
 # ☁️ Track C: เดโมการ Deploy บน Cloud จริง
 
@@ -212,7 +212,7 @@ docker compose -f deploy/cloud-vm/docker-compose.cloud.yml --env-file .env.cloud
 
 ขั้นตอนนี้ Deploy ไฟล์ `deploy/aws-managed/template.yaml` ด้วย CloudFormation โดยจะสร้าง VPC, RDS PostgreSQL 16 แบบ private, Secret ใน Secrets Manager, ECR repository สามตัว (`api`, `portal`, `vpn-daemon`), ECS Fargate services สำหรับ API และ portal, Application Load Balancer แบบเข้าถึงจากอินเทอร์เน็ต และ EC2 WireGuard gateway ที่มี Elastic IP
 
-เอกสารอ้างอิงฉบับเต็มแบบทีละคำสั่งอยู่ที่ [`deploy/aws-managed/README.md`](../../../deploy/aws-managed/README.md) บทนี้เดินตามขั้นตอนเดียวกันพร้อมจุดตรวจสอบ หากต้องการตารางพารามิเตอร์ บันทึกสถาปัตยกรรม หรือรายการแก้ไขปัญหา ให้ดูที่ README
+เอกสารอ้างอิงฉบับเต็มแบบทีละคำสั่งอยู่ที่ [`deploy/aws-managed/README.md`](../../deploy/aws-managed.md) บทนี้เดินตามขั้นตอนเดียวกันพร้อมจุดตรวจสอบ หากต้องการตารางพารามิเตอร์ บันทึกสถาปัตยกรรม หรือรายการแก้ไขปัญหา ให้ดูที่ README
 
 ## C2.0 สิ่งที่คุณจะได้เมื่อทำเสร็จ
 
@@ -388,4 +388,4 @@ Gateway จะแสดง peer และ allowed IP ของมัน อุ�
 
 Stack มีค่าใช้จ่ายจาก NAT gateway, ALB, อินสแตนซ์ gateway กับ Elastic IP, RDS, ECS tasks, พื้นที่ ECR และ Secrets Manager ตรวจสอบราคาปัจจุบันใน AWS Pricing Calculator
 
-หากต้องการรื้อ stack ให้ทำตาม [Cleanup and Stack Deletion](../../../deploy/aws-managed/README.md#cleanup-and-stack-deletion) ใน README ลำดับสำคัญ: ปรับ services เป็นศูนย์ ลบ image ใน ECR (เทมเพลตไม่ได้ตั้ง `EmptyOnDelete`) แล้วจึงลบ stack RDS จะเก็บ snapshot สุดท้ายไว้
+หากต้องการรื้อ stack ให้ทำตาม [Cleanup and Stack Deletion](../../deploy/aws-managed.md#cleanup-and-stack-deletion) ใน README ลำดับสำคัญ: ปรับ services เป็นศูนย์ ลบ image ใน ECR (เทมเพลตไม่ได้ตั้ง `EmptyOnDelete`) แล้วจึงลบ stack RDS จะเก็บ snapshot สุดท้ายไว้
