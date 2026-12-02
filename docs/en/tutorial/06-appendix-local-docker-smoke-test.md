@@ -7,7 +7,7 @@
 This appendix preserves the original **single-machine** smoke test that does not
 need GNS3 or a cloud VM. It is the fastest way to prove the API, portal,
 database, gateway, and a client agent work together on one laptop. For the
-networked labs, see [Track B: GNS3 Mock Cloud Labs (B1 & B2)](02-track-b-gns3-mock-cloud.md) and
+networked labs, see [Track B: GNS3 Mock Cloud Lab](02-track-b-gns3-mock-cloud.md) and
 [Track C: Cloud Deployment](03-track-c-cloud-deployment.md).
 
 There are two options. Choose **one**.

@@ -42,7 +42,7 @@ flowchart LR
 | Control Plane API | `http://localhost:4000` | ยืนยันตัวตนด้วยรหัสผ่าน/TOTP, ออกตั๋วเชื่อมต่ออายุสั้น, จัดสรร IP และประสานงานกับ Gateway |
 | PostgreSQL 16 | `localhost:15432` (พอร์ตในคอนเทนเนอร์ `5432`) | เก็บข้อมูลผู้ใช้ เซสชัน นโยบาย อุปกรณ์ และประวัติการตรวจสอบ Track A รันแบบฝังตัวด้วย `npm run db:start` (ข้อมูลอยู่ที่ `.local/postgres`) ส่วน Track B และ C รัน PostgreSQL ใน Docker |
 | Windows client agent | `http://127.0.0.1:47821` | Windows installer ของ `Sobree/agent-windows` สำหรับผู้ใช้ทุกบทบาท; `scripts/mock-agent.js` ใช้เฉพาะการพัฒนา/ทดสอบใน Track A |
-| Gateway Daemon | `http://127.0.0.1:50051` (HTTP); `51820/udp` (WireGuard) | ตั้งค่า `wg0` และกฎ `nftables` ตามบทบาท Track A จำลองด้วย `npm run mock:daemon` (สำหรับการพัฒนาเท่านั้น ไม่มีการบังคับใช้ `wg` หรือ `nftables`) Track B มีสองโปรเจกต์ GNS3 แยกกัน: B1 (`Mango-VPN-TrackB1-SingleEC2`) ใช้ `mango-b1-vpn-gateway`; B2 (`Mango-VPN-TrackB2-AWS-VPC`) ใช้ `mango-b2-vpn-gateway` ทั้งสองโปรเจกต์มี Windows VMs, routers, targets และฐานข้อมูลของตัวเอง และรันทีละโปรเจกต์บน host bridge ส่วน Track C รัน `vpn-gateway` / `mango-vpn-daemon` จริง |
+| Gateway Daemon | `http://127.0.0.1:50051` (HTTP); `51820/udp` (WireGuard) | ตั้งค่า `wg0` และกฎ `nftables` ตามบทบาท Track A จำลองด้วย `npm run mock:daemon` (สำหรับการพัฒนาเท่านั้น ไม่มีการบังคับใช้ `wg` หรือ `nftables`) Track B รันเป็น `mango-gns3-vpn-gateway` ในโปรเจกต์ GNS3 เดียว (`Mango-VPN-TrackB`) ซึ่งมี Windows VMs, routers, targets และฐานข้อมูลของตนเองบน host bridge ส่วน Track C รัน `vpn-gateway` / `mango-vpn-daemon` จริง |
 
 ### 1.2 วงจรชีวิตการเชื่อมต่อ v2
 
@@ -101,14 +101,14 @@ sequenceDiagram
 
 ### 1.4 ทำไม HTTPS จึงสำคัญสำหรับพอร์ทัลระยะไกล
 
-เบราว์เซอร์ใช้กฎ **Private Network Access (PNA)** หน้าเว็บที่โหลดจาก Origin สาธารณะหรือระยะไกลจะไม่สามารถเรียก `127.0.0.1` ได้โดยไม่ผ่านขั้นตอนการขออนุญาต Agent ตอบคำขอ PNA preflight ได้ แต่หน้า `http://` ที่ให้บริการจากชื่อโฮสต์ระยะไกลยังถูกบล็อกไม่ให้เข้าถึง Agent แบบ Loopback นี่คือเหตุผลที่งานในเครื่องใช้ `http://localhost:3000` (ซึ่งเบราว์เซอร์ถือว่าเป็นในเครื่อง) [บทที่ 02](02-track-b-gns3-mock-cloud.md) มีสองโปรเจกต์ GNS3 แยกกัน (`Mango-VPN-TrackB1-SingleEC2` และ `Mango-VPN-TrackB2-AWS-VPC`) แต่ละโปรเจกต์มี Windows VMs, routers, targets และฐานข้อมูลของตัวเอง และรันได้ทีละโปรเจกต์บน host bridge; ทั้งสองใช้ Lab Root CA (`https://vpn.mango.lab`, ติดตั้งผ่าน `/lab-setup/`) ส่วน[บทที่ 03](03-track-c-cloud-deployment.md) อธิบายการใช้ HTTPS ผ่าน `<IP>.sslip.io`, โดเมนกำหนดเอง, ACM หรือการ Port-forward ผ่าน SSH/SSM
+เบราว์เซอร์ใช้กฎ **Private Network Access (PNA)** หน้าเว็บที่โหลดจาก Origin สาธารณะหรือระยะไกลจะไม่สามารถเรียก `127.0.0.1` ได้โดยไม่ผ่านขั้นตอนการขออนุญาต Agent ตอบคำขอ PNA preflight ได้ แต่หน้า `http://` ที่ให้บริการจากชื่อโฮสต์ระยะไกลยังถูกบล็อกไม่ให้เข้าถึง Agent แบบ Loopback นี่คือเหตุผลที่งานในเครื่องใช้ `http://localhost:3000` (ซึ่งเบราว์เซอร์ถือว่าเป็นในเครื่อง) [บทที่ 02](02-track-b-gns3-mock-cloud.md) มีโปรเจกต์ GNS3 เดียว (`Mango-VPN-TrackB`) ซึ่งมี Windows VMs, routers, targets และฐานข้อมูลของตัวเองบน host bridge และใช้ Lab Root CA (`https://vpn.mango.lab`, ติดตั้งผ่าน `/lab-setup/`) ส่วน[บทที่ 03](03-track-c-cloud-deployment.md) อธิบายการใช้ HTTPS ผ่าน `<IP>.sslip.io`, โดเมนกำหนดเอง, ACM หรือการ Port-forward ผ่าน SSH/SSM
 
 ## 2. ควรเลือก Track ไหนดี?
 
 ตารางเลือก Track ฉบับเต็มอยู่ที่ [สารบัญคู่มือ](README.md#เลือก-track-ไหนดี) โดยสรุปคือ:
 
 - **Track A** (บท [01](01-track-a-local-dev.md)): ไม่ใช้ Docker เหมาะที่สุดสำหรับการเรียนรู้พอร์ทัลและ Admin CRUD
-- **Track B** (บท [02](02-track-b-gns3-mock-cloud.md)): สองโปรเจกต์ GNS3 แยกกัน คือ `Mango-VPN-TrackB1-SingleEC2` และ `Mango-VPN-TrackB2-AWS-VPC`; แต่ละโปรเจกต์มี Windows VMs (`admin-win11`, `client-win11`, `staff-win10`), routers, targets และฐานข้อมูลของตัวเอง จึงรันได้ทีละโปรเจกต์บน host bridge
+- **Track B** (บท [02](02-track-b-gns3-mock-cloud.md)): โปรเจกต์ GNS3 เดียว `Mango-VPN-TrackB` บน EC2-style Linux server เครื่องเดียว (`cloud-ec2-server`) ที่รัน control plane ด้วย Docker Compose พร้อม ISP จำลองสองราย, Windows VMs (`admin-win11`, `client-win11`, `staff-win10`) และ zone targets สามโซน; `admin-win11` กับ `client-win11` ใช้ switch ISP และ NAT address เดียวกัน จึงพิสูจน์ว่าสิทธิ์ตามบทบาทมาจาก WireGuard peer key และ nftables ไม่ใช่ตำแหน่งบนเครือข่าย
 - **Track C** (บท [03](03-track-c-cloud-deployment.md)): VM คลาวด์เครื่องเดียว (C1) หรือสแต็ก AWS แบบ Managed (C2)
 
 ## 3. ระยะที่ 1: ตรวจสอบว่าคอมพิวเตอร์พร้อมใช้งาน

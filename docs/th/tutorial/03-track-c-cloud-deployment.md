@@ -1,6 +1,6 @@
 > 🌐 **Language / ภาษา**: [🇬🇧 English](../../en/tutorial/03-track-c-cloud-deployment.md) | **🇹🇭 ภาษาไทย**
 
-← ก่อนหน้า: [Track B: ห้องแล็บ GNS3 จำลองคลาวด์ (B1 และ B2)](02-track-b-gns3-mock-cloud.md) | 📚 [สารบัญคู่มือ](README.md) | ถัดไป: [คู่มือการทดสอบระบบ](04-testing-playbook.md) →
+← ก่อนหน้า: [Track B: ห้องแล็บ GNS3 จำลองคลาวด์](02-track-b-gns3-mock-cloud.md) | 📚 [สารบัญคู่มือ](README.md) | ถัดไป: [คู่มือการทดสอบระบบ](04-testing-playbook.md) →
 
 # ☁️ Track C: เดโมการ Deploy บน Cloud จริง
 
@@ -167,7 +167,7 @@ docker compose -f deploy/cloud-vm/docker-compose.cloud.yml --env-file .env.cloud
   api node Rain/admin/dist/seed.js
 ```
 
-หากคุณเปิดใช้ targets overlay ให้ Seed ชุดนโยบาย Track B ด้วย (ใช้เมทริกซ์ RBAC เดียวกับห้องแล็บ GNS3 สองโปรเจกต์ B1 และ B2 ใน[บทที่ 02](02-track-b-gns3-mock-cloud.md)):
+หากคุณเปิดใช้ targets overlay ให้ Seed ชุดนโยบาย Track B ด้วย (ใช้เมทริกซ์ RBAC เดียวกับห้องแล็บ GNS3 ใน[บทที่ 02](02-track-b-gns3-mock-cloud.md)):
 
 ```sh
 docker compose -f deploy/cloud-vm/docker-compose.cloud.yml \

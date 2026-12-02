@@ -2,59 +2,50 @@
 
 ← Previous: [Track A: Local Dev](01-track-a-local-dev.md) | 📚 [Tutorial Index](README.md) | Next: [Track C: Cloud Deployment](03-track-c-cloud-deployment.md) →
 
-# 🌩️ Track B: GNS3 Mock Cloud Labs (B1 & B2)
+# 🌩️ Track B: GNS3 Mock Cloud Lab
 
-Track B runs the MANGO VPN remote-access path on two GNS3 lab projects. Each project imitates two ISPs, three Windows client desktops, and a cloud. Real components run where they matter: a real WireGuard tunnel, real nftables role policies, and the real Windows agent installed the way a user installs it. The labs are lean proofs of concept. They have no vendor firewall simulators and no monitoring stack. Each one has three desktops that cover every role: one ADMIN, one STAFF, and one CLIENT, all on Windows.
+Track B runs the MANGO VPN remote-access path on one GNS3 lab project, `Mango-VPN-TrackB`. The project imitates two ISPs, three Windows client desktops, and a cloud. Real components run where they matter: a real WireGuard tunnel, real nftables role policies, and the real Windows agent installed the way a user installs it. The lab is a lean proof of concept. It has no vendor firewall simulators and no monitoring stack. It has three desktops that cover every role: one ADMIN, one STAFF, and one CLIENT, all on Windows.
 
-The two labs are separate projects:
+The cloud is a single EC2-style Linux VM, `cloud-ec2-server`, which runs the whole control plane in Docker Compose: Postgres, the WireGuard gateway, the API, the portal, and Caddy.
 
-- **Part B1 (`Mango-VPN-TrackB1-SingleEC2`, `--lab b1`):** a single EC2-style Linux VM runs the whole control plane in Docker Compose.
-- **Part B2 (`Mango-VPN-TrackB2-AWS-VPC`, `--lab b2`):** the managed AWS shape, with a VPC, an ALB, a WireGuard gateway instance, ECS-style API and portal nodes, and an RDS-style Postgres node.
+The complete technical reference, including every address, script flag, and container name, is [GNS3 Deployment Reference](../deploy/gns3.md). This chapter explains what the lab proves and gives the order of operations.
 
-Each part has its own routers, Windows desktops, zone targets, and database. You can complete them in either order, but only one runs at a time.
-
-The complete technical reference, including every address, script flag, and container name, is [GNS3 Deployment Reference](../deploy/gns3.md). This chapter explains what the labs prove and gives the order of operations.
-
-## 1. What the labs prove
+## 1. What the lab proves
 
 | Claim | How you check it |
 |---|---|
-| Before a tunnel exists, the private zones are unreachable from client desktops. | Step B1.4 (Lab 1) or B2.4 (Lab 2), pre-tunnel isolation. |
-| A Windows client on either ISP can install the agent, pair it from the portal, and get a real WireGuard tunnel. | Step B1.6 (Lab 1) or B2.6 (Lab 2), connect from three desktops. |
-| The gateway enforces role policies with nftables, so each role reaches only its zones. | Step B1.7 (Lab 1) or B2.7 (Lab 2), RBAC matrix. |
-| The control plane works in two shapes: one Linux server (Lab 1) and an AWS-style VPC (Lab 2). | Run both parts. |
+| Before a tunnel exists, the private zones are unreachable from client desktops. | Step 1.4, pre-tunnel isolation. |
+| A Windows client on either ISP can install the agent, pair it from the portal, and get a real WireGuard tunnel. | Step 1.6, connect from three desktops. |
+| The gateway enforces role policies with nftables, so each role reaches only its zones. | Step 1.7, the RBAC matrix. |
+| The same policy holds for two desktops that share one ISP switch and one NAT address, because trust comes from the WireGuard peer key and the nftables role, not from the network location. | Step 1.6 and step 1.7, `admin-win11` and `client-win11`. |
+| The whole control plane runs end to end on a single Linux server. | Step 1.3, inspect the cloud stack. |
 
-## 2. Overview: B1 vs B2 at a Glance
+> **Network location does not grant trust.** `admin-win11` (ADMIN) and `client-win11` (CLIENT) both sit on the same ISP-A switch (`isp-a-sw`, `192.168.10.0/24`) and both reach the lab through the same NAT address `203.0.113.21`. The lab treats both as untrusted external endpoints. What separates them is not where they are on the network but the WireGuard peer key each one presents and the nftables role policy the gateway installs for that peer. `admin-win11` is a remote ADMIN-role desktop; it is a different thing from `target-admin` (the admin-zone web target at `10.99.0.10`) and from the portal control plane itself.
 
-| Dimension | Part B1 (`--lab b1`) | Part B2 (`--lab b2`) |
-|---|---|---|
-| GNS3 project name | `Mango-VPN-TrackB1-SingleEC2` | `Mango-VPN-TrackB2-AWS-VPC` |
-| Topology size | 15 nodes, 14 links | 22 nodes, 21 links |
-| Cloud shape | `cloud-ec2-server`: a single Linux VM running Docker Compose | `aws-igw` + `aws-alb` + `ec2-wg-gateway` + `ecs-api` + `ecs-portal` + `rds-postgres` |
-| Portal / API public address | `203.0.113.10:443` via `mango-b1-caddy` | `203.0.113.10:443` via `aws-igw` dst-nat to `aws-alb` (`10.50.1.10`) |
-| WireGuard UDP endpoint | `203.0.113.10:51820` on `cloud-ec2-server` | `203.0.113.20:51820` (EIP) on `aws-igw`, dst-nat to `ec2-wg-gateway` (`10.50.1.20`) |
-| Database | `mango-b1-postgres` container | `rds-postgres` Docker node (`10.50.10.13`) |
-| Seeding | `sync-lab.sh b1` runs `seed.js` and `seed-test-targets.js` | `ecs-api` seeds itself on boot (`SEED_ON_BOOT=true`) |
-| Gateway SSH target | `lab@203.0.113.10` | `lab@<ec2-wg-gateway virbr0 IP>` (discovered in step B2.2) |
+## 2. The lab at a glance
 
-> **Separate per GNS3 project vs. shared on the Linux host**
->
-> **Separate inside each GNS3 project.** Each project has its own copies of these, and nothing carries over from one lab to the other:
-> - MikroTik CHR routers (`isp-a-router`, `isp-b-router`, `vpc-router`, plus `aws-igw` in Lab 2).
-> - Ethernet switches (`internet-sw`, `isp-a-sw`, `isp-b-sw`, plus `pub-sw` and `priv-sw` in Lab 2).
-> - Linked-clone Windows desktops (`admin-win11`, `client-win11`, `staff-win10`). The lab CA trust, installed agents, and TOTP enrollments from Lab 1 do **not** exist in Lab 2. You onboard each lab's desktops separately.
-> - Zone target containers (`target-admin`, `target-staff`, `target-client`).
-> - Databases and users. `mango-b1-postgres` (Lab 1) and `rds-postgres` (Lab 2) are separate. Users such as `staff01` and `client01` exist only in the lab where you created them.
->
+| Dimension | Value |
+|---|---|
+| GNS3 project name | `Mango-VPN-TrackB` |
+| Topology size | 15 nodes, 14 links |
+| Cloud shape | `cloud-ec2-server`: a single EC2-style Linux VM running Docker Compose |
+| Portal / API public address | `203.0.113.10:443` via `mango-gns3-caddy` |
+| WireGuard UDP endpoint | `203.0.113.10:51820` on `cloud-ec2-server` |
+| Database | `mango-gns3-postgres` container |
+| Seeding | `sync-lab.sh` runs `seed.js` and `seed-test-targets.js` |
+| Gateway SSH target | `lab@203.0.113.10` |
+
 > **Shared on the Linux host.**
 > - The `virbr-gns3` bridge (`203.0.113.1/24`), the `mango-inet0` TAP, and the `mango_pseudo_isp` nftables NAT (`deploy/gns3/host-pseudo-isp.sh`).
-> - The `203.0.113.0/24` addresses. Both labs bind the same `203.0.113.x` addresses, so **only one lab project runs at a time**. `provision-gns3-lab.py` closes any other open `Mango-VPN-*` project before it provisions.
+> - The `203.0.113.0/24` addresses. `provision-gns3-lab.py` closes any other open `Mango-VPN-*` project before it provisions.
 > - Generated files in `deploy/gns3/.local/`, such as the lab CA, the lab secrets, and the SSH key.
-> - QEMU base images and seed ISOs in `~/GNS3/images/QEMU/`.
+> - QEMU base images and the seed ISO in `~/GNS3/images/QEMU/`.
 
 ## 3. The three internal web apps you verify
 
-Each zone target is an Nginx container that serves a styled internal web app and a `/health.json` endpoint. Verify the labs visually in **Microsoft Edge over HTTP**, using the internal DNS names. `/health.json` serves the optional CLI check and the page's live diagnostics.
+Each zone target is an Nginx container that serves a styled internal web app and a `/health.json` endpoint. Verify the lab visually in **Microsoft Edge over HTTP**, using the internal DNS names. `/health.json` serves the optional CLI check and the page's live diagnostics.
+
+The gateway's nftables rules allow **both** ports 80 and 443 for an allowed role, and every zone target listens on both. Use **HTTP port 80** for the browser checks: the lab CA signs only `vpn.mango.lab`, not the `*.internal.mango.lab` names, so an `https://…internal…` address would show a certificate warning. The HTTPS listener is left in place so the RBAC matrix can show that the firewall allows both ports.
 
 | Zone | Page title | Internal URL | Address | Accent | Badge | Allowed roles |
 |---|---|---|---|---|---|---|
@@ -85,11 +76,11 @@ The browser shows three states:
 
 ---
 
-## Part B0: Shared Linux Host & First-Time GNS3 Setup
+## Part 0: Shared Linux Host & First-Time GNS3 Setup
 
-Do Part B0 once on the Linux host, before you run Part B1 or Part B2. Run every command from the repository root unless a step says otherwise.
+Do Part 0 once on the Linux host, before you run Part 1. Run every command from the repository root unless a step says otherwise.
 
-### B0.1 Install the Linux host prerequisites
+### 0.1 Install the Linux host prerequisites
 
 You need:
 
@@ -109,7 +100,7 @@ sudo apt install -y qemu-system-x86 qemu-utils libvirt-daemon-system libvirt-cli
   xorriso wireguard-tools openssh-client openssl rsync nftables tcpdump python3 jq curl
 ```
 
-Install Docker Engine and Go from their official sources, because the Ubuntu archive versions may be older than the ones the labs need. Then verify the host:
+Install Docker Engine and Go from their official sources, because the Ubuntu archive versions may be older than the ones the lab needs. Then verify the host:
 
 ```bash
 docker info --format '{{.ServerVersion}}'
@@ -122,7 +113,7 @@ which xorriso qemu-img wg ssh-keygen openssl rsync nft tcpdump jq curl
 
 In the GNS3 GUI, confirm the built-in templates `Cloud`, `Ethernet switch`, and `NAT` exist. Then confirm the controller credentials. The provisioner reads `GNS3_URL`, `GNS3_USERNAME`, and `GNS3_PASSWORD`. If those are not set, it reads `~/.config/GNS3/3.1/gns3_gui.conf`.
 
-### B0.2 Create the persistent `virbr-gns3` host bridge
+### 0.2 Create the persistent `virbr-gns3` host bridge
 
 `host-pseudo-isp.sh up` needs the `virbr-gns3` Linux bridge to exist before it starts. Define an isolated libvirt network that owns that bridge:
 
@@ -142,9 +133,9 @@ sudo virsh net-list --all
 
 The network has no `<forward>` element, so it stays isolated. The host address `203.0.113.1/24` is added later by `host-pseudo-isp.sh`.
 
-**What you should see:** `gns3-lab` is active and set to autostart, and `virbr-gns3` appears in `ip -br link`. Also confirm that the default libvirt network `default` is active, because it provides `virbr0`. The `oob-nat` management path for the cloud VMs uses `virbr0`.
+**What you should see:** `gns3-lab` is active and set to autostart, and `virbr-gns3` appears in `ip -br link`. Also confirm that the default libvirt network `default` is active, because it provides `virbr0`. The `oob-nat` management path for `cloud-ec2-server` uses `virbr0`.
 
-### B0.3 Download the Ubuntu 24.04 cloud image
+### 0.3 Download the Ubuntu 24.04 cloud image
 
 ```bash
 mkdir -p ~/GNS3/images/QEMU
@@ -155,7 +146,7 @@ qemu-img info ~/GNS3/images/QEMU/ubuntu-24.04-cloudimg-amd64.qcow2
 
 **What you should see:** `qemu-img info` reports the file format as `qcow2`.
 
-### B0.4 Download and import the MikroTik CHR template
+### 0.4 Download and import the MikroTik CHR template
 
 1. Go to `https://mikrotik.com/download`, download the RouterOS 7 Cloud Hosted Router (CHR) raw disk image (`chr-7.x.img.zip`), and unzip it.
 2. Convert it to qcow2 in the GNS3 images folder:
@@ -173,7 +164,7 @@ qemu-img info ~/GNS3/images/QEMU/ubuntu-24.04-cloudimg-amd64.qcow2
 
 > **MikroTik CHR Free license:** the unlicensed tier limits each interface to 1 Mbps. That is enough for every PoC test. The agent installer (about 10 MB) takes roughly one minute to download at that speed.
 
-### B0.5 Import the Windows 11 and Windows 10 templates
+### 0.5 Import the Windows 11 and Windows 10 templates
 
 The provisioner finds the Windows templates by name:
 
@@ -220,56 +211,52 @@ If you use different template names, pass `--win11-template` or `--win10-templat
 
 </details>
 
-### B0.6 Build the lab images, lab assets, and cloud-init seeds
+### 0.6 Build the target image, lab assets, and cloud-init seed
 
 Run from the repository root:
 
-1. Build the images:
+1. Build the target image and the lab assets:
 
    ```bash
    ./deploy/gns3/build-images.sh
    ```
 
-   This script calls `./deploy/gns3/build-lab-assets.sh` first. That step creates `deploy/gns3/.local/lab-ca.crt` and `lab-ca.key` if they are missing. It signs `lab-server.crt` for `DNS:vpn.mango.lab,IP:203.0.113.10`. It also builds `mango-agent-setup-<version>.exe`, `SHA256SUMS.txt`, `setup-windows.ps1`, and `agent-release.env`. Then it builds the eight `:local` Docker images: `mango-gns3-gateway`, `mango-gns3-api`, `mango-gns3-portal`, `mango-gns3-target`, `mango-gns3-alb-caddy`, `mango-gns3-ecs-api`, `mango-gns3-ecs-portal`, and `mango-gns3-rds-postgres`.
+   This script calls `./deploy/gns3/build-lab-assets.sh` first. That step creates `deploy/gns3/.local/lab-ca.crt` and `lab-ca.key` if they are missing. It signs `lab-server.crt` for `DNS:vpn.mango.lab,IP:203.0.113.10`. It also builds `mango-agent-setup-<version>.exe`, `SHA256SUMS.txt`, `setup-windows.ps1`, and `agent-release.env`. Then it builds the one `:local` Docker image the host needs: `mango-gns3-target`, the GNS3 Docker node for the zone targets. The control-plane containers (`mango-gns3-postgres`, `mango-gns3-vpn-gateway`, `mango-gns3-api`, `mango-gns3-portal`, and `mango-gns3-caddy`) are not built here; they build from source on `cloud-ec2-server` during `sync-lab.sh`.
 
-   Run `./deploy/gns3/build-lab-assets.sh` by itself only when you want to refresh the installer and setup bundle without rebuilding the Docker images. If you rotate the CA with `./deploy/gns3/build-lab-assets.sh --force-ca`, run `./deploy/gns3/build-images.sh` again afterward. That rebuild bakes the new server certificate and CA bundle into `mango-gns3-alb-caddy:local` for Lab 2. Every Windows desktop must also trust the new CA again.
+   Run `./deploy/gns3/build-lab-assets.sh` by itself only when you want to refresh the installer and setup bundle without rebuilding the target image. If you rotate the CA with `./deploy/gns3/build-lab-assets.sh --force-ca`, run `./deploy/gns3/build-images.sh` again afterward, and re-trust the new CA on every Windows desktop.
 
-2. Build the cloud seeds:
+2. Build the cloud seed:
 
    ```bash
    ./deploy/gns3/build-control-seed.sh
    ```
 
-   This builds `~/GNS3/images/QEMU/mango-ubuntu-24.04-25g.qcow2` (resized to 25G), `cloud-ec2-b1-seed.iso`, `ec2-wg-gateway-b2-seed.iso`, and the SSH key pair `deploy/gns3/.local/lab_ed25519` (with `.pub`).
+   This builds `~/GNS3/images/QEMU/mango-ubuntu-24.04-25g.qcow2` (resized to 25G), `cloud-ec2-seed.iso`, and the SSH key pair `deploy/gns3/.local/lab_ed25519` (with `.pub`).
 
-**Checkpoint:** `docker images 'mango-gns3-*'` lists the eight `:local` images. `ls -lh ~/GNS3/images/QEMU/*seed.iso ~/GNS3/images/QEMU/mango-ubuntu-24.04-25g.qcow2 deploy/gns3/.local/lab_ed25519` succeeds.
+**Checkpoint:** `docker images 'mango-gns3-*'` lists the `mango-gns3-target` `:local` image. `ls -lh ~/GNS3/images/QEMU/*seed.iso ~/GNS3/images/QEMU/mango-ubuntu-24.04-25g.qcow2 deploy/gns3/.local/lab_ed25519` succeeds.
 
-### B0.7 Bring up the pseudo-ISP and run the dry-run preflight for both labs
+### 0.7 Bring up the pseudo-ISP and run the dry-run preflight
 
 ```bash
 sudo ./deploy/gns3/host-pseudo-isp.sh up
 sudo ./deploy/gns3/host-pseudo-isp.sh status
 ```
 
-`status` confirms `203.0.113.1/24` on `virbr-gns3`, the TAP `mango-inet0`, `ip_forward: 1`, and the `mango_pseudo_isp` nftables table. The pings to the lab addresses fail until a lab project runs, and that is expected.
+`status` confirms `203.0.113.1/24` on `virbr-gns3`, the TAP `mango-inet0`, `ip_forward: 1`, and the `mango_pseudo_isp` nftables table. The pings to the lab addresses fail until the project runs, and that is expected.
 
-Preflight both labs. A dry run changes nothing in GNS3:
+Preflight the lab. A dry run changes nothing in GNS3:
 
 ```bash
-python3 deploy/gns3/provision-gns3-lab.py --lab b1 --dry-run
-python3 deploy/gns3/provision-gns3-lab.py --lab b2 --dry-run
+python3 deploy/gns3/provision-gns3-lab.py --dry-run
 ```
 
-**What you should see:**
-
-- `Dry run OK for Mango-VPN-TrackB1-SingleEC2 (lab=b1):` followed by `Nodes (15)` and `Links (14)`.
-- `Dry run OK for Mango-VPN-TrackB2-AWS-VPC (lab=b2):` followed by `Nodes (22)` and `Links (21)`.
+**What you should see:** `Dry run OK for Mango-VPN-TrackB:` followed by `Nodes (15)` and `Links (14)`.
 
 ---
 
-## Part B1: Single-EC2 Lab (`Mango-VPN-TrackB1-SingleEC2`)
+## Part 1: The Lab (`Mango-VPN-TrackB`)
 
-Part B1 runs the whole control plane on one Linux VM, `cloud-ec2-server`, which hosts Docker Compose. Complete Part B0 first. Only one lab runs at a time, so stop any running Part B2 project before you start this one.
+Part 1 runs the whole control plane on one Linux VM, `cloud-ec2-server`, which hosts Docker Compose. Complete Part 0 first.
 
 ```mermaid
 flowchart LR
@@ -283,23 +270,23 @@ flowchart LR
   ispasw --- client["client-win11 (CLIENT, ISP-A)"]
   ispb --- ispbsw["isp-b-sw"]
   ispbsw --- staff["staff-win10 (STAFF, ISP-B)"]
-  cloud -.- compose["Docker Compose on 172.29.0.0/24: mango-b1-caddy, mango-b1-portal, mango-b1-api, mango-b1-postgres, mango-b1-vpn-gateway (172.29.0.10)"]
+  cloud -.- compose["Docker Compose on 172.29.0.0/24: mango-gns3-caddy, mango-gns3-portal, mango-gns3-api, mango-gns3-postgres, mango-gns3-vpn-gateway (172.29.0.10)"]
   cloud --- vpc["vpc-router (ether1 172.28.0.1/24, ether2 10.99.0.1/24, ether3 10.20.0.1/16, ether4 10.30.0.1/24)"]
   vpc --- ta["target-admin (10.99.0.10)"]
   vpc --- ts["target-staff (10.20.0.10)"]
   vpc --- tc["target-client (10.30.0.10)"]
 ```
 
-### B1.1 Provision and start the Lab 1 project
+### 1.1 Provision and start the project
 
 ```bash
-python3 deploy/gns3/provision-gns3-lab.py --lab b1 --recreate --start-core --start-clients
+python3 deploy/gns3/provision-gns3-lab.py --recreate --start-core --start-clients
 ```
 
 This command does the following:
 
-- Creates `Mango-VPN-TrackB1-SingleEC2` with 15 nodes and 14 links. It closes any other open `Mango-VPN-*` project first. If you already have this project, `--recreate` deletes it and builds it again.
-- Writes the generated secrets to `deploy/gns3/.local/lab-secrets.json` and writes `deploy/gns3/.local/b1.env` with `WG_SERVER_ENDPOINT=203.0.113.10:51820` and `WG_DNS=""`.
+- Creates `Mango-VPN-TrackB` with 15 nodes and 14 links. It closes any other open `Mango-VPN-*` project first. If you already have this project, `--recreate` deletes it and builds it again.
+- Writes the generated secrets to `deploy/gns3/.local/lab-secrets.json` and writes `deploy/gns3/.local/lab.env` with `WG_SERVER_ENDPOINT=203.0.113.10:51820` and `WG_DNS=""`.
 - Configures `isp-a-router`, `isp-b-router`, and `vpc-router` over their telnet consoles. The MikroTik `admin` password is `mikrotik_admin_password`.
 - Starts the core nodes and the three Windows desktops.
 
@@ -313,25 +300,25 @@ To choose your own passwords, pass `--admin-password <value>` (at least 12 chara
 
 **Checkpoint:** GNS3 shows 15 nodes and 14 links. The routers and cloud node are running, and the three desktops are starting.
 
-### B1.2 Wait for `cloud-ec2-server` and sync the stack
+### 1.2 Wait for `cloud-ec2-server` and sync the stack
 
 On first boot, `cloud-init` installs Docker, WireGuard, and other packages. That can take one to three minutes. Wait until SSH answers, then sync:
 
 ```bash
 until ssh -i deploy/gns3/.local/lab_ed25519 -o StrictHostKeyChecking=accept-new -o ConnectTimeout=3 lab@203.0.113.10 true 2>/dev/null; do sleep 5; done
-./deploy/gns3/sync-lab.sh b1
+./deploy/gns3/sync-lab.sh
 ```
 
-`sync-lab.sh b1` does the following:
+`sync-lab.sh` does the following:
 
 - Copies the repository to the server.
-- Writes `.env` from `b1.env`.
+- Writes `.env` from `lab.env`.
 - Copies the TLS certificates and `lab-setup/`.
 - Runs `docker compose -f deploy/gns3/docker-compose.gns3.yml --env-file .env up -d --build`.
-- Waits for `mango-b1-api` to report healthy.
+- Waits for `mango-gns3-api` to report healthy.
 - Runs `seed.js`, which creates the roles and the `admin` user and registers the `windows-x64` agent release. It then runs `seed-test-targets.js`, which seeds the 12 Track B RBAC policies.
 
-### B1.3 Inspect the Lab 1 cloud stack, routers, and egress
+### 1.3 Inspect the cloud stack, routers, and egress
 
 From the host:
 
@@ -347,7 +334,7 @@ Check the five containers on the server:
 ssh -i deploy/gns3/.local/lab_ed25519 lab@203.0.113.10 'docker ps --format "table {{.Names}}\t{{.Status}}"'
 ```
 
-You should see `mango-b1-postgres`, `mango-b1-vpn-gateway`, `mango-b1-api`, `mango-b1-portal`, and `mango-b1-caddy`, all running. Then check the public health endpoint with the lab CA:
+You should see `mango-gns3-postgres`, `mango-gns3-vpn-gateway`, `mango-gns3-api`, `mango-gns3-portal`, and `mango-gns3-caddy`, all running. Then check the public health endpoint with the lab CA:
 
 ```bash
 curl --fail --cacert deploy/gns3/.local/lab-ca.crt --resolve vpn.mango.lab:443:203.0.113.10 https://vpn.mango.lab/health
@@ -356,10 +343,10 @@ curl --fail --cacert deploy/gns3/.local/lab-ca.crt --resolve vpn.mango.lab:443:2
 Finally, check the VPC egress toggle, which is `on` by default:
 
 ```bash
-./deploy/gns3/vpc-internet.sh b1 status
+./deploy/gns3/vpc-internet.sh status
 ```
 
-### B1.4 Confirm pre-tunnel isolation
+### 1.4 Confirm pre-tunnel isolation
 
 Before any agent connects, the zone targets must be unreachable. Open the `client-win11` VNC console in GNS3, open **PowerShell**, and run:
 
@@ -373,7 +360,7 @@ Test-NetConnection 10.30.0.10 -Port 80
 
 Then open these three URLs in Microsoft Edge: `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/`, and `http://client.internal.mango.lab/`. Before the tunnel exists, each one times out with `ERR_CONNECTION_TIMED_OUT`.
 
-### B1.5 Onboard `admin-win11`, enroll TOTP, connect, and create `staff01` and `client01`
+### 1.5 Onboard `admin-win11`, enroll TOTP, connect, and create `staff01` and `client01`
 
 Open the `admin-win11` VNC console in GNS3 and follow these steps in order.
 
@@ -405,34 +392,36 @@ Open the `admin-win11` VNC console in GNS3 and follow these steps in order.
 
    Use your own strong passwords. Do not reuse the examples from this chapter.
 
-### B1.6 Onboard `staff-win10` (ISP-B) and `client-win11` (ISP-A) and connect all three desktops
+### 1.6 Onboard `staff-win10` (ISP-B) and `client-win11` (ISP-A) and connect all three desktops
 
 Each desktop has its own OS disk, so repeat the full sequence on each one.
 
 **On `staff-win10` (ISP-B, `192.168.20.x`):**
 
-1. Open **PowerShell as Administrator**, then run the same three commands from B1.5 step 1 (`irm`, `Set-ExecutionPolicy -Scope Process Bypass`, `.\setup-windows.ps1`).
+1. Open **PowerShell as Administrator**, then run the same three commands from 1.5 step 1 (`irm`, `Set-ExecutionPolicy -Scope Process Bypass`, `.\setup-windows.ps1`).
 2. In Edge, go to `https://vpn.mango.lab`, sign in as `staff01`, and enroll TOTP.
 3. Install `mango-agent-setup-<version>.exe` from `https://vpn.mango.lab/downloads/`. On the **API URL** page, enter `https://vpn.mango.lab`.
 4. In the portal, click **Pair Agent (One Click)**, then **Approve**, then **Connect VPN**.
 
 **On `client-win11` (ISP-A, `192.168.10.x`):**
 
-1. Open **PowerShell as Administrator**, then run the same three commands from B1.5 step 1.
+1. Open **PowerShell as Administrator**, then run the same three commands from 1.5 step 1.
 2. In Edge, go to `https://vpn.mango.lab`, sign in as `client01`, and enroll TOTP.
 3. Install `mango-agent-setup-<version>.exe` from `https://vpn.mango.lab/downloads/`. On the **API URL** page, enter `https://vpn.mango.lab`.
 4. In the portal, click **Pair Agent (One Click)**, then **Approve**, then **Connect VPN**.
 
 **Checkpoint:** All three desktops show `Connected: 10.13.13.x` in their system trays.
 
-If the browser cannot open `https://vpn.mango.lab`, check the DNS override on the desktop's ISP router, and check that the `mango-b1-caddy` container is running. If the installer cannot reach the portal, confirm the CA from step 1 is in **LocalMachine\Root**.
+> **Why `admin-win11` and `client-win11` still behave differently.** Both live on `isp-a-sw` and share the NAT address `203.0.113.21`, so from the network's point of view they are identical external clients. The gateway does not care where they are; it cares which WireGuard peer key each desktop presents. `admin-win11` carries the ADMIN role and `client-win11` the CLIENT role, and nftables gives each peer a different set of allowed zones. Step 1.7 shows that difference. Remember that `admin-win11` is a remote ADMIN desktop, not the admin zone target `target-admin` (`10.99.0.10`) and not the portal running on `cloud-ec2-server`.
 
-### B1.7 Verify handshakes, multi-ISP endpoints, RBAC, and nftables (Lab 1)
+If the browser cannot open `https://vpn.mango.lab`, check the DNS override on the desktop's ISP router, and check that the `mango-gns3-caddy` container is running. If the installer cannot reach the portal, confirm the CA from step 1 is in **LocalMachine\Root**.
+
+### 1.7 Verify handshakes, multi-ISP endpoints, RBAC, and nftables
 
 **WireGuard peers.** On `cloud-ec2-server`:
 
 ```bash
-ssh -i deploy/gns3/.local/lab_ed25519 lab@203.0.113.10 'docker exec mango-b1-vpn-gateway wg show'
+ssh -i deploy/gns3/.local/lab_ed25519 lab@203.0.113.10 'docker exec mango-gns3-vpn-gateway wg show'
 ```
 
 **What you should see:** three peers, `10.13.13.2/32`, `.3/32`, and `.4/32`, all with recent handshakes. Two peers show `endpoint: 203.0.113.21:<port>` (`admin-win11` and `client-win11`, both behind ISP-A). One peer shows `endpoint: 203.0.113.22:<port>` (`staff-win10`, behind ISP-B).
@@ -449,6 +438,8 @@ sudo tcpdump -ni virbr-gns3 udp port 51820
 
 **Visual check in Edge (primary).** On each desktop, open these URLs in Microsoft Edge over HTTP: `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/`, and `http://client.internal.mango.lab/`. An allowed zone renders its styled app, and **Live VPN diagnostics** shows your `Client VPN IP: 10.13.13.x`. Typing a denied URL into the address bar times out with `ERR_CONNECTION_TIMED_OUT`. Clicking a denied zone in the switcher shows the **403 — Not Authorized** overlay instead. The direct IP URLs (`http://10.99.0.10/`, `http://10.20.0.10/`, `http://10.30.0.10/`) time out in the address bar the same way.
 
+The matrix below notes that an allowed role reaches a target on **HTTP and HTTPS**. The nftables policy opens ports 80 and 443, and every zone target listens on both. The browser check uses port 80 (plain HTTP) because the lab CA covers only `vpn.mango.lab`, so the `*.internal.mango.lab` names have no trusted certificate. "Allowed on HTTP and HTTPS" therefore describes the firewall policy, not a required HTTPS step.
+
 **Optional CLI check.** This PowerShell loop is an automated alternative to the browser check, not the main test. Run it on each desktop:
 
 ```powershell
@@ -464,21 +455,23 @@ foreach ($t in '10.99.0.10','10.20.0.10','10.30.0.10') {
 | `staff-win10` (STAFF) | Denied | Allowed on HTTP and HTTPS | Allowed on HTTP and HTTPS |
 | `client-win11` (CLIENT) | Denied | Denied | Allowed on HTTP and HTTPS |
 
+Note the first and third rows: `admin-win11` and `client-win11` share the same network path, but only the ADMIN peer may reach the admin zone.
+
 **nftables on the gateway:**
 
 ```bash
-ssh -i deploy/gns3/.local/lab_ed25519 lab@203.0.113.10 'docker exec mango-b1-vpn-gateway nft list table inet mango_vpn'
+ssh -i deploy/gns3/.local/lab_ed25519 lab@203.0.113.10 'docker exec mango-gns3-vpn-gateway nft list table inet mango_vpn'
 ```
 
 **What you should see:** the `inet mango_vpn` table with forward rules that match the matrix above.
 
-### B1.8 Verify real-time disconnect and revocation (Lab 1)
+### 1.8 Verify real-time disconnect and revocation
 
 1. On `admin-win11`, open **Sessions**, and click **Disconnect** on `client01`'s active session.
 2. Check the gateway again:
 
    ```bash
-   ssh -i deploy/gns3/.local/lab_ed25519 lab@203.0.113.10 'docker exec mango-b1-vpn-gateway wg show'
+   ssh -i deploy/gns3/.local/lab_ed25519 lab@203.0.113.10 'docker exec mango-gns3-vpn-gateway wg show'
    ```
 
    `client01`'s peer should disappear from `wg0` immediately. `client-win11` should then fail to reach `http://10.30.0.10/`.
@@ -488,251 +481,16 @@ ssh -i deploy/gns3/.local/lab_ed25519 lab@203.0.113.10 'docker exec mango-b1-vpn
 
 ---
 
-## Part B2: AWS Split-VPC Lab (`Mango-VPN-TrackB2-AWS-VPC`)
+## Clean Teardown
 
-> **Important: Lab 2 is a separate GNS3 project.** It has its own fresh linked-clone Windows desktops, its own routers (including `aws-igw`), its own zone targets, and its own `rds-postgres` database. Lab 1's CA trust, installed agents, `staff01` and `client01` users, and TOTP enrollments do **not** exist here. You onboard Lab 2's desktops from scratch. Only one lab runs at a time, because both labs use `203.0.113.0/24`.
-
-Complete Part B0 first. Stop Lab 1 before you start this part (step B2.1).
-
-```mermaid
-flowchart LR
-  hostisp["host-isp (virbr-gns3 203.0.113.1)"] --- inetsw["internet-sw (203.0.113.0/24)"]
-  inetsw --- ispa["isp-a-router (ether1 203.0.113.21, ether2 192.168.10.1/24)"]
-  inetsw --- ispb["isp-b-router (ether1 203.0.113.22, ether2 192.168.20.1/24)"]
-  inetsw --- igw["aws-igw (ether1 203.0.113.2, VIPs .10 ALB and .20 WG EIP; ether2 10.50.1.1/24; ether3 10.50.10.1/24; ether4 172.28.0.2/24)"]
-  ispa --- ispasw["isp-a-sw"]
-  ispasw --- admin["admin-win11 (ADMIN, ISP-A)"]
-  ispasw --- client["client-win11 (CLIENT, ISP-A)"]
-  ispb --- ispbsw["isp-b-sw"]
-  ispbsw --- staff["staff-win10 (STAFF, ISP-B)"]
-  igw --- pub["pub-sw (10.50.1.0/24)"]
-  pub --- alb["aws-alb (10.50.1.10, Caddy)"]
-  pub --- gw["ec2-wg-gateway (eth0 10.50.1.20, eth1 oob-nat; mango-b2-vpn-gateway 172.29.0.10)"]
-  oob["oob-nat (NAT, management)"] --- gw
-  igw --- priv["priv-sw (10.50.10.0/24)"]
-  priv --- api["ecs-api (10.50.10.11, SEED_ON_BOOT=true)"]
-  priv --- portal["ecs-portal (10.50.10.12)"]
-  priv --- rds["rds-postgres (10.50.10.13)"]
-  igw --- vpc["vpc-router (ether1 172.28.0.1/24, ether2 10.99.0.1/24, ether3 10.20.0.1/16, ether4 10.30.0.1/24)"]
-  vpc --- ta["target-admin (10.99.0.10)"]
-  vpc --- ts["target-staff (10.20.0.10)"]
-  vpc --- tc["target-client (10.30.0.10)"]
-```
-
-### B2.1 Stop Lab 1 and provision the Lab 2 project
-
-If Lab 1 is running, stop it in the GNS3 GUI. `provision-gns3-lab.py` also closes any other open `Mango-VPN-*` project, but stopping it first is clearer. Then run:
-
-```bash
-python3 deploy/gns3/provision-gns3-lab.py --lab b2 --recreate --start-core --start-clients
-```
-
-This command does the following:
-
-- Creates `Mango-VPN-TrackB2-AWS-VPC` with 22 nodes and 21 links.
-- Writes `deploy/gns3/.local/b2-gateway.env`, plus the container environment with `WG_SERVER_ENDPOINT=203.0.113.20:51820`, `VPN_DAEMON_URL=http://10.50.1.20:50051`, `WG_DNS=""`, and `SEED_ON_BOOT=true`.
-- Configures the four CHR routers, `isp-a-router`, `isp-b-router`, `vpc-router`, and `aws-igw`.
-- Starts the nodes. `rds-postgres` starts first. `ecs-api` runs its migrations and then runs `seed.js` and `seed-test-targets.js` on boot. `ecs-portal` and `aws-alb` start next, followed by `ec2-wg-gateway` and the three Windows desktops.
-
-Read the generated credentials:
-
-```bash
-jq -r '{admin_user: .seed_admin_username, admin_pass: .seed_admin_password, mikrotik_pass: .mikrotik_admin_password}' deploy/gns3/.local/lab-secrets.json
-```
-
-**Checkpoint:** GNS3 shows 22 nodes and 21 links.
-
-### B2.2 Sync and start `mango-b2-vpn-gateway` on `ec2-wg-gateway`
-
-`ec2-wg-gateway` has two interfaces. Its management address is on `virbr0`, and the script finds it there. Wait for its `cloud-init` to finish, then discover the address and wait for SSH:
-
-```bash
-GATEWAY_OOB_IP="$(ip neigh show dev virbr0 | awk '$1 ~ /^192\.168\.122\./ && $NF != "FAILED" && $NF != "INCOMPLETE" {print $1; exit}')"
-echo "GATEWAY_OOB_IP=$GATEWAY_OOB_IP"
-until ssh -i deploy/gns3/.local/lab_ed25519 -o StrictHostKeyChecking=accept-new -o ConnectTimeout=3 "lab@${GATEWAY_OOB_IP}" true 2>/dev/null; do sleep 5; done
-```
-
-If `ip neigh` shows no address yet, read `/var/lib/libvirt/dnsmasq/virbr0.status` or run `ip -br addr` in the `ec2-wg-gateway` console in GNS3. Then pass the address explicitly in the next command.
-
-```bash
-./deploy/gns3/sync-lab.sh b2 "$GATEWAY_OOB_IP"
-```
-
-`sync-lab.sh b2` does the following:
-
-- Installs `/opt/mango-gateway/.env` with mode `0600`.
-- Streams `docker save mango-gns3-gateway:local` over SSH into `sudo docker load` on the gateway.
-- Starts `/opt/mango-gateway/docker-compose.yml`, which runs `mango-b2-vpn-gateway`.
-- Waits for `http://10.50.1.20:50051/health` to respond.
-
-It does **not** run a seed step, because `ecs-api` already seeds `rds-postgres` on boot.
-
-### B2.3 Inspect the Lab 2 AWS Split-VPC architecture and egress
-
-From the host, check the three public addresses, then `aws-igw` and the WireGuard EIP:
-
-```bash
-sudo ./deploy/gns3/host-pseudo-isp.sh status
-ping -c1 203.0.113.2
-ping -c1 203.0.113.20
-```
-
-Then check the health endpoint through the ALB:
-
-```bash
-curl --fail --cacert deploy/gns3/.local/lab-ca.crt --resolve vpn.mango.lab:443:203.0.113.10 https://vpn.mango.lab/health
-```
-
-This request follows the full path: `aws-igw` dst-nat to `aws-alb` (`10.50.1.10`), then to `ecs-api` (`10.50.10.11`), then to `rds-postgres` (`10.50.10.13`). If it fails while `ecs-api` is still seeding, check the container logs in the GNS3 GUI and try again.
-
-Check the gateway container:
-
-```bash
-ssh -i deploy/gns3/.local/lab_ed25519 "lab@${GATEWAY_OOB_IP}" 'sudo docker ps --format "table {{.Names}}\t{{.Status}}"'
-```
-
-Then check VPC egress through `aws-igw`:
-
-```bash
-./deploy/gns3/vpc-internet.sh b2 status
-```
-
-**What you should see:** `vpc-internet: on` by default. The command toggles the `vpc-internet-egress` filter on `aws-igw`.
-
-### B2.4 Confirm pre-tunnel isolation (Lab 2)
-
-In the `client-win11` VNC console of Lab 2, open **PowerShell** and run:
-
-```powershell
-Test-NetConnection 10.99.0.10 -Port 80
-Test-NetConnection 10.20.0.10 -Port 80
-Test-NetConnection 10.30.0.10 -Port 80
-```
-
-**What you should see:** `TcpTestSucceeded : False` for all three.
-
-Then open the three internal URLs in Microsoft Edge: `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/`, and `http://client.internal.mango.lab/`. Each one should time out with `ERR_CONNECTION_TIMED_OUT` until the tunnel is up.
-
-### B2.5 Onboard Lab 2's `admin-win11`, enroll TOTP, connect, and create `staff01` and `client01`
-
-Open the Lab 2 `admin-win11` VNC console and follow these steps in order. The enrollment is new, because this lab uses its own `rds-postgres`.
-
-1. Open **PowerShell as Administrator**, then run:
-
-   ```powershell
-   irm http://vpn.mango.lab/lab-setup/setup-windows.ps1 -OutFile setup-windows.ps1
-   Set-ExecutionPolicy -Scope Process Bypass
-   .\setup-windows.ps1
-   ```
-
-2. In Edge, go to `https://vpn.mango.lab`, sign in as `admin` (use `seed_admin_password` from `lab-secrets.json`), and enroll TOTP.
-3. Download `mango-agent-setup-<version>.exe` from the **Help** tab or from `https://vpn.mango.lab/downloads/`. Run the wizard, keep `C:\Program Files\MangoVPN`, and enter `https://vpn.mango.lab` on the **API URL** page. For a silent install instead, run `.\setup-windows.ps1 -InstallAgent`, which skips the API URL page.
-4. Check the tray tooltip (`MANGO VPN v<version> - Disconnected`). In the portal, open **VPN Connect**, click **Pair Agent (One Click)**, click **Approve**, and then click **Connect VPN**. The tray should show `Connected: 10.13.13.x (WireGuard)`.
-5. In the **Users** tab, create the two non-admin users:
-   - `staff01`, email `staff01@mangovpn.local`, role `STAFF`, and a password of at least 12 characters, such as `<staff01-password>`.
-   - `client01`, email `client01@mangovpn.local`, role `CLIENT`, and a password of at least 12 characters, such as `<client01-password>`.
-
-### B2.6 Onboard Lab 2's `staff-win10` (ISP-B) and `client-win11` (ISP-A) and connect all three desktops
-
-Each desktop has its own OS disk, so repeat the full sequence on each one.
-
-**On `staff-win10` (ISP-B, `192.168.20.x`):**
-
-1. Open **PowerShell as Administrator** and run the three `setup-windows.ps1` commands from B2.5 step 1.
-2. In Edge, go to `https://vpn.mango.lab`, sign in as `staff01`, and enroll TOTP in this lab.
-3. Install `mango-agent-setup-<version>.exe` from `https://vpn.mango.lab/downloads/`. On the **API URL** page, enter `https://vpn.mango.lab`.
-4. In the portal, click **Pair Agent (One Click)**, then **Approve**, then **Connect VPN**.
-
-**On `client-win11` (ISP-A, `192.168.10.x`):**
-
-1. Open **PowerShell as Administrator** and run the three `setup-windows.ps1` commands from B2.5 step 1.
-2. In Edge, go to `https://vpn.mango.lab`, sign in as `client01`, and enroll TOTP in this lab.
-3. Install `mango-agent-setup-<version>.exe` from `https://vpn.mango.lab/downloads/`. On the **API URL** page, enter `https://vpn.mango.lab`.
-4. In the portal, click **Pair Agent (One Click)**, then **Approve**, then **Connect VPN**.
-
-**Checkpoint:** All three desktops show `Connected: 10.13.13.x` in their system trays.
-
-### B2.7 Verify handshakes, multi-ISP endpoints (`203.0.113.20`), RBAC, and nftables (Lab 2)
-
-**WireGuard peers.** On `ec2-wg-gateway`:
-
-```bash
-ssh -i deploy/gns3/.local/lab_ed25519 "lab@${GATEWAY_OOB_IP}" 'sudo docker exec mango-b2-vpn-gateway wg show'
-```
-
-**What you should see:** three peers with recent handshakes. The ISP-A peers show `endpoint: 203.0.113.21:<port>`, and the ISP-B peer shows `endpoint: 203.0.113.22:<port>`.
-
-**Multi-ISP UDP traffic.** On the Linux host:
-
-```bash
-sudo tcpdump -ni virbr-gns3 udp port 51820
-```
-
-**What you should see:** UDP packets between `203.0.113.21` or `203.0.113.22` and `203.0.113.20.51820`. This confirms that the WireGuard EIP works through `aws-igw` dst-nat to `10.50.1.20`, separately from the ALB HTTPS path on `203.0.113.10:443`.
-
-**RBAC matrix.** Test each desktop against the three zones. Use the visual check first, and the optional CLI check second. Both are read against the matrix table below.
-
-**Visual check in Edge (primary).** On each Lab 2 desktop, open these URLs in Microsoft Edge over HTTP: `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/`, and `http://client.internal.mango.lab/`. An allowed zone renders its styled app, and **Live VPN diagnostics** shows your `Client VPN IP: 10.13.13.x`. Typing a denied URL into the address bar times out with `ERR_CONNECTION_TIMED_OUT`. Clicking a denied zone in the switcher shows the **403 — Not Authorized** overlay instead. The direct IP URLs (`http://10.99.0.10/`, `http://10.20.0.10/`, `http://10.30.0.10/`) time out in the address bar the same way.
-
-**Optional CLI check.** This PowerShell loop is an automated alternative to the browser check, not the main test. Run it on each Lab 2 desktop:
-
-```powershell
-foreach ($t in '10.99.0.10','10.20.0.10','10.30.0.10') {
-  Test-NetConnection $t -Port 80 | Select-Object RemoteAddress, TcpTestSucceeded
-  try { (Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 "http://$t/health.json").StatusCode } catch { "blocked: $($_.Exception.Message)" }
-}
-```
-
-The expected results are the same:
-
-| Desktop (role) | `10.99.0.10` (admin zone) | `10.20.0.10` (staff zone) | `10.30.0.10` (client zone) |
-|---|---|---|---|
-| `admin-win11` (ADMIN) | Allowed | Allowed | Allowed |
-| `staff-win10` (STAFF) | Denied | Allowed on HTTP and HTTPS | Allowed on HTTP and HTTPS |
-| `client-win11` (CLIENT) | Denied | Denied | Allowed on HTTP and HTTPS |
-
-**nftables on the gateway:**
-
-```bash
-ssh -i deploy/gns3/.local/lab_ed25519 "lab@${GATEWAY_OOB_IP}" 'sudo docker exec mango-b2-vpn-gateway nft list table inet mango_vpn'
-```
-
-### B2.8 Verify real-time disconnect and revocation (Lab 2)
-
-1. On Lab 2's `admin-win11`, open **Sessions**, and click **Disconnect** on `client01`'s active session.
-2. Check the gateway:
-
-   ```bash
-   ssh -i deploy/gns3/.local/lab_ed25519 "lab@${GATEWAY_OOB_IP}" 'sudo docker exec mango-b2-vpn-gateway wg show'
-   ```
-
-   The API (`ecs-api`, `10.50.10.11`) tells the gateway (`10.50.1.20:50051`) to remove `client01`'s peer, so it should disappear right away. `client-win11` should then lose access to `http://10.30.0.10/`.
-3. Click **Disconnect VPN** in the `client-win11` tray or in the portal before you reconnect.
-
-> **Warning:** **Devices → Revoke** permanently bans that VM's `deviceFingerprint`. To reconnect the VM, reset its agent identity (`C:\ProgramData\MangoVPN\config.json`) and reinstall the agent.
-
----
-
-## Switching Labs and Clean Teardown
-
-**Switching labs:**
-
-1. Disconnect the active client sessions (**Disconnect VPN** on each desktop).
-2. Stop the running project in the GNS3 GUI. `--recreate` also closes it for you.
-3. Start the other lab:
-   - To rebuild it cleanly, run `python3 deploy/gns3/provision-gns3-lab.py --lab <b1|b2> --recreate --start-core --start-clients`, then `./deploy/gns3/sync-lab.sh <b1|b2>`.
-   - To reopen a lab that is already provisioned, without wiping its VMs or database, open the project in the GNS3 GUI and start its nodes. Run `./deploy/gns3/sync-lab.sh <b1|b2>` again if the configs or images changed.
-
-**Teardown:**
-
-1. Disconnect VPN on each desktop, then stop the running GNS3 project in the GUI.
+1. Disconnect VPN on each desktop, then stop the GNS3 project in the GUI.
 2. Remove the pseudo-ISP from the host:
 
    ```bash
    sudo ./deploy/gns3/host-pseudo-isp.sh down
    ```
 
-3. When you finish with both labs, delete `deploy/gns3/.local/`. It holds the lab CA key, the server certificate, the SSH key `lab_ed25519`, and `lab-secrets.json`.
+3. Delete `deploy/gns3/.local/`. It holds the lab CA key, the server certificate, the SSH key `lab_ed25519`, and `lab-secrets.json`.
 4. Optional: remove the GNS3 bridge permanently with `sudo virsh net-destroy gns3-lab && sudo virsh net-undefine gns3-lab`.
 
 For the troubleshooting table and the full shutdown steps, see [chapter 05](05-troubleshooting-and-reference.md#track-b-gns3). For every flag, address, and file, see the [GNS3 Deployment Reference](../deploy/gns3.md).

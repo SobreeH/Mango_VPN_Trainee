@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Provision the lean Track B GNS3 labs through the v3 REST API."""
+"""Provision the single-EC2 Track B GNS3 lab through the v3 REST API."""
 from __future__ import annotations
 
 import argparse
@@ -23,6 +23,8 @@ QEMU_OPTIONS = (
     "-global virtio-net-pci.gso=off -global virtio-net-pci.guest_csum=off"
 )
 MIN_ADMIN_PASSWORD_LENGTH = 12
+
+PROJECT_NAME = "Mango-VPN-TrackB"
 
 
 class GNS3:
@@ -204,37 +206,21 @@ def write_envs(s: dict[str, str]) -> None:
     if release:
         common.update({line.split("=", 1)[0]: line.split("=", 1)[1] for line in agent_env_lines(release)})
     write_file(
-        "b1.env",
+        "lab.env",
         {
             **common,
             "WG_SERVER_ENDPOINT": "203.0.113.10:51820",
             "DATABASE_URL": f"postgresql://mango:{s['postgres_password']}@localhost:15432/mangovpn?schema=public",
         },
     )
-    write_file(
-        "b2-gateway.env",
-        {
-            "DAEMON_LISTEN_ADDR": "0.0.0.0:50051",
-            "DAEMON_SHARED_SECRET": s["daemon_shared_secret"],
-            "WG_PRIVATE_KEY": s["wg_private_key"],
-            "WG_INTERFACE": "wg0",
-            "WG_LISTEN_PORT": "51820",
-            "WG_GATEWAY_CIDR": "10.13.13.1/24",
-        },
-    )
 
 
 DOCKER_TEMPLATES = {
     "Mango Target Node": ("mango-gns3-target:local", "guest", 1),
-    "Mango ALB Caddy": ("mango-gns3-alb-caddy:local", "guest", 1),
-    "Mango ECS API": ("mango-gns3-ecs-api:local", "guest", 1),
-    "Mango ECS Portal": ("mango-gns3-ecs-portal:local", "guest", 1),
-    "Mango RDS Postgres": ("mango-gns3-rds-postgres:local", "guest", 1),
 }
 
 QEMU_TEMPLATES = {
-    "Mango Cloud EC2 Server (B1)": (4096, 2, 3, "cloud-ec2-b1-seed.iso"),
-    "Mango EC2 WG Gateway (B2)": (2048, 2, 2, "ec2-wg-gateway-b2-seed.iso"),
+    "Mango Cloud EC2 Server": (4096, 2, 3, "cloud-ec2-seed.iso"),
 }
 
 
@@ -320,7 +306,7 @@ def ensure_lab_templates(api: GNS3, all_templates: list[dict]) -> dict[str, str]
 
 
 def node_specs(
-    lab: str, s: dict[str, str], clients: dict[str, str], mikrotik_template: str
+    s: dict[str, str], clients: dict[str, str], mikrotik_template: str
 ) -> list[dict]:
     out: list[dict] = []
 
@@ -352,71 +338,18 @@ def node_specs(
     add("isp-b-sw", "Ethernet switch", -280, 230, kind="switch")
     add("staff-win10", clients["win10"], -80, 230, kind="qemu")
 
-    if lab == "b1":
-        add("cloud-ec2-server", "Mango Cloud EC2 Server (B1)", 140, 0, kind="qemu")
-        add("vpc-router", mikrotik_template, 420, 0, kind="mikrotik", rsc="vpc-b1.rsc")
-        add("target-admin", "Mango Target Node", 680, -140, "ZONE=admin")
-        add("target-staff", "Mango Target Node", 680, 0, "ZONE=staff")
-        add("target-client", "Mango Target Node", 680, 140, "ZONE=client")
-    else:
-        ecs_api_env = "\n".join(
-            [
-                "NODE_IP=10.50.10.11/24",
-                "NODE_GW=10.50.10.1",
-                "DB_HOST=10.50.10.13",
-                "NODE_ENV=production",
-                "PORT=4000",
-                f"DATABASE_URL=postgresql://mango:{s['postgres_password']}@10.50.10.13:5432/mangovpn?schema=public",
-                f"JWT_SECRET={s['jwt_secret']}",
-                f"REFRESH_SECRET={s['refresh_secret']}",
-                f"TOTP_ENCRYPTION_KEY={s['totp_encryption_key']}",
-                f"DAEMON_SHARED_SECRET={s['daemon_shared_secret']}",
-                "VPN_DAEMON_URL=http://10.50.1.20:50051",
-                f"WG_SERVER_PUBLIC_KEY={s['wg_public_key']}",
-                "WG_SERVER_ENDPOINT=203.0.113.20:51820",
-                "WG_DNS=",
-                "CORS_ORIGIN=https://vpn.mango.lab",
-                "SEED_ON_BOOT=true",
-                f"SEED_ADMIN_USERNAME={s['seed_admin_username']}",
-                f"SEED_ADMIN_PASSWORD={s['seed_admin_password']}",
-                *agent_env_lines(load_lab_agent_release()),
-            ]
-        )
-        ecs_portal_env = "\n".join(
-            [
-                "NODE_IP=10.50.10.12/24",
-                "NODE_GW=10.50.10.1",
-                "VITE_API_URL=https://vpn.mango.lab",
-                "VITE_AGENT_URL=http://127.0.0.1:47821",
-            ]
-        )
-        rds_env = "\n".join(
-            [
-                "NODE_IP=10.50.10.13/24",
-                "NODE_GW=10.50.10.1",
-                "POSTGRES_USER=mango",
-                f"POSTGRES_PASSWORD={s['postgres_password']}",
-                "POSTGRES_DB=mangovpn",
-            ]
-        )
-        add("aws-igw", mikrotik_template, 140, 0, kind="mikrotik", rsc="aws-igw.rsc")
-        add("pub-sw", "Ethernet switch", 320, -160, kind="switch")
-        add("aws-alb", "Mango ALB Caddy", 520, -230, "NODE_IP=10.50.1.10/24\nNODE_GW=10.50.1.1")
-        add("ec2-wg-gateway", "Mango EC2 WG Gateway (B2)", 520, -80, kind="qemu")
-        add("priv-sw", "Ethernet switch", 320, 120, kind="switch")
-        add("ecs-api", "Mango ECS API", 520, 50, ecs_api_env)
-        add("ecs-portal", "Mango ECS Portal", 520, 150, ecs_portal_env)
-        add("rds-postgres", "Mango RDS Postgres", 520, 250, rds_env)
-        add("vpc-router", mikrotik_template, 760, 0, kind="mikrotik", rsc="vpc-b2.rsc")
-        add("target-admin", "Mango Target Node", 1000, -140, "ZONE=admin")
-        add("target-staff", "Mango Target Node", 1000, 0, "ZONE=staff")
-        add("target-client", "Mango Target Node", 1000, 140, "ZONE=client")
+    # Single-EC2 Track B lab.
+    add("cloud-ec2-server", "Mango Cloud EC2 Server", 140, 0, kind="qemu")
+    add("vpc-router", mikrotik_template, 420, 0, kind="mikrotik", rsc="vpc.rsc")
+    add("target-admin", "Mango Target Node", 680, -140, "ZONE=admin")
+    add("target-staff", "Mango Target Node", 680, 0, "ZONE=staff")
+    add("target-client", "Mango Target Node", 680, 140, "ZONE=client")
 
     return out
 
 
-def link_plan(lab: str) -> list[tuple[str, int, str, int]]:
-    links = [
+def link_plan() -> list[tuple[str, int, str, int]]:
+    return [
         ("host-isp", 0, "internet-sw", 0),
         ("isp-a-router", 0, "internet-sw", 0),
         ("isp-b-router", 0, "internet-sw", 0),
@@ -425,56 +358,23 @@ def link_plan(lab: str) -> list[tuple[str, int, str, int]]:
         ("client-win11", 0, "isp-a-sw", 0),
         ("isp-b-router", 1, "isp-b-sw", 0),
         ("staff-win10", 0, "isp-b-sw", 0),
+        ("cloud-ec2-server", 0, "internet-sw", 0),
+        ("oob-nat", 0, "cloud-ec2-server", 2),
+        ("cloud-ec2-server", 1, "vpc-router", 0),
+        ("vpc-router", 1, "target-admin", 0),
+        ("vpc-router", 2, "target-staff", 0),
+        ("vpc-router", 3, "target-client", 0),
     ]
-    if lab == "b1":
-        links.extend(
-            [
-                ("cloud-ec2-server", 0, "internet-sw", 0),
-                ("oob-nat", 0, "cloud-ec2-server", 2),
-                ("cloud-ec2-server", 1, "vpc-router", 0),
-                ("vpc-router", 1, "target-admin", 0),
-                ("vpc-router", 2, "target-staff", 0),
-                ("vpc-router", 3, "target-client", 0),
-            ]
-        )
-    else:
-        links.extend(
-            [
-                ("aws-igw", 0, "internet-sw", 0),
-                ("aws-igw", 1, "pub-sw", 0),
-                ("aws-igw", 2, "priv-sw", 0),
-                ("aws-alb", 0, "pub-sw", 0),
-                ("ec2-wg-gateway", 0, "pub-sw", 0),
-                ("oob-nat", 0, "ec2-wg-gateway", 1),
-                ("ecs-api", 0, "priv-sw", 0),
-                ("ecs-portal", 0, "priv-sw", 0),
-                ("rds-postgres", 0, "priv-sw", 0),
-                ("vpc-router", 0, "aws-igw", 3),
-                ("vpc-router", 1, "target-admin", 0),
-                ("vpc-router", 2, "target-staff", 0),
-                ("vpc-router", 3, "target-client", 0),
-            ]
-        )
-    return links
 
 
-def zone_drawings(lab: str) -> list[tuple[int, int, str]]:
-    if lab == "b1":
-        zones = [
-            (-980, -410, 380, 840, "Host Pseudo-ISP (203.0.113.0/24)", "#38bdf8"),
-            (-560, -410, 620, 410, "ISP-A Office/Home (192.168.10.0/24)", "#a78bfa"),
-            (-560, 20, 620, 420, "ISP-B Remote/Cafe (192.168.20.0/24)", "#f472b6"),
-            (80, -410, 480, 850, "Mock Cloud - Single EC2 (B1)", "#34d399"),
-            (590, -410, 320, 850, "Private Target Zones", "#fbbf24"),
-        ]
-    else:
-        zones = [
-            (-980, -410, 380, 840, "Host Pseudo-ISP (203.0.113.0/24)", "#38bdf8"),
-            (-560, -410, 620, 410, "ISP-A Office/Home (192.168.10.0/24)", "#a78bfa"),
-            (-560, 20, 620, 420, "ISP-B Remote/Cafe (192.168.20.0/24)", "#f472b6"),
-            (80, -410, 760, 850, "Mock Cloud - AWS VPC 10.50.0.0/16 (B2)", "#34d399"),
-            (880, -410, 320, 850, "Private Target Zones", "#fbbf24"),
-        ]
+def zone_drawings() -> list[tuple[int, int, str]]:
+    zones = [
+        (-980, -410, 380, 840, "Host Pseudo-ISP (203.0.113.0/24)", "#38bdf8"),
+        (-560, -410, 620, 410, "ISP-A Office/Home (192.168.10.0/24)", "#a78bfa"),
+        (-560, 20, 620, 420, "ISP-B Remote/Cafe (192.168.20.0/24)", "#f472b6"),
+        (80, -410, 480, 850, "Mock Cloud - Single EC2", "#34d399"),
+        (590, -410, 320, 850, "Private Target Zones", "#fbbf24"),
+    ]
     out = []
     for x, y, w, h, title, color in zones:
         svg = (
@@ -664,12 +564,12 @@ class RouterOSTelnet:
         raise RuntimeError(f"Timed out during MikroTik console login; output: {text[-700:]}")
 
 
-def router_specs(lab: str, mikrotik_template: str) -> list[dict]:
-    files = {"isp-a-router": "isp-a.rsc", "isp-b-router": "isp-b.rsc"}
-    if lab == "b1":
-        files["vpc-router"] = "vpc-b1.rsc"
-    else:
-        files.update({"vpc-router": "vpc-b2.rsc", "aws-igw": "aws-igw.rsc"})
+def router_specs(mikrotik_template: str) -> list[dict]:
+    files = {
+        "isp-a-router": "isp-a.rsc",
+        "isp-b-router": "isp-b.rsc",
+        "vpc-router": "vpc.rsc",
+    }
     return [{"name": name, "template": mikrotik_template, "rsc": filename} for name, filename in files.items()]
 
 
@@ -683,9 +583,7 @@ def rsc_commands(filename: str) -> list[str]:
 REQUIRED_ETHERNET_INTERFACES = {
     "isp-a.rsc": ("ether1", "ether2"),
     "isp-b.rsc": ("ether1", "ether2"),
-    "vpc-b1.rsc": ("ether1", "ether2", "ether3", "ether4"),
-    "vpc-b2.rsc": ("ether1", "ether2", "ether3", "ether4"),
-    "aws-igw.rsc": ("ether1", "ether2", "ether3", "ether4"),
+    "vpc.rsc": ("ether1", "ether2", "ether3", "ether4"),
 }
 
 
@@ -742,9 +640,7 @@ def configure_router(node: dict, filename: str, password: str, previous_password
         expected = {
             "isp-a.rsc": ["isp-a-router", "203.0.113.21", "192.168.10.1"],
             "isp-b.rsc": ["isp-b-router", "203.0.113.22", "192.168.20.1"],
-            "vpc-b1.rsc": ["vpc-router", "172.28.0.1", "10.99.0.1", "10.20.0.1", "10.30.0.1"],
-            "vpc-b2.rsc": ["vpc-router", "172.28.0.1", "10.99.0.1", "10.20.0.1", "10.30.0.1"],
-            "aws-igw.rsc": ["aws-igw", "203.0.113.2", "203.0.113.10", "203.0.113.20", "10.50.1.1", "10.50.10.1", "172.28.0.2"],
+            "vpc.rsc": ["vpc-router", "172.28.0.1", "10.99.0.1", "10.20.0.1", "10.30.0.1"],
         }[filename]
         verification = ""
         for command in checks:
@@ -769,43 +665,6 @@ def node_is_running(node: dict) -> bool:
     return node.get("status") in {"started", "running"} or node.get("node_type") == "dynamips" and node.get("status") == "started"
 
 
-def toggle_vpc_internet(api: GNS3, action: str, mikrotik_password: str) -> None:
-    project_name = "Mango-VPN-TrackB2-AWS-VPC"
-    projects = {p["name"]: p for p in api.get("/projects")}
-    project = projects.get(project_name)
-    if not project:
-        raise RuntimeError(f"GNS3 project {project_name} must already exist")
-    pid = project["project_id"]
-    if project.get("status") != "opened":
-        api.post(f"/projects/{pid}/open")
-    nodes = {n["name"]: n for n in api.get(f"/projects/{pid}/nodes")}
-    node = nodes.get("aws-igw")
-    if not node:
-        raise RuntimeError(f"GNS3 project {project_name} is missing aws-igw")
-    if not node_is_running(node):
-        raise RuntimeError("GNS3 aws-igw node must be running for --vpc-internet")
-    port = node.get("console")
-    if not port:
-        raise RuntimeError("GNS3 aws-igw node has no telnet console port")
-    command = {
-        "on": '/ip firewall filter enable [find comment="vpc-internet-egress"]',
-        "off": '/ip firewall filter disable [find comment="vpc-internet-egress"]',
-        "status": ':put [/ip firewall filter get [find comment="vpc-internet-egress"] disabled]',
-    }[action]
-    conn = RouterOSTelnet(int(port))
-    try:
-        conn.login(mikrotik_password)
-        conn.send(command)
-        output = conn.wait_for(conn.PROMPT_RE.pattern, 30)
-    finally:
-        conn.close()
-    if action == "status":
-        enabled = bool(re.search(r"(?m)^\s*false\s*$", output.replace("\r", "\n")))
-        print(f"vpc-internet: {'on' if enabled else 'off'}")
-    else:
-        print(f"vpc-internet: {action}")
-
-
 def start_node(api: GNS3, pid: str, node: dict) -> None:
     if not node_is_running(node):
         api.post(f"/projects/{pid}/nodes/{node['node_id']}/start", query="?wait=true")
@@ -819,8 +678,8 @@ def stop_node(api: GNS3, pid: str, node: dict) -> None:
     node["status"] = "stopped"
 
 
-def configure_routers(api: GNS3, pid: str, lab: str, mikrotik_template: str, password: str, nodes: dict[str, dict], previously_running: dict[str, bool], previous_password: str | None = None) -> None:
-    specs = router_specs(lab, mikrotik_template)
+def configure_routers(api: GNS3, pid: str, mikrotik_template: str, password: str, nodes: dict[str, dict], previously_running: dict[str, bool], previous_password: str | None = None) -> None:
+    specs = router_specs(mikrotik_template)
     for spec in specs:
         if spec["name"] not in nodes:
             raise RuntimeError(f"Project is missing MikroTik router node {spec['name']}")
@@ -842,35 +701,33 @@ def configure_routers(api: GNS3, pid: str, lab: str, mikrotik_template: str, pas
 def provision(
     api: GNS3,
     template_ids: dict[str, str],
-    lab: str,
     args: argparse.Namespace,
     s: dict[str, str],
     clients: dict[str, str],
     mikrotik_template: str,
     previous_mikrotik_password: str | None = None,
 ) -> None:
-    project_name = "Mango-VPN-TrackB1-SingleEC2" if lab == "b1" else "Mango-VPN-TrackB2-AWS-VPC"
     projects = {p["name"]: p for p in api.get("/projects")}
-    close_other_mango_projects(api, projects, project_name)
+    close_other_mango_projects(api, projects, PROJECT_NAME)
 
-    if project_name in projects and args.recreate:
-        pid = projects[project_name]["project_id"]
-        if projects[project_name].get("status") == "opened":
+    if PROJECT_NAME in projects and args.recreate:
+        pid = projects[PROJECT_NAME]["project_id"]
+        if projects[PROJECT_NAME].get("status") == "opened":
             api.post(f"/projects/{pid}/close")
         api.delete(f"/projects/{pid}")
-        projects.pop(project_name)
+        projects.pop(PROJECT_NAME)
 
-    if project_name in projects and not args.recreate:
-        project = projects[project_name]
+    if PROJECT_NAME in projects and not args.recreate:
+        project = projects[PROJECT_NAME]
         pid = project["project_id"]
         was_open = project.get("status") == "opened"
         api.post(f"/projects/{pid}/open")
         if args.configure_routers:
             existing_nodes = {n["name"]: n for n in api.get(f"/projects/{pid}/nodes")}
-            router_names = {sp["name"] for sp in router_specs(lab, mikrotik_template)}
+            router_names = {sp["name"] for sp in router_specs(mikrotik_template)}
             prior = {name: node_is_running(existing_nodes[name]) for name in router_names if name in existing_nodes}
             configure_routers(
-                api, pid, lab, mikrotik_template, s["mikrotik_admin_password"], existing_nodes,
+                api, pid, mikrotik_template, s["mikrotik_admin_password"], existing_nodes,
                 prior if not (args.start_core or args.start_clients) else {},
                 previous_mikrotik_password,
             )
@@ -881,20 +738,20 @@ def provision(
                         start_node(api, pid, node)
             elif not was_open:
                 api.post(f"/projects/{pid}/close")
-            print(f"Re-applied MikroTik configurations in {project_name} (project was {'open' if was_open else 'closed'})")
+            print(f"Re-applied MikroTik configurations in {PROJECT_NAME} (project was {'open' if was_open else 'closed'})")
             return
-        print(f"Project {project_name} already exists (pass --recreate to rebuild cleanly).")
+        print(f"Project {PROJECT_NAME} already exists (pass --recreate to rebuild cleanly).")
         return
 
     project = api.post(
         "/projects",
-        {"name": project_name, "scene_width": 2600, "scene_height": 1600},
+        {"name": PROJECT_NAME, "scene_width": 2600, "scene_height": 1600},
     )
     pid = project["project_id"]
     api.post(f"/projects/{pid}/open")
 
     nodes: dict[str, dict] = {}
-    planned_specs = node_specs(lab, s, clients, mikrotik_template)
+    planned_specs = node_specs(s, clients, mikrotik_template)
     for sp in planned_specs:
         tid = template_ids.get(sp["template"])
         if not tid:
@@ -932,7 +789,7 @@ def provision(
             )
 
     switch_ports: dict[str, int] = {}
-    for a, aa, b, bb in link_plan(lab):
+    for a, aa, b, bb in link_plan():
         if b.endswith("-sw"):
             pb = switch_ports.get(b, 0)
             switch_ports[b] = pb + 1
@@ -947,13 +804,13 @@ def provision(
             ]
         api.post(f"/projects/{pid}/links", {"nodes": endpoints})
 
-    for x, y, svg in zone_drawings(lab):
+    for x, y, svg in zone_drawings():
         api.post(f"/projects/{pid}/drawings", {"x": x, "y": y, "z": 0, "svg": svg})
 
     client_names = {"admin-win11", "client-win11", "staff-win10"}
-    router_names = {sp["name"] for sp in router_specs(lab, mikrotik_template)}
+    router_names = {sp["name"] for sp in router_specs(mikrotik_template)}
     configure_routers(
-        api, pid, lab, mikrotik_template, s["mikrotik_admin_password"], nodes,
+        api, pid, mikrotik_template, s["mikrotik_admin_password"], nodes,
         {} if (args.start_core or args.start_clients) else {name: False for name in router_names},
         previous_mikrotik_password,
     )
@@ -965,14 +822,13 @@ def provision(
     else:
         api.post(f"/projects/{pid}/close")
 
-    print(f"Provisioned {project_name}: {len(nodes)} nodes, {len(link_plan(lab))} links")
+    print(f"Provisioned {PROJECT_NAME}: {len(nodes)} nodes, {len(link_plan())} links")
     print(f"Admin portal login: username={s['seed_admin_username']} (password stored in {LOCAL / 'lab-secrets.json'})")
     print(f"MikroTik console login: username=admin (password stored in {LOCAL / 'lab-secrets.json'} as mikrotik_admin_password)")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Provision lean Track B GNS3 PoC labs")
-    parser.add_argument("--lab", choices=["b1", "b2", "c1", "c2"], required=True)
+    parser = argparse.ArgumentParser(description="Provision single-EC2 Track B GNS3 PoC lab")
     parser.add_argument("--recreate", action="store_true")
     parser.add_argument("--configure-routers", action="store_true")
     parser.add_argument("--start-core", action="store_true")
@@ -983,23 +839,14 @@ def main() -> None:
     parser.add_argument("--admin-password", help="Seed portal ADMIN password, at least 12 characters (or SEED_ADMIN_PASSWORD)")
     parser.add_argument("--mikrotik-password", help="MikroTik CHR admin console password (or MIKROTIK_ADMIN_PASSWORD)")
     parser.add_argument("--dry-run", action="store_true")
-    parser.add_argument("--vpc-internet", choices=["on", "off", "status"], help="Toggle or inspect outbound internet on Lab 2 aws-igw")
     args = parser.parse_args()
     validate_passwords(
         password_override(args.admin_password, "SEED_ADMIN_PASSWORD"),
         password_override(args.mikrotik_password, "MIKROTIK_ADMIN_PASSWORD"),
     )
-    lab = {"c1": "b1", "c2": "b2"}.get(args.lab, args.lab)
-    if args.vpc_internet and lab != "b2":
-        raise RuntimeError("--vpc-internet via GNS3 console is for Lab 2 (b2); use deploy/gns3/vpc-internet.sh b1 ...")
-    project_name = "Mango-VPN-TrackB1-SingleEC2" if lab == "b1" else "Mango-VPN-TrackB2-AWS-VPC"
 
     url, user, password = controller_config()
     api = GNS3(url, user, password)
-    if args.vpc_internet:
-        secrets_data, _ = load_secrets(args.admin_password, args.mikrotik_password)
-        toggle_vpc_internet(api, args.vpc_internet, secrets_data["mikrotik_admin_password"])
-        return
     all_templates = api.get("/templates")
     template_ids = {t["name"]: t["template_id"] for t in all_templates}
 
@@ -1030,13 +877,13 @@ def main() -> None:
             "seed_admin_password": "dry-run-password",
             "mikrotik_admin_password": "dry-run-mikrotik-password",
         }
-        planned_nodes = node_specs(lab, dummy_secrets, clients, mikrotik_template)
-        planned_links = link_plan(lab)
-        print(f"Dry run OK for {project_name} (lab={lab}):")
+        planned_nodes = node_specs(dummy_secrets, clients, mikrotik_template)
+        planned_links = link_plan()
+        print(f"Dry run OK for {PROJECT_NAME}:")
         print(f"  admin-win11 / client-win11 -> {clients['win11']}")
         print(f"  staff-win10                -> {clients['win10']}")
         print(f"  MikroTik CHR template      -> {mikrotik_template}")
-        print("  Router configs: " + ", ".join(f"{sp['name']}={sp['rsc']}" for sp in router_specs(lab, mikrotik_template)))
+        print("  Router configs: " + ", ".join(f"{sp['name']}={sp['rsc']}" for sp in router_specs(mikrotik_template)))
         print(f"  Nodes ({len(planned_nodes)}): {', '.join(n['name'] for n in planned_nodes)}")
         print(f"  Links ({len(planned_links)})")
         return
@@ -1044,7 +891,7 @@ def main() -> None:
     s, previous_mikrotik_password = load_secrets(args.admin_password, args.mikrotik_password)
     write_envs(s)
     template_ids.update(ensure_lab_templates(api, all_templates))
-    provision(api, template_ids, lab, args, s, clients, mikrotik_template, previous_mikrotik_password)
+    provision(api, template_ids, args, s, clients, mikrotik_template, previous_mikrotik_password)
 
 
 if __name__ == "__main__":
