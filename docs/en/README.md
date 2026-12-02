@@ -10,7 +10,7 @@ MANGO VPN removes manual `.conf` file handling for corporate VPN users. Users si
 
 ## 📚 Documentation
 
-- **[🎓 First-Time Beginner Tutorial & Testing Manual (`docs/en/tutorial/README.md`)](tutorial/README.md)** *(หรือฉบับภาษาไทย [docs/th/tutorial/README.md](../th/tutorial/README.md))*: **Start here if it is your first time**. The index links to the chapter handbook in [`docs/en/tutorial/`](tutorial/00-overview-and-setup.md): Track A (Docker-free local dev), Track B (two separate GNS3 mock cloud labs: B1 Single-EC2 and B2 AWS Split-VPC), and Track C (single cloud VM or managed AWS stack), plus automatic `.env` generation and click-by-click testing missions.
+- **[🎓 First-Time Beginner Tutorial & Testing Manual (`docs/en/tutorial/README.md`)](tutorial/README.md)** *(หรือฉบับภาษาไทย [docs/th/tutorial/README.md](../th/tutorial/README.md))*: **Start here if it is your first time**. The index links to the chapter handbook in [`docs/en/tutorial/`](tutorial/00-overview-and-setup.md): Track A (Docker-free local dev), Track B (a GNS3 mock cloud lab), and Track C (single cloud VM or managed AWS stack), plus automatic `.env` generation and click-by-click testing missions.
 - **[🤖 AI Development & Project Scoping Guide (`AGENTS.md`)](../../AGENTS.md)**: **Mandatory reading for all AI coding assistants**: scope rules, cross-boundary collaboration, protected paths, and anti-hallucination guardrails.
 
 ---

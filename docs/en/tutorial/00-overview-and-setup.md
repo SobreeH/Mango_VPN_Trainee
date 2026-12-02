@@ -42,7 +42,7 @@ flowchart LR
 | Control Plane API | `http://localhost:4000` | Password/TOTP auth, short-lived connect tickets, IP allocation, and gateway coordination. |
 | PostgreSQL 16 | `localhost:15432` (container port `5432`) | Stores users, sessions, policies, devices, and audit history. Track A runs it embedded with `npm run db:start` (data in `.local/postgres`); Tracks B and C run PostgreSQL in Docker. |
 | Local Client Agent | `http://127.0.0.1:47821` | `scripts/mock-agent.js` for UI demos, or the Windows agent (`MangoVpnAgent` service plus tray) for a real WireGuard tunnel. |
-| Gateway Daemon | `http://127.0.0.1:50051` (HTTP); `51820/udp` (WireGuard) | Programs `wg0` and role-based `nftables` rules. Track A simulates it with `npm run mock:daemon` (dev-only; no `wg` or `nftables` enforcement). Tracks B and C run the real `vpn-daemon` container. Track B runs it in one of two separate GNS3 lab projects: `mango-b1-vpn-gateway` in Lab B1 (`Mango-VPN-TrackB1-SingleEC2`) or `mango-b2-vpn-gateway` in Lab B2 (`Mango-VPN-TrackB2-AWS-VPC`). Track C runs `vpn-gateway` / `mango-vpn-daemon`. |
+| Gateway Daemon | `http://127.0.0.1:50051` (HTTP); `51820/udp` (WireGuard) | Programs `wg0` and role-based `nftables` rules. Track A simulates it with `npm run mock:daemon` (dev-only; no `wg` or `nftables` enforcement). Tracks B and C run the real `vpn-daemon` container. Track B runs it as `mango-gns3-vpn-gateway` in the GNS3 lab (`Mango-VPN-TrackB`). Track C runs `vpn-gateway` / `mango-vpn-daemon`. |
 
 ### 1.2 The v2 connection lifecycle
 
@@ -101,7 +101,7 @@ The portal runs at one URL (`http://localhost:3000`) for all roles. In developme
 
 ### 1.4 Why HTTPS matters for remote portals
 
-Browsers apply **Private Network Access (PNA)** rules. A page loaded from a public or remote origin is not allowed to call `127.0.0.1` without a permission handshake. The agent answers PNA preflight requests, but a plain `http://` page served from a remote hostname is still blocked from reaching the loopback agent. This is why local work uses `http://localhost:3000` (which the browser treats as local), [chapter 02](02-track-b-gns3-mock-cloud.md) uses a local Lab Root CA (`https://vpn.mango.lab`), trusted separately per GNS3 lab project (`Mango-VPN-TrackB1-SingleEC2` and `Mango-VPN-TrackB2-AWS-VPC`) via `/lab-setup/`, and [chapter 03](03-track-c-cloud-deployment.md) covers HTTPS via `<IP>.sslip.io`, custom domains, ACM, or SSH/SSM port forwarding.
+Browsers apply **Private Network Access (PNA)** rules. A page loaded from a public or remote origin is not allowed to call `127.0.0.1` without a permission handshake. The agent answers PNA preflight requests, but a plain `http://` page served from a remote hostname is still blocked from reaching the loopback agent. This is why local work uses `http://localhost:3000` (which the browser treats as local), [chapter 02](02-track-b-gns3-mock-cloud.md) uses a local Lab Root CA (`https://vpn.mango.lab`), trusted in the GNS3 lab project (`Mango-VPN-TrackB`) via `/lab-setup/`, and [chapter 03](03-track-c-cloud-deployment.md) covers HTTPS via `<IP>.sslip.io`, custom domains, ACM, or SSH/SSM port forwarding.
 
 ### 1.5 The Windows agent and tray
 
@@ -140,7 +140,7 @@ Left-click the tray icon to open the same menu.
 The full chooser table is on the [tutorial index](README.md#which-track-should-i-choose). In short:
 
 - **Track A** (chapter [01](01-track-a-local-dev.md)): Docker-free. Best for learning the portal and Admin CRUD.
-- **Track B** (chapter [02](02-track-b-gns3-mock-cloud.md)): two separate GNS3 lab projects, not one lab. **B1** (`Mango-VPN-TrackB1-SingleEC2`) runs the control plane on one Linux server. **B2** (`Mango-VPN-TrackB2-AWS-VPC`) runs it in an AWS-style VPC. Each project has its own routers, three Windows client desktops (one ADMIN, one STAFF, and one CLIENT, split across two ISPs), zone targets, and database. Only one project runs at a time on the shared host bridge.
+- **Track B** (chapter [02](02-track-b-gns3-mock-cloud.md)): one GNS3 lab project, `Mango-VPN-TrackB`. A single EC2-style Linux server (`cloud-ec2-server`) runs the control plane in Docker Compose, with two simulated ISPs, three Windows client desktops (one ADMIN, one STAFF, and one CLIENT, split across two ISPs), and three zone targets. The ADMIN and CLIENT desktops share one ISP switch and NAT address, so the lab proves that role access comes from the WireGuard peer key and the nftables role, not the network location.
 - **Track C** (chapter [03](03-track-c-cloud-deployment.md)): a single cloud VM (C1) or the managed AWS stack (C2).
 
 ## 3. Phase 1: Check your computer is ready

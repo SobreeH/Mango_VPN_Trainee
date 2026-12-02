@@ -205,8 +205,7 @@ With a session connected in Track B or C, run the command for your track. Each o
 
 | Track | Where to run it | Command |
 |---|---|---|
-| B1, Lab 1 (`Mango-VPN-TrackB1-SingleEC2`, `--lab b1`) | SSH to `lab@203.0.113.10` (`ssh -i deploy/gns3/.local/lab_ed25519 lab@203.0.113.10`), then run the commands on `cloud-ec2-server` | `docker exec mango-b1-vpn-gateway wg show` and `docker exec mango-b1-vpn-gateway nft list table inet mango_vpn` |
-| B2, Lab 2 (`Mango-VPN-TrackB2-AWS-VPC`, `--lab b2`) | SSH to `ec2-wg-gateway` through its `virbr0` address (`ssh -i deploy/gns3/.local/lab_ed25519 lab@<virbr0-ip>`), or open its GNS3 console | `sudo docker exec mango-b2-vpn-gateway wg show` and `sudo docker exec mango-b2-vpn-gateway nft list table inet mango_vpn` |
+| B (`Mango-VPN-TrackB`) | SSH to `lab@203.0.113.10` (`ssh -i deploy/gns3/.local/lab_ed25519 lab@203.0.113.10`), then run the commands on `cloud-ec2-server` | `docker exec mango-gns3-vpn-gateway wg show` and `docker exec mango-gns3-vpn-gateway nft list table inet mango_vpn` |
 | C1 (single VM) | On the cloud VM, in the repository directory | `docker compose -f deploy/cloud-vm/docker-compose.cloud.yml exec vpn-gateway wg show` and `docker compose -f deploy/cloud-vm/docker-compose.cloud.yml exec vpn-gateway nft list table inet mango_vpn` |
 | C2 (managed AWS) | On the WireGuard gateway EC2 instance (`aws ssm start-session`) | `sudo docker exec mango-vpn-daemon wg show` and `sudo docker exec mango-vpn-daemon nft list table inet mango_vpn` |
 
