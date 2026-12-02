@@ -371,7 +371,7 @@ export interface VpnConnectResponse {
 }
 
 export interface VpnDisconnectRequest {
-  sessionId?: string;
+  sessionId: string;
   publicKey?: string;
   peerIdentity?: string;
   providerType?: VpnProviderType;
@@ -399,6 +399,8 @@ export interface DaemonAddPeerRequest {
   providerType?: VpnProviderType;
   gatewayId?: string;
   gatewayEndpoint?: string;
+  username?: string;
+  ephemeralSecret?: string;
   assignedIp: string;
   role?: RoleName;
   policies?: DaemonPolicyRule[];
