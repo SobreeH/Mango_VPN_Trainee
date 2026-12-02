@@ -5,10 +5,8 @@ import (
 	"context"
 	"crypto/ecdh"
 	"crypto/rand"
-	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -312,6 +310,52 @@ type AgentConfig struct {
 	ListenAddr        string
 }
 
+// TrayStatus is the deliberately limited status surface exposed to the local
+// tray companion. It never contains the pairing token or private key material.
+type TrayStatus struct {
+	State          string `json:"state"`
+	Version        string `json:"version"`
+	AssignedIP     string `json:"assignedIp"`
+	ProviderType   string `json:"providerType"`
+	ServerEndpoint string `json:"serverEndpoint"`
+	APIURL         string `json:"apiUrl"`
+	TunnelActive   bool   `json:"tunnelActive"`
+}
+
+// Agent owns the HTTP handler and the lifecycle of the local tunnel.
+type Agent struct {
+	handler      http.Handler
+	state        *agentState
+	rc           *runtimeConfig
+	disconnectFn func(context.Context) (string, error)
+}
+
+func (a *Agent) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	a.handler.ServeHTTP(w, r)
+}
+
+func (a *Agent) TraySnapshot() TrayStatus {
+	a.state.mu.RLock()
+	defer a.state.mu.RUnlock()
+	a.rc.mu.RLock()
+	apiURL := a.rc.apiBaseURL
+	a.rc.mu.RUnlock()
+	assignedIP, endpoint := "", ""
+	if a.state.assignedIP != nil {
+		assignedIP = *a.state.assignedIP
+	}
+	if a.state.serverEndpoint != nil {
+		endpoint = *a.state.serverEndpoint
+	}
+	return TrayStatus{State: a.state.state, Version: a.state.version, AssignedIP: assignedIP,
+		ProviderType: a.state.providerType, ServerEndpoint: endpoint, APIURL: apiURL,
+		TunnelActive: a.state.state == "connected"}
+}
+
+func (a *Agent) Disconnect(ctx context.Context) (string, error) {
+	return a.disconnectFn(ctx)
+}
+
 type agentState struct {
 	mu             sync.RWMutex
 	startedAt      time.Time
@@ -389,7 +433,7 @@ func generateCurve25519Keypair() (*ecdh.PrivateKey, string, error) {
 
 // NewHandler creates the loopback HTTP handler enforcing strict Origin allowlisting,
 // Chromium PNA preflight headers, and local pairing token authentication.
-func NewHandler(cfg AgentConfig) http.Handler {
+func NewAgent(cfg AgentConfig) *Agent {
 	version := cfg.Version
 	if version == "" {
 		version = defaultVersion
@@ -415,12 +459,7 @@ func NewHandler(cfg AgentConfig) http.Handler {
 	}
 	fingerprint := strings.TrimSpace(cfg.DeviceFingerprint)
 	if fingerprint == "" {
-		sum := sha256.Sum256([]byte(hostname + ":" + version))
-		prefix := "win-"
-		if strings.HasPrefix(platform, "linux") {
-			prefix = "lnx-"
-		}
-		fingerprint = prefix + hex.EncodeToString(sum[:12])
+		fingerprint = defaultDeviceFingerprint(hostname, platform)
 	}
 	httpClient := cfg.HTTPClient
 	if httpClient == nil {
@@ -559,6 +598,45 @@ func NewHandler(cfg AgentConfig) http.Handler {
 		}
 	}
 
+	disconnect := func(ctx context.Context) (string, error) {
+		st.mu.RLock()
+		sessID, pubKey, peerID, activeProvider, gatewayID := st.sessionID, st.publicKeyB64, st.peerIdentity, st.providerType, st.gatewayID
+		wasConnected := st.state == "connected"
+		st.mu.RUnlock()
+		if activeProvider == "" {
+			activeProvider = ProviderWireGuard
+		}
+		effectiveID := pubKey
+		if peerID != nil && *peerID != "" {
+			effectiveID = *peerID
+		}
+		if wasConnected {
+			if err := runnerFor(activeProvider).Deactivate(ctx, tunnelIfaceName); err != nil {
+				errMsg := err.Error()
+				st.mu.Lock()
+				st.lastError = &errMsg
+				st.mu.Unlock()
+				return "", err
+			}
+			notifyApiDisconnect(ctx, sessID, effectiveID, activeProvider, gatewayID)
+		}
+		st.mu.Lock()
+		st.state = "disconnected"
+		st.providerType = ProviderWireGuard
+		st.gatewayID = nil
+		st.peerIdentity = nil
+		st.sessionID = nil
+		st.assignedIP = nil
+		st.serverEndpoint = nil
+		st.allowedIPs = []string{}
+		st.connectedSince = nil
+		st.bytesReceived = 0
+		st.bytesSent = 0
+		st.lastError = nil
+		st.mu.Unlock()
+		return fmt.Sprintf("%s tunnel disconnected", providerDisplayName(activeProvider)), nil
+	}
+
 	mux.HandleFunc("POST /connect", requirePairing(func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Ticket       string `json:"ticket"`
@@ -642,9 +720,21 @@ func NewHandler(cfg AgentConfig) http.Handler {
 
 		if apiResp.StatusCode < 200 || apiResp.StatusCode >= 300 {
 			var errBody struct {
-				Message string `json:"message"`
+				Error   json.RawMessage `json:"error"`
+				Message string          `json:"message"`
 			}
 			_ = json.NewDecoder(apiResp.Body).Decode(&errBody)
+			var errCode string
+			if len(errBody.Error) > 0 {
+				var obj struct {
+					Code string `json:"code"`
+				}
+				_ = json.Unmarshal(errBody.Error, &obj)
+				errCode = obj.Code
+				if errCode == "" {
+					_ = json.Unmarshal(errBody.Error, &errCode)
+				}
+			}
 			errMsg := errBody.Message
 			if errMsg == "" {
 				errMsg = fmt.Sprintf("Control plane API returned HTTP %d", apiResp.StatusCode)
@@ -653,7 +743,13 @@ func NewHandler(cfg AgentConfig) http.Handler {
 			st.state = "error"
 			st.lastError = &errMsg
 			st.mu.Unlock()
-			writeError(w, apiResp.StatusCode, "API_CONNECT_REJECTED", errMsg)
+			code := "API_CONNECT_REJECTED"
+			status := apiResp.StatusCode
+			if status == http.StatusUpgradeRequired && (errCode == "AGENT_VERSION_OUTDATED" || errCode == "AGENT_VERSION_INACTIVE") {
+				code = errCode
+				status = http.StatusUpgradeRequired
+			}
+			writeError(w, status, code, errMsg)
 			return
 		}
 
@@ -779,62 +875,26 @@ func NewHandler(cfg AgentConfig) http.Handler {
 	}))
 
 	mux.HandleFunc("POST /disconnect", requirePairing(func(w http.ResponseWriter, r *http.Request) {
-		st.mu.RLock()
-		sessID := st.sessionID
-		pubKey := st.publicKeyB64
-		peerID := st.peerIdentity
-		activeProvider := st.providerType
-		gatewayID := st.gatewayID
-		wasConnected := st.state == "connected"
-		st.mu.RUnlock()
-
-		if activeProvider == "" {
-			activeProvider = ProviderWireGuard
-		}
-		effectiveID := pubKey
-		if peerID != nil && *peerID != "" {
-			effectiveID = *peerID
-		}
-
-		if wasConnected {
-			if err := runnerFor(activeProvider).Deactivate(r.Context(), tunnelIfaceName); err != nil {
-				errMsg := err.Error()
-				st.mu.Lock()
-				st.lastError = &errMsg
-				st.mu.Unlock()
-				errCode := "TUNNEL_DEACTIVATE_FAILED"
-				if activeProvider == ProviderWireGuard {
-					errCode = "WIREGUARD_DEACTIVATE_FAILED"
-				}
-				writeError(w, http.StatusInternalServerError, errCode, errMsg)
-				return
+		message, err := disconnect(r.Context())
+		if err != nil {
+			code := "TUNNEL_DEACTIVATE_FAILED"
+			st.mu.RLock()
+			isWireGuard := st.providerType == ProviderWireGuard
+			st.mu.RUnlock()
+			if isWireGuard {
+				code = "WIREGUARD_DEACTIVATE_FAILED"
 			}
-			notifyApiDisconnect(r.Context(), sessID, effectiveID, activeProvider, gatewayID)
+			writeError(w, http.StatusInternalServerError, code, err.Error())
+			return
 		}
-
-		st.mu.Lock()
-		st.state = "disconnected"
-		st.providerType = ProviderWireGuard
-		st.gatewayID = nil
-		st.peerIdentity = nil
-		st.sessionID = nil
-		st.assignedIP = nil
-		st.serverEndpoint = nil
-		st.allowedIPs = []string{}
-		st.connectedSince = nil
-		st.bytesReceived = 0
-		st.bytesSent = 0
-		st.lastError = nil
-		st.mu.Unlock()
-
 		writeJSON(w, http.StatusOK, map[string]any{
 			"success": true,
-			"message": fmt.Sprintf("%s tunnel disconnected", providerDisplayName(activeProvider)),
+			"message": message,
 			"state":   "disconnected",
 		})
 	}))
 
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/pair" {
 			pair.ServeHTTP(w, r)
 			return
@@ -862,7 +922,11 @@ func NewHandler(cfg AgentConfig) http.Handler {
 
 		mux.ServeHTTP(w, r)
 	})
+	return &Agent{handler: handler, state: st, rc: rc, disconnectFn: disconnect}
 }
+
+// NewHandler preserves the original public constructor for existing callers.
+func NewHandler(cfg AgentConfig) http.Handler { return NewAgent(cfg) }
 
 func getenvFirst(keys ...string) string {
 	for _, key := range keys {

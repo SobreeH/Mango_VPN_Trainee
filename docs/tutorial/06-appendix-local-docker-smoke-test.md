@@ -127,13 +127,16 @@ prints `http://localhost:3000/`. Leave both running.
 The portal calls `127.0.0.1:47821`, so the agent must run on your host, not in
 Docker. Choose one:
 
-- **Mock (no real tunnel):** `npm run mock:agent`. It prints a startup box with
-  `PairingToken:`. Copy that token.
-- **Real Go agent:** see Step B5 of the main tutorial. On Windows use an
-  Administrator PowerShell; on Linux use `sudo -E "$(command -v go)" run .`.
+- **Mock (no real tunnel):** `npm run mock:agent`. It prints a startup box.
+  Pair it from the portal with **Pair Agent (One Click)**.
+- **Real Windows agent:** install `mango-agent-setup-<version>.exe` from the
+  portal's `/downloads/` folder, as in [chapter 03, C1.5](03-track-c-cloud-deployment.md#c15-install-the-windows-agent-on-your-pc-and-connect-over-the-internet).
+  The `MangoVpnAgent` service then listens on `127.0.0.1:47821`.
+- **Developer run from source:** see the developer notes in
+  [chapter 05](05-troubleshooting-and-reference.md#environment-variable-reference).
 
-**What you should see:** Either the mock box with `PairingToken:`, or the Go
-agent's `listening on 127.0.0.1:47821` log.
+**What you should see:** The mock startup box, or the Windows tray icon with the
+service running.
 
 ### 1.4 Optional - prove role enforcement with the local target harness
 
@@ -262,13 +265,13 @@ npm run db:seed:test-targets
 
 In a new host terminal, run one of:
 
-- `npm run mock:agent` (no real tunnel; works on Windows and Linux), or
-- the Go agent from Track B Step B5 (real tunnel; Administrator PowerShell on
-  Windows, `sudo -E "$(command -v go)" run .` on Linux).
+- `npm run mock:agent` (no real tunnel; a developer simulator), or
+- the Windows agent installed from the portal's `/downloads/` folder (real
+  tunnel; see chapter 03, C1.5).
 
-**What you should see:** The mock startup box with `PairingToken:` in the first
-case, or the Go listening log in the second. The portal is at
-`http://localhost:3000`.
+**What you should see:** The mock startup box in the first case, or the tray
+icon with the service running in the second. The portal is at
+`http://localhost:3000`. Pair the agent with **Pair Agent (One Click)**.
 
 ### 2.4 Inspect the Docker gateway (while connected)
 
@@ -288,8 +291,9 @@ a peer with its public key and allowed IPs. The `nft` command prints the
 ## Clean shutdown
 
 Stop host processes first (**Ctrl+C** in each terminal running `npm run
-dev:api`, `npm run dev:portal`, `npm run mock:agent`, or `go run .`). If the Go
-tunnel was connected, click **Disconnect** first.
+dev:api`, `npm run dev:portal`, or `npm run mock:agent`). If a tunnel is
+connected, click **Disconnect** first. For the Windows agent, use **Disconnect
+VPN** in the tray or stop the service there.
 
 Then stop Docker.
 

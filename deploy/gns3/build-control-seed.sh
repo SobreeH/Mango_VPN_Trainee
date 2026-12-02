@@ -91,6 +91,7 @@ runcmd:
   - [sysctl, --system]
   - [systemctl, daemon-reload]
   - [systemctl, enable, --now, mango-vpn-return-route.timer]
+  - [sh, -c, 'if [ -f /etc/systemd/system/mango-vpc-internet.service ]; then systemctl enable --now mango-vpc-internet.service; fi']
 EOF
 
   printf '%s\n' "instance-id: ${hostname}" "local-hostname: ${hostname}" >"$work/meta-data"
@@ -127,6 +128,12 @@ network:
     ${nic0}:
       addresses: [203.0.113.10/24]
       optional: true
+      routes:
+        - to: default
+          via: 203.0.113.1
+          metric: 100
+      nameservers:
+        addresses: [1.1.1.1, 8.8.8.8]
     ${nic1}:
       addresses: [172.28.0.2/24]
       optional: true
@@ -151,7 +158,59 @@ C1_PKGS='  - git
   - nodejs
   - npm'
 
-make_seed cloud-ec2-b1-seed.iso cloud-ec2-server "$C1_BOOTCMD" "$C1_PKGS"
+C1_EXTRA="$(cat <<'EOF'
+  - path: /usr/local/bin/mango-vpc-internet.sh
+    permissions: '0755'
+    content: |
+      #!/bin/sh
+      set -eu
+      NIC0=$(ip -o -4 addr show | awk '$4 == "203.0.113.10/24" {print $2; exit}')
+      NIC1=$(ip -o -4 addr show | awk '$4 == "172.28.0.2/24" {print $2; exit}')
+      [ -n "$NIC0" ] && [ -n "$NIC1" ] || { echo 'VPC interfaces are not ready' >&2; exit 1; }
+      case "${1:-status}" in
+        on)
+          nft delete table inet mango_vpc_egress 2>/dev/null || true
+          nft -f - <<NFT
+      table inet mango_vpc_egress {
+        chain forward { type filter hook forward priority -5; policy accept; ct state established,related accept; iifname "$NIC1" ip daddr { 203.0.113.0/24, 172.29.0.0/24 } drop; }
+        chain postrouting { type nat hook postrouting priority srcnat; policy accept; ip saddr { 172.28.0.0/24, 10.99.0.0/24, 10.20.0.0/16, 10.30.0.0/24 } oifname "$NIC0" ip daddr != 203.0.113.0/24 masquerade; }
+      }
+      NFT
+          if iptables -S DOCKER-USER >/dev/null 2>&1; then
+            iptables -C DOCKER-USER -i "$NIC1" -o "$NIC0" -j ACCEPT 2>/dev/null || iptables -I DOCKER-USER -i "$NIC1" -o "$NIC0" -j ACCEPT
+            iptables -C DOCKER-USER -i "$NIC0" -o "$NIC1" -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || iptables -I DOCKER-USER -i "$NIC0" -o "$NIC1" -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+          fi
+          ;;
+        off)
+          if iptables -S DOCKER-USER >/dev/null 2>&1; then
+            while iptables -C DOCKER-USER -i "$NIC1" -o "$NIC0" -j ACCEPT 2>/dev/null; do iptables -D DOCKER-USER -i "$NIC1" -o "$NIC0" -j ACCEPT; done
+            while iptables -C DOCKER-USER -i "$NIC0" -o "$NIC1" -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null; do iptables -D DOCKER-USER -i "$NIC0" -o "$NIC1" -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT; done
+          fi
+          nft delete table inet mango_vpc_egress 2>/dev/null || true
+          nft -f - <<NFT
+      table inet mango_vpc_egress {
+        chain forward { type filter hook forward priority -5; policy accept; ct state established,related accept; iifname "$NIC1" oifname "$NIC0" drop; iifname "$NIC1" ip daddr 172.29.0.0/24 drop; }
+      }
+      NFT
+          ;;
+        status) nft list table inet mango_vpc_egress 2>/dev/null | grep -q 'masquerade' && echo 'vpc-internet: on' || echo 'vpc-internet: off' ;;
+        *) echo 'usage: mango-vpc-internet.sh on|off|status' >&2; exit 2 ;;
+      esac
+  - path: /etc/systemd/system/mango-vpc-internet.service
+    content: |
+      [Unit]
+      Description=MANGO VPC internet egress toggle
+      After=network-online.target docker.service
+      Wants=network-online.target
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/bin/mango-vpc-internet.sh on
+      RemainAfterExit=yes
+      [Install]
+      WantedBy=multi-user.target
+EOF
+)"
+make_seed cloud-ec2-b1-seed.iso cloud-ec2-server "$C1_BOOTCMD" "$C1_PKGS" "$C1_EXTRA"
 
 C2_BOOTCMD='set -eu
 nics=$(for d in /sys/class/net/*; do
@@ -171,6 +230,9 @@ network:
       addresses: [10.50.1.20/24]
       optional: true
       routes:
+        - to: default
+          via: 10.50.1.1
+          metric: 100
         - to: 203.0.113.0/24
           via: 10.50.1.1
         - to: 10.50.0.0/16
@@ -181,6 +243,8 @@ network:
           via: 10.50.1.1
         - to: 10.30.0.0/24
           via: 10.50.1.1
+      nameservers:
+        addresses: [1.1.1.1, 8.8.8.8]
     ${nic1}:
       dhcp4: true
       optional: true

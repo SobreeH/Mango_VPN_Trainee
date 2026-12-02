@@ -8,18 +8,20 @@
 
 ยินดีต้อนรับ! บทนี้อธิบายว่า MANGO VPN ทำงานอย่างไร การเชื่อมต่อผ่านระบบแต่ละส่วนอย่างไร และเตรียมคอมพิวเตอร์ของคุณให้พร้อม ทุกบทต่อไปจะสมมติว่าคุณทำสองระยะในบทนี้เสร็จแล้ว
 
-> **วิธีอ่านคำสั่ง:** ทุกขั้นตอนที่ต้องใช้ Shell จะแสดงบล็อก **Windows (PowerShell)** และบล็อก **Linux / macOS (Bash)** ให้ใช้บล็อกที่ตรงกับระบบปฏิบัติการของคุณ คำสั่งที่ไม่มีป้ายระบุแพลตฟอร์ม (เช่น `npm run ...`) ใช้ได้เหมือนกันทั้งสองระบบ
+> **แนวทาง Windows-first:** เครื่องปลายทางของผู้ใช้ทุกบทบาท (`ADMIN`, `STAFF`, `CLIENT`) ใช้ Windows และติดตั้ง Agent ด้วย Windows installer ที่ดาวน์โหลดจาก `/downloads/` บน Portal จากนั้นจับคู่ผ่านปุ่มคลิกเดียว ขั้นตอน Linux, `wg-quick` และ `mock-agent.js` ในคู่มือนี้จำกัดไว้สำหรับการพัฒนา/ทดสอบใน Track A เท่านั้น ส่วนเครื่อง Host ที่ใช้ GNS3 หรือ Cloud ยังคงเป็น Linux ตามข้อกำหนดของ Lab/ผู้ให้บริการ
+
+> **วิธีอ่านคำสั่ง:** ใช้บล็อก **Windows (PowerShell)** สำหรับเครื่อง Windows client หากขั้นตอนบน Host ต้องใช้ Linux จะระบุชัดเจนไว้ คำสั่งที่ไม่มีป้ายระบุแพลตฟอร์ม (เช่น `npm run ...`) ใช้ได้เหมือนกันทั้งสองระบบ
 
 > **หมายเหตุด้านความปลอดภัย:** นี่คือการตั้งค่าสำหรับการพัฒนาและการสาธิตในเครื่องเท่านั้น ไม่ใช่การนำขึ้นใช้งานจริง (Production) โปรดเก็บไฟล์ `.env` ไว้เป็นความลับ และอย่านำค่า Secret ที่สร้างขึ้นไปใช้ที่อื่น
 
 ## 1. ภาพรวมใน 60 วินาที
 
-MANGO VPN ให้ผู้ใช้ล็อกอินด้วยรหัสผ่านและรหัส TOTP (Time-based One-Time Password) จากแอปยืนยันตัวตน ผู้ใช้ไม่ต้องดาวน์โหลดไฟล์ VPN `.conf` เลย หลังล็อกอิน พอร์ทัลจะได้รับ **ตั๋วเชื่อมต่อ (connect ticket) แบบใช้ครั้งเดียวที่หมดอายุภายใน 60 วินาที** จากนั้น **Client agent** บนเครื่องของผู้ใช้ (Windows หรือ Linux) ที่ฟังอยู่ที่ `127.0.0.1:47821` จะสร้างคู่กุญแจ Curve25519 ใหม่ในหน่วยความจำ ส่ง Public key ไปยัง Control Plane API และเปิดใช้งาน WireGuard Gateway จะเพิ่ม Peer นั้นและบังคับใช้นโยบายตามบทบาทของผู้ใช้ด้วย `nftables`
+MANGO VPN ให้ผู้ใช้ล็อกอินด้วยรหัสผ่านและรหัส TOTP (Time-based One-Time Password) จากแอปยืนยันตัวตน ผู้ใช้ไม่ต้องดาวน์โหลดไฟล์ VPN `.conf` เลย หลังล็อกอิน พอร์ทัลจะได้รับ **ตั๋วเชื่อมต่อ (connect ticket) แบบใช้ครั้งเดียวที่หมดอายุภายใน 60 วินาที** จากนั้น **Windows Client Agent** ที่ติดตั้งจากไฟล์ `.exe` ใน `/downloads/` และฟังอยู่ที่ `127.0.0.1:47821` จะจับคู่ผ่าน Portal สร้างคู่กุญแจ Curve25519 ใหม่ในหน่วยความจำ ส่ง Public key ไปยัง Control Plane API และเปิดใช้งาน WireGuard Gateway จะเพิ่ม Peer นั้นและบังคับใช้นโยบายตามบทบาทของผู้ใช้ด้วย `nftables`
 
 Client agent มีสองรูปแบบ:
 
-- **`Sobree/agent-windows`** (Go): Agent จริง บน **Windows** จะรัน `wireguard.exe /installtunnelservice` บน **Linux** จะรัน `wg-quick up`
-- **`scripts/mock-agent.js`** (Node.js): ตัวจำลองสัญญา Loopback เดียวกันสำหรับงาน UI ไม่ติดตั้งอุโมงค์บน OS ใดทั้งสิ้น
+- **Windows installer ของ `Sobree/agent-windows`** (Go): Agent จริงที่ผู้ใช้ทุกบทบาทติดตั้งบน Windows โดย Portal ใช้ปุ่ม **Pair Agent (One Click)** (ภาษาไทย **จับคู่ Agent อัตโนมัติ**) เพื่อจับคู่
+- **`scripts/mock-agent.js`** (Node.js): ตัวจำลองสัญญา Loopback สำหรับการพัฒนา/ทดสอบใน Track A เท่านั้น ไม่ใช่ Agent สำหรับผู้ใช้หรืออุโมงค์ VPN จริง
 
 ### 1.1 ส่วนประกอบของระบบ
 
@@ -39,7 +41,7 @@ flowchart LR
 | เว็บพอร์ทัล (Web Portal) | `http://localhost:3000` | หน้าล็อกอิน การลงทะเบียน TOTP การควบคุม VPN และหน้าจัดการระบบ Admin |
 | Control Plane API | `http://localhost:4000` | ยืนยันตัวตนด้วยรหัสผ่าน/TOTP, ออกตั๋วเชื่อมต่ออายุสั้น, จัดสรร IP และประสานงานกับ Gateway |
 | PostgreSQL 16 | `localhost:15432` (พอร์ตในคอนเทนเนอร์ `5432`) | เก็บข้อมูลผู้ใช้ เซสชัน นโยบาย อุปกรณ์ และประวัติการตรวจสอบ Track A รันแบบฝังตัวด้วย `npm run db:start` (ข้อมูลอยู่ที่ `.local/postgres`) ส่วน Track B และ C รัน PostgreSQL ใน Docker |
-| Local client agent | `http://127.0.0.1:47821` | `scripts/mock-agent.js` สำหรับเดโม UI หรือ Go `Sobree/agent-windows` สำหรับอุโมงค์ WireGuard จริง |
+| Windows client agent | `http://127.0.0.1:47821` | Windows installer ของ `Sobree/agent-windows` สำหรับผู้ใช้ทุกบทบาท; `scripts/mock-agent.js` ใช้เฉพาะการพัฒนา/ทดสอบใน Track A |
 | Gateway Daemon | `http://127.0.0.1:50051` (HTTP); `51820/udp` (WireGuard) | ตั้งค่า `wg0` และกฎ `nftables` ตามบทบาท Track A จำลองด้วย `npm run mock:daemon` (สำหรับการพัฒนาเท่านั้น ไม่มีการบังคับใช้ `wg` หรือ `nftables`) Track B และ C รันคอนเทนเนอร์ `vpn-daemon` จริง (`mango-b1-vpn-gateway` / `mango-b2-vpn-gateway` ใน Track B; `vpn-gateway` / `mango-vpn-daemon` ใน Track C) |
 
 ### 1.2 วงจรชีวิตการเชื่อมต่อ v2
@@ -56,9 +58,9 @@ flowchart TD
     E --> F["3. พอร์ทัลขอตั๋วเชื่อมต่อแบบใช้ครั้งเดียว อายุ 60 วินาที"]
     F --> G["4. Agent สร้างคู่กุญแจ Curve25519 ในหน่วยความจำ"]
     G --> H["5. API ตรวจสอบบทบาท จัดสรร IP และตั้งค่า Peer กับนโยบายบน Gateway"]
-    H --> I{"ประเภทของ Agent"}
-    I -->|Go agent| J["6a. Agent เปิด WireGuard (wireguard.exe หรือ wg-quick)"]
-    I -->|mock-agent.js| K["6b. Mock จำลองเฉพาะสถานะที่เชื่อมต่อแล้ว"]
+    H --> I{"วิธีใช้งาน"}
+    I -->|Windows installer| J["6. Agent เปิด WireGuard ผ่าน WireGuard for Windows"]
+    I -->|Track A dev/test เท่านั้น| K["Mock จำลองสถานะ โดยไม่มีอุโมงค์จริง"]
 ```
 
 ```mermaid
@@ -106,7 +108,7 @@ sequenceDiagram
 ตารางเลือก Track ฉบับเต็มอยู่ที่ [สารบัญคู่มือ](../../../TUTORIAL.th.md#เลือก-track-ไหนดี) โดยสรุปคือ:
 
 - **Track A** (บท [01](01-track-a-local-dev.md)): ไม่ใช้ Docker เหมาะที่สุดสำหรับการเรียนรู้พอร์ทัลและ Admin CRUD
-- **Track B** (บท [02](02-track-b-gns3-mock-cloud.md)): ห้องแล็บ PoC ใน GNS3 แบบกระชับ 2 แบบ (Single-EC2 และ AWS Split-VPC) ด้วย WireGuard จริงผ่าน ISP จำลองและเดสก์ท็อปไคลเอนต์ Windows และ Linux ที่กระจายอยู่หลาย ISP (ADMIN, STAFF และ CLIENT อย่างละสองเครื่อง โดยแต่ละบทบาทมี Windows และ Linux อย่างละหนึ่งเครื่อง)
+- **Track B** (บท [02](02-track-b-gns3-mock-cloud.md)): ห้องแล็บ PoC ใน GNS3 แบบกระชับ 2 แบบ (Single-EC2 และ AWS Split-VPC) ด้วย WireGuard จริงผ่าน ISP จำลอง และ Windows Client VM สามเครื่อง: `admin-win11`, `client-win11` และ `staff-win10`
 - **Track C** (บท [03](03-track-c-cloud-deployment.md)): VM คลาวด์เครื่องเดียว (C1) หรือสแต็ก AWS แบบ Managed (C2)
 
 ## 3. ระยะที่ 1: ตรวจสอบว่าคอมพิวเตอร์พร้อมใช้งาน
@@ -115,14 +117,14 @@ sequenceDiagram
 
 | เครื่องมือ | Track A | Track B และ C | เหตุผลที่ต้องใช้ |
 |---|---|---|---|
-| Node.js `>=18` (แนะนำ `20 LTS`) | จำเป็น | จำเป็น | รัน API, พอร์ทัล, การ Build, ตัวจำลอง และชุดทดสอบ |
+| Node.js `>=18` (แนะนำ `20 LTS`) | จำเป็น | จำเป็นบนเครื่องพัฒนา/จัดเตรียม | รัน API, พอร์ทัล, การ Build, ตัวจำลอง และชุดทดสอบ |
 | npm `>=9` | จำเป็น | จำเป็น | ติดตั้ง Workspace ของ Monorepo มาพร้อมกับ Node.js |
 | Git `>=2.30` | จำเป็น | จำเป็น | ดาวน์โหลดและจัดการไฟล์โปรเจกต์ |
 | Docker Desktop (Windows) หรือ Docker Engine + Compose v2 (Linux) | ไม่จำเป็น | จำเป็น | รัน PostgreSQL และ Gateway บน Linux |
-| Go `>=1.26` (`Sobree/agent-windows`); Go `1.22` (`Sobree/vpn-daemon`) | ไม่จำเป็นสำหรับ Mock agent | จำเป็นสำหรับ Go agent | โมดูล Go agent ต้องใช้ Go 1.26 ส่วนโมดูล Linux daemon ระบุ Go 1.22 |
-| WireGuard: WireGuard for Windows (`wireguard.exe`); หรือ `wireguard-tools` (`wg`, `wg-quick`), `iproute2` และ `nftables` (`nft`) บน Linux | ไม่จำเป็น | จำเป็นสำหรับอุโมงค์จริง | ให้คำสั่งอุโมงค์ที่ Go agent ใช้เปิด `mango0` |
+| Go `>=1.26` (`Sobree/agent-windows`); Go `1.22` (`Sobree/vpn-daemon`) | ไม่จำเป็นสำหรับ Mock agent | จำเป็นบนเครื่อง Build/จัดเตรียมที่คอมไพล์ Go | ผู้ใช้ปลายทางติดตั้ง Windows `.exe` ไม่ต้องใช้ Go |
+| WireGuard for Windows (`wireguard.exe`) | ไม่จำเป็นสำหรับ Mock ใน Track A | ติดตั้งให้โดย Windows installer | เป็นส่วนที่ Agent Windows ใช้เปิดอุโมงค์จริง |
 
-ตัวอย่างการติดตั้งแพ็กเกจบน Linux (Debian/Ubuntu; ใช้เทียบเท่าของ Distribution ที่คุณใช้):
+เฉพาะการพัฒนา/ทดสอบ Go agent แบบ Linux ใน Track A เท่านั้น: ตัวอย่างการติดตั้งแพ็กเกจบน Linux (Debian/Ubuntu; ใช้เทียบเท่าของ Distribution ที่คุณใช้):
 
 ```bash
 sudo apt update
@@ -163,9 +165,9 @@ npm run check:env -- --role Rain
 
 บน Windows ก็ใช้ `npm run check:env -- -Role Rain` ได้เช่นกัน
 
-**สิ่งที่ควรเห็น:** ตารางแสดงสถานะและเวอร์ชันของเครื่องมือ ตามด้วยสรุปความพร้อมเมื่อ Node.js, npm และ Git พร้อมใช้งาน บน Linux สคริปต์จะตรวจ `wg`, `wg-quick`, `ip` และ `nft` ส่วนบน Windows จะตรวจ `wireguard.exe` สคริปต์ตรวจเพียงว่าคำสั่งอยู่บน `PATH` หรือไม่ ไม่ได้ติดตั้งเครื่องมือให้ และไม่ได้ตรวจความถูกต้องของการตั้งค่า WireGuard
+**สิ่งที่ควรเห็น:** ตารางแสดงสถานะและเวอร์ชันของเครื่องมือ ตามด้วยสรุปความพร้อมเมื่อ Node.js, npm และ Git พร้อมใช้งาน การตรวจ `wg`, `wg-quick`, `ip` และ `nft` เกี่ยวข้องเฉพาะการพัฒนา/ทดสอบ Linux ใน Track A; ผู้ใช้ Windows ติดตั้ง Agent ผ่าน installer จาก Portal ซึ่งจัดการ WireGuard for Windows ให้
 
-หากคุณจะใช้ Agent จริง ให้ตรวจ Go แยกต่างหาก:
+หากคุณกำลังพัฒนา/ทดสอบ Go agent ใน Track A ให้ตรวจ Go แยกต่างหาก (ผู้ใช้ Track B/C ไม่ต้องติดตั้ง Go):
 
 ```bash
 go version

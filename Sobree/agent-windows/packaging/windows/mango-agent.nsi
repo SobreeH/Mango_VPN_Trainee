@@ -29,6 +29,9 @@ Unicode true
 !ifndef AGENT_WINDOWS_BIN
   !error "AGENT_WINDOWS_BIN must point to the built mango-agent.exe (-DAGENT_WINDOWS_BIN=...)"
 !endif
+!ifndef AGENT_TRAY_BIN
+  !error "AGENT_TRAY_BIN must point to the built mango-agent-tray.exe (-DAGENT_TRAY_BIN=...)"
+!endif
 
 !define APP_NAME "MANGO VPN Agent"
 !define PUBLISHER "MANGO VPN"
@@ -51,6 +54,7 @@ Var ApiDialog
 Var Origin
 Var CaCertPath
 Var LockConfig
+Var IsUpgrade
 
 !insertmacro GetParameters
 !insertmacro GetOptions
@@ -69,6 +73,7 @@ Page custom ApiPageCreate ApiPageLeave
 !insertmacro MUI_LANGUAGE "English"
 
 Function .onInit
+	SetShellVarContext all
   ${IfNot} ${RunningX64}
     MessageBox MB_OK|MB_ICONSTOP "${APP_NAME} requires 64-bit Windows."
     Abort
@@ -80,11 +85,17 @@ Function .onInit
   ${GetOptions} $R0 "/ORIGIN=" $Origin
   ${GetOptions} $R0 "/CA_CERT=" $CaCertPath
   ${GetOptions} $R0 "/LOCK=" $LockConfig
+  IfFileExists "$APPDATA\MangoVPN\config.json" 0 +2
+  StrCpy $IsUpgrade "1"
 FunctionEnd
 
 Function ApiPageCreate
-  IfSilent 0 +2
-  Abort
+	IfSilent 0 +2
+	Abort
+	${If} $IsUpgrade == "1"
+	${AndIf} $ApiUrl == ""
+		Abort
+	${EndIf}
 
   nsDialogs::Create 1018
   Pop $ApiDialog
@@ -161,9 +172,20 @@ WgVerify:
 WgReady:
 SectionEnd
 
+!macro STOP_SERVICE_AND_WAIT
+  nsExec::ExecToLog 'taskkill.exe /F /IM mango-agent-tray.exe'
+  Pop $0
+  nsExec::ExecToLog 'sc.exe stop ${SERVICE_NAME}'
+  Pop $0
+  nsExec::ExecToLog 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$deadline=(Get-Date).AddSeconds(15); while ((Get-Date) -lt $$deadline) { $$q=sc.exe query ${SERVICE_NAME} 2>$$null; if ($$LASTEXITCODE -ne 0 -or $$q -match "STOPPED") { exit 0 }; Start-Sleep -Milliseconds 250 }; exit 1"'
+  Pop $0
+!macroend
+
 Section "MANGO VPN Agent" SecAgent
+  Call StopServiceAndWait
   SetOutPath "$INSTDIR"
   File /oname=mango-agent.exe "${AGENT_WINDOWS_BIN}"
+  File /oname=mango-agent-tray.exe "${AGENT_TRAY_BIN}"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
   WriteRegStr HKLM "${UNINST_KEY}" "DisplayName" "${APP_NAME}"
@@ -175,6 +197,9 @@ Section "MANGO VPN Agent" SecAgent
   WriteRegStr HKLM "${UNINST_KEY}" "QuietUninstallString" "$\"$INSTDIR\Uninstall.exe$\" /S"
   WriteRegDWORD HKLM "${UNINST_KEY}" "NoModify" 1
   WriteRegDWORD HKLM "${UNINST_KEY}" "NoRepair" 1
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "MangoVpnAgentTray" "$\"$INSTDIR\mango-agent-tray.exe$\""
+  CreateDirectory "$SMPROGRAMS\MANGO VPN"
+  CreateShortCut "$SMPROGRAMS\MANGO VPN\MANGO VPN Tray.lnk" "$INSTDIR\mango-agent-tray.exe"
 
   StrCpy $R2 "$\"$INSTDIR\mango-agent.exe$\" install"
   ${If} $ApiUrl != ""
@@ -196,23 +221,36 @@ Section "MANGO VPN Agent" SecAgent
     MessageBox MB_OK|MB_ICONEXCLAMATION "Failed to register the ${SERVICE_NAME} service (exit code $0). Fix the cause and run this installer again, or remove ${APP_NAME} from Apps & Features."
     Abort
   ${EndIf}
+  IfSilent +2 0
+  Exec '"$SYSDIR\cmd.exe" /c start "" "$INSTDIR\mango-agent-tray.exe"'
 SectionEnd
 
+Function StopServiceAndWait
+  !insertmacro STOP_SERVICE_AND_WAIT
+FunctionEnd
+
+Function un.StopServiceAndWait
+  !insertmacro STOP_SERVICE_AND_WAIT
+FunctionEnd
+
 Function un.onInit
+	SetShellVarContext all
   SetRegView 64
 FunctionEnd
 
 Section "un.Uninstall" SecUninstall
-  DetailPrint "Stopping the ${SERVICE_NAME} service..."
-  nsExec::ExecToLog 'sc.exe stop ${SERVICE_NAME}'
-  Pop $0
-  Sleep 3000
+	DetailPrint "Stopping the ${SERVICE_NAME} service..."
+	Call un.StopServiceAndWait
 
   IfFileExists "$INSTDIR\mango-agent.exe" 0 +2
   ExecWait '"$INSTDIR\mango-agent.exe" uninstall' $0
 
-  Delete /REBOOTOK "$INSTDIR\mango-agent.exe"
-  Delete /REBOOTOK "$INSTDIR\Uninstall.exe"
+	Delete /REBOOTOK "$INSTDIR\mango-agent.exe"
+	Delete /REBOOTOK "$INSTDIR\mango-agent-tray.exe"
+	Delete /REBOOTOK "$INSTDIR\Uninstall.exe"
+	DeleteRegValue HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "MangoVpnAgentTray"
+	Delete "$SMPROGRAMS\MANGO VPN\MANGO VPN Tray.lnk"
+	RMDir "$SMPROGRAMS\MANGO VPN"
   RMDir "$INSTDIR"
 
   DeleteRegKey HKLM "${UNINST_KEY}"

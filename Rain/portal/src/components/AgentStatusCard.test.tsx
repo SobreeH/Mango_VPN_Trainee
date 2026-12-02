@@ -23,7 +23,13 @@ describe('AgentStatusCard (fetch seam)', () => {
   beforeEach(() => {
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
-    try { window.localStorage?.clear?.(); } catch {}
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, v); },
+      removeItem: (k: string) => { store.delete(k); },
+      clear: () => { store.clear(); },
+    });
     try { window.sessionStorage?.clear?.(); } catch {}
   });
 
@@ -689,7 +695,7 @@ describe('AgentStatusCard (fetch seam)', () => {
     expect(screen.getByText('Permitted Networks')).toBeInTheDocument();
   });
 
-  it('renders OS-matched installer links and popup errors in the unreachable onboarding card', async () => {
+  it('renders Windows-first installer links and popup errors in the unreachable onboarding card', async () => {
     fetchMock.mockRejectedValueOnce(new Error('Failed to fetch'));
     vi.spyOn(window, 'open').mockReturnValue(null);
 
@@ -725,8 +731,12 @@ describe('AgentStatusCard (fetch seam)', () => {
       expect(screen.getByText(/agent unreachable/i)).toBeInTheDocument();
     });
 
-    const installerLinks = screen.getAllByRole('link', { name: /download agent/i });
-    expect(installerLinks.length).toBeGreaterThanOrEqual(1);
+    const installerLinks = screen.getAllByRole('link', { name: /download windows agent/i });
+    expect(installerLinks).toHaveLength(1);
+    expect(installerLinks[0]).toHaveAttribute(
+      'href',
+      'https://downloads.mango.local/mango-agent-setup-2.1.0.exe',
+    );
     expect(screen.getByRole('button', { name: /^pair agent$/i })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /^pair agent$/i }));
@@ -893,6 +903,7 @@ describe('AgentStatusCard (fetch seam)', () => {
 
     // Even if gateways become empty while connected, Disconnect must remain usable
     cleanup();
+    window.localStorage.clear();
     fetchMock
       .mockResolvedValueOnce(
         new Response(
@@ -943,5 +954,257 @@ describe('AgentStatusCard (fetch seam)', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /disconnect/i })).toBeEnabled();
     });
+  });
+
+  it('shows optional update banner while keeping Connect VPN enabled', async () => {
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/health')) {
+        return new Response(
+          JSON.stringify({
+            status: 'ok',
+            service: 'mango-agent-windows',
+            version: '2.0.0',
+            platform: 'windows-x64',
+            tunnelActive: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.endsWith('/status')) {
+        return new Response(
+          JSON.stringify({
+            state: 'disconnected',
+            version: '2.0.0',
+            publicKey: 'PUBKEY1234567890ABCDEF',
+            assignedIp: null,
+            serverEndpoint: null,
+            allowedIps: [],
+            connectedSince: null,
+            bytesReceived: 0,
+            bytesSent: 0,
+            lastError: null,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+
+    render(
+      <AgentStatusCard
+        accessToken="jwt-token"
+        userRole={RoleName.STAFF}
+        gateways={[wireguardGateway]}
+        lang="en"
+        agentVersions={[
+          {
+            id: 'ver-opt',
+            version: '2.1.0',
+            platform: 'windows-x64',
+            downloadUrl: 'https://vpn.mango.lab/downloads/mango-agent-setup-2.1.0.exe',
+            sha256Checksum: 'a'.repeat(64),
+            isActive: true,
+            isRequired: false,
+            releasedAt: '2026-12-01T00:00:00.000Z',
+          },
+        ]}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/agent pairing token/i)).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText(/agent pairing token/i), {
+      target: { value: 'saved-tok' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /submit pairing token/i }));
+
+    expect(await screen.findByText('Ready to Connect VPN')).toBeInTheDocument();
+    expect(screen.getByText(/agent update available/i)).toBeInTheDocument();
+    const updateLink = screen.getByRole('link', { name: /download update \(v2\.1\.0\)/i });
+    expect(updateLink).toHaveAttribute(
+      'href',
+      'https://vpn.mango.lab/downloads/mango-agent-setup-2.1.0.exe',
+    );
+    expect(screen.getByRole('button', { name: /connect vpn/i })).toBeEnabled();
+  });
+
+  it('shows proactive mandatory update banner and disables Connect VPN', async () => {
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/health')) {
+        return new Response(
+          JSON.stringify({
+            status: 'ok',
+            service: 'mango-agent-windows',
+            version: '2.0.0',
+            platform: 'windows-x64',
+            tunnelActive: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.endsWith('/status')) {
+        return new Response(
+          JSON.stringify({
+            state: 'disconnected',
+            version: '2.0.0',
+            publicKey: 'PUBKEY1234567890ABCDEF',
+            assignedIp: null,
+            serverEndpoint: null,
+            allowedIps: [],
+            connectedSince: null,
+            bytesReceived: 0,
+            bytesSent: 0,
+            lastError: null,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+
+    render(
+      <AgentStatusCard
+        accessToken="jwt-token"
+        userRole={RoleName.STAFF}
+        gateways={[wireguardGateway]}
+        lang="en"
+        agentVersions={[
+          {
+            id: 'ver-req',
+            version: '2.1.0',
+            platform: 'windows-x64',
+            downloadUrl: 'https://vpn.mango.lab/downloads/mango-agent-setup-2.1.0.exe',
+            sha256Checksum: 'b'.repeat(64),
+            isActive: true,
+            isRequired: true,
+            releasedAt: '2026-12-01T00:00:00.000Z',
+          },
+        ]}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/agent pairing token/i)).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText(/agent pairing token/i), {
+      target: { value: 'saved-tok' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /submit pairing token/i }));
+
+    expect(await screen.findByText('Ready to Connect VPN')).toBeInTheDocument();
+    expect(screen.getByText(/agent update required/i)).toBeInTheDocument();
+    const updateLink = screen.getByRole('link', { name: /download update \(v2\.1\.0\)/i });
+    expect(updateLink).toHaveAttribute(
+      'href',
+      'https://vpn.mango.lab/downloads/mango-agent-setup-2.1.0.exe',
+    );
+    expect(screen.getByRole('button', { name: /connect vpn/i })).toBeDisabled();
+  });
+
+  it('surfaces live HTTP 426 upgrade banner on Connect and clears once upgraded', async () => {
+    let agentVersion = '2.0.0';
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/health')) {
+        return new Response(
+          JSON.stringify({
+            status: 'ok',
+            service: 'mango-agent-windows',
+            version: agentVersion,
+            platform: 'windows-x64',
+            tunnelActive: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.endsWith('/status')) {
+        return new Response(
+          JSON.stringify({
+            state: 'disconnected',
+            version: agentVersion,
+            publicKey: 'PUBKEY1234567890ABCDEF',
+            assignedIp: null,
+            serverEndpoint: null,
+            allowedIps: [],
+            connectedSince: null,
+            bytesReceived: 0,
+            bytesSent: 0,
+            lastError: null,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.endsWith('/api/vpn/ticket')) {
+        return new Response(
+          JSON.stringify({
+            ticket: 'ticket-426',
+            expiresAt: '2026-12-01T00:05:00Z',
+            expiresInSeconds: 300,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.endsWith('/connect')) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: {
+              code: 'AGENT_VERSION_OUTDATED',
+              message: 'Agent version 2.0.0 is below required 2.1.0',
+            },
+          }),
+          { status: 426, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+
+    render(
+      <AgentStatusCard
+        accessToken="jwt-token"
+        userRole={RoleName.STAFF}
+        gateways={[wireguardGateway]}
+        lang="en"
+        agentVersions={[
+          {
+            id: 'ver-latest',
+            version: '2.1.0',
+            platform: 'windows-x64',
+            downloadUrl: 'https://vpn.mango.lab/downloads/mango-agent-setup-2.1.0.exe',
+            sha256Checksum: 'c'.repeat(64),
+            isActive: true,
+            isRequired: false,
+            releasedAt: '2026-12-01T00:00:00.000Z',
+          },
+        ]}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/agent pairing token/i)).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText(/agent pairing token/i), {
+      target: { value: 'saved-tok' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /submit pairing token/i }));
+
+    expect(await screen.findByText('Ready to Connect VPN')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /connect vpn/i }));
+
+    expect(await screen.findByText(/agent update required/i)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/below required 2\.1\.0/i);
+    expect(screen.getByRole('button', { name: /connect vpn/i })).toBeDisabled();
+
+    // Simulate user upgrading .exe in place and clicking Check Again
+    agentVersion = '2.1.0';
+    fireEvent.click(screen.getByRole('button', { name: /check again/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByText(/agent update required/i)).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: /connect vpn/i })).toBeEnabled();
   });
 });

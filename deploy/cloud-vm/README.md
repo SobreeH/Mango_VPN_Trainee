@@ -23,6 +23,28 @@ same public address with `:51820`. For the same-origin Caddy layout,
 `CORS_ORIGIN` and `VITE_API_URL` should both be `https://<MANGO_DOMAIN>`.
 Allow TCP 80/443 and UDP 51820 in the VM's security group/firewall.
 
+## Windows agent installer and downloads
+
+Users install the Windows agent from `https://<MANGO_DOMAIN>/downloads/`.
+Caddy serves the `deploy/cloud-vm/downloads/` folder (mounted at `/srv/downloads`).
+Build the installer, copy it there, and recreate Caddy:
+
+```sh
+scripts/package-agent.sh --version 2.0.0 --out dist/agent-packages
+cp dist/agent-packages/mango-agent-setup-2.0.0.exe deploy/cloud-vm/downloads/
+docker compose -f deploy/cloud-vm/docker-compose.cloud.yml \
+  --env-file .env.cloud up -d caddy
+```
+
+Then publish the version in the portal's **Agent Versions** tab with the Download URL
+`https://<MANGO_DOMAIN>/downloads/mango-agent-setup-2.0.0.exe` and the SHA-256 from
+`SHA256SUMS.txt`. On each PC, run the installer, enter `https://<MANGO_DOMAIN>` on
+the **API URL** page, sign in, and click **Pair Agent (One Click)** and then
+**Connect VPN**. The pairing token is exchanged automatically; you never copy it by hand.
+See [chapter 00, section 1.5](../../docs/tutorial/00-overview-and-setup.md#15-the-windows-agent-and-tray)
+for the tray and [chapter 03](../../docs/tutorial/03-track-c-cloud-deployment.md#c15-install-the-windows-agent-on-your-pc-and-connect-over-the-internet)
+for the full walkthrough.
+
 ## Optional private targets
 
 The target overlay adds the three test target containers without the local

@@ -89,10 +89,7 @@ const PAIRING_TOKEN =
   getenvFirst('AGENT_PAIRING_TOKEN', 'MANGO_AGENT_PAIRING_TOKEN') ||
   crypto.randomBytes(32).toString('base64url');
 function defaultAgentPlatform() {
-  const arch = os.arch() === 'arm64' ? 'arm64' : 'x64';
-  if (process.platform === 'linux') return `linux-${arch}`;
-  if (process.platform === 'darwin') return `darwin-${arch}`;
-  return `windows-${arch}`;
+  return 'windows-x64';
 }
 
 const PLATFORM = getenvFirst('AGENT_PLATFORM', 'MANGO_AGENT_PLATFORM') || defaultAgentPlatform();
@@ -104,7 +101,7 @@ const DEVICE_FINGERPRINT =
   getenvFirst('AGENT_DEVICE_FINGERPRINT') ||
   'mock-' + crypto.createHash('sha256').update(HOSTNAME).digest('hex').slice(0, 24);
 const START_TIME = Date.now();
-const DEFAULT_VERSION = '2.0.0';
+const AGENT_VERSION = getenvFirst('AGENT_VERSION', 'MANGO_AGENT_VERSION') || '2.0.0';
 const pairChallenges = new Map();
 
 function validPairUrl(raw) {
@@ -155,7 +152,7 @@ function getAgentState(userHint) {
   const key = (userHint || 'default').toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'default';
   if (!userStates.has(key)) {
     userStates.set(key, {
-      version: DEFAULT_VERSION,
+      version: AGENT_VERSION,
       state: 'disconnected', // 'disconnected' | 'connecting' | 'connected' | 'disconnecting' | 'error'
       providerType: 'WIREGUARD',
       gatewayId: null,
@@ -463,8 +460,10 @@ const server = http.createServer(async (req, res) => {
       const apiData = await apiRes.json().catch(() => ({}));
       if (!apiRes.ok) {
         agentState.state = 'error';
-        agentState.lastError = apiData.message || `Control plane API returned HTTP ${apiRes.status}`;
-        return sendError(res, apiRes.status, 'API_CONNECT_REJECTED', agentState.lastError);
+        const apiErrorCode = apiData.error?.code || apiData.code || apiData.error;
+        agentState.lastError = apiData.message || apiData.error?.message || `Control plane API returned HTTP ${apiRes.status}`;
+        const versionError = apiRes.status === 426 && (apiErrorCode === 'AGENT_VERSION_OUTDATED' || apiErrorCode === 'AGENT_VERSION_INACTIVE');
+        return sendError(res, apiRes.status, versionError ? apiErrorCode : 'API_CONNECT_REJECTED', agentState.lastError);
       }
 
       const activeProvider =
@@ -573,7 +572,8 @@ if (require.main === module) {
   MANGO VPN - Local Endpoint Agent Simulator (v2)
 ============================================================
   Address:        http://${HOST}:${PORT}
-  Platform:       ${PLATFORM}
+   Platform:       ${PLATFORM}
+   Version:        ${AGENT_VERSION}
   Providers:      WIREGUARD, FORTINET, CISCO
   AllowedOrigins: ${ALLOWED_ORIGINS.join(', ')}
   PairingToken:   ${PAIRING_TOKEN}

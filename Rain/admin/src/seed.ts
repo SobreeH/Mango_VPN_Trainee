@@ -118,6 +118,57 @@ export async function seedDatabase(
     },
   });
 
+  const agentVersion = env.SEED_AGENT_VERSION?.trim() ?? '';
+  const agentDownloadUrl = env.SEED_AGENT_DOWNLOAD_URL?.trim() ?? '';
+  const agentSha256 = env.SEED_AGENT_SHA256?.trim() ?? '';
+  const agentSeedValues = [agentVersion, agentDownloadUrl, agentSha256];
+  if (agentSeedValues.some(Boolean)) {
+    const missing = [
+      ['SEED_AGENT_VERSION', agentVersion],
+      ['SEED_AGENT_DOWNLOAD_URL', agentDownloadUrl],
+      ['SEED_AGENT_SHA256', agentSha256],
+    ].filter(([, value]) => !value).map(([name]) => name);
+    if (missing.length > 0) {
+      throw new Error(
+        `SEED_AGENT_VERSION, SEED_AGENT_DOWNLOAD_URL, and SEED_AGENT_SHA256 are required together; missing: ${missing.join(', ')}`,
+      );
+    }
+    if (!/^\d+\.\d+\.\d+$/.test(agentVersion)) {
+      throw new Error('SEED_AGENT_VERSION must use X.Y.Z semver');
+    }
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(agentDownloadUrl);
+    } catch {
+      throw new Error('SEED_AGENT_DOWNLOAD_URL must be a valid http: or https: URL');
+    }
+    if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+      throw new Error('SEED_AGENT_DOWNLOAD_URL must be a valid http: or https: URL');
+    }
+    if (!/^[0-9a-fA-F]{64}$/.test(agentSha256)) {
+      throw new Error('SEED_AGENT_SHA256 must be a 64-hex SHA-256 checksum');
+    }
+    const platform = env.SEED_AGENT_PLATFORM?.trim() || 'windows-x64';
+    const isRequired = ['true', '1'].includes((env.SEED_AGENT_REQUIRED ?? '').trim().toLowerCase());
+    await prisma.agentVersion.upsert({
+      where: { version_platform: { version: agentVersion, platform } },
+      update: {
+        downloadUrl: agentDownloadUrl,
+        checksumSha256: agentSha256.toLowerCase(),
+        isActive: true,
+        isMandatory: isRequired,
+      },
+      create: {
+        version: agentVersion,
+        platform,
+        downloadUrl: agentDownloadUrl,
+        checksumSha256: agentSha256.toLowerCase(),
+        isActive: true,
+        isMandatory: isRequired,
+      },
+    });
+  }
+
   return {
     roles: roleRecords.map((r) => r.name),
     adminUsername: username,

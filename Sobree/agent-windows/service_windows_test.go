@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"testing"
 	"time"
@@ -11,11 +12,13 @@ import (
 )
 
 func TestMangoServiceExecuteTransitionsAndStopsCleanly(t *testing.T) {
+	stopCalled := make(chan struct{})
 	service := &mangoService{
 		server: &http.Server{
 			Addr:    "127.0.0.1:0",
 			Handler: http.NewServeMux(),
 		},
+		onStop: func(context.Context) { close(stopCalled) },
 	}
 
 	reqCh := make(chan svc.ChangeRequest, 2)
@@ -58,5 +61,10 @@ func TestMangoServiceExecuteTransitionsAndStopsCleanly(t *testing.T) {
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("timed out waiting for service Execute to return")
+	}
+	select {
+	case <-stopCalled:
+	case <-time.After(time.Second):
+		t.Fatal("expected onStop to run before shutdown")
 	}
 }

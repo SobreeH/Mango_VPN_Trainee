@@ -17,3 +17,5 @@
 /ip address add address=10.30.0.1/24 interface=ether4
 /ip route add dst-address=10.13.13.0/24 gateway=172.28.0.2
 /ip route add dst-address=10.50.0.0/16 gateway=172.28.0.2
+/ip route add dst-address=0.0.0.0/0 gateway=172.28.0.2
+/ip dns set servers=1.1.1.1,8.8.8.8

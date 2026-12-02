@@ -152,6 +152,31 @@ def load_secrets(
     return data, prev_mt if prev_mt and prev_mt != data["mikrotik_admin_password"] else None
 
 
+def load_lab_agent_release() -> dict[str, str] | None:
+    path = LOCAL / "agent-release.env"
+    if not path.exists():
+        return None
+    values: dict[str, str] = {}
+    for line in path.read_text().splitlines():
+        if "=" in line and not line.lstrip().startswith("#"):
+            key, value = line.split("=", 1)
+            values[key.strip()] = value.strip()
+    keys = ("SEED_AGENT_VERSION", "SEED_AGENT_FILENAME", "SEED_AGENT_SHA256")
+    return {key: values[key] for key in keys} if all(values.get(key) for key in keys) else None
+
+
+def agent_env_lines(agent_release: dict[str, str] | None) -> list[str]:
+    if not agent_release:
+        return []
+    return [
+        f"SEED_AGENT_VERSION={agent_release['SEED_AGENT_VERSION']}",
+        "SEED_AGENT_PLATFORM=windows-x64",
+        f"SEED_AGENT_DOWNLOAD_URL=https://vpn.mango.lab/downloads/{agent_release['SEED_AGENT_FILENAME']}",
+        f"SEED_AGENT_SHA256={agent_release['SEED_AGENT_SHA256']}",
+        "SEED_AGENT_REQUIRED=false",
+    ]
+
+
 def write_envs(s: dict[str, str]) -> None:
     def write_file(name: str, values: dict[str, str]) -> None:
         p = LOCAL / name
@@ -168,13 +193,16 @@ def write_envs(s: dict[str, str]) -> None:
         "DAEMON_SHARED_SECRET": s["daemon_shared_secret"],
         "WG_PRIVATE_KEY": s["wg_private_key"],
         "WG_SERVER_PUBLIC_KEY": s["wg_public_key"],
-        "WG_DNS": "1.1.1.1",
+        "WG_DNS": "",
         "CORS_ORIGIN": "https://vpn.mango.lab",
         "VITE_API_URL": "https://vpn.mango.lab",
         "VITE_AGENT_URL": "http://127.0.0.1:47821",
         "SEED_ADMIN_USERNAME": s["seed_admin_username"],
         "SEED_ADMIN_PASSWORD": s["seed_admin_password"],
     }
+    release = load_lab_agent_release()
+    if release:
+        common.update({line.split("=", 1)[0]: line.split("=", 1)[1] for line in agent_env_lines(release)})
     write_file(
         "b1.env",
         {
@@ -310,22 +338,19 @@ def node_specs(
              "environment": env, "kind": kind, "rsc": rsc}
         )
 
-    # Host Pseudo-ISP + 6 Multi-OS Desktop Clients (2 ADMIN, 2 STAFF, 2 CLIENT; 1 Windows + 1 Linux each)
+    # Host Pseudo-ISP + three Windows desktop clients.
     add("host-isp", "Cloud", -920, 0, kind="cloud")
     add("internet-sw", "Ethernet switch", -700, 0, kind="switch")
     add("oob-nat", "NAT", -700, 220, kind="nat")
 
     add("isp-a-router", mikrotik_template, -480, -210, kind="mikrotik", rsc="isp-a.rsc")
     add("isp-a-sw", "Ethernet switch", -280, -210, kind="switch")
-    add("admin-win11", clients["win11"], -80, -340, kind="qemu")
-    add("staff-lubuntu", clients["lubuntu"], -80, -210, kind="qemu")
-    add("client-win11", clients["win11"], -80, -80, kind="qemu")
+    add("admin-win11", clients["win11"], -80, -300, kind="qemu")
+    add("client-win11", clients["win11"], -80, -120, kind="qemu")
 
     add("isp-b-router", mikrotik_template, -480, 230, kind="mikrotik", rsc="isp-b.rsc")
     add("isp-b-sw", "Ethernet switch", -280, 230, kind="switch")
-    add("admin-debian", clients["debian"], -80, 100, kind="qemu")
     add("staff-win10", clients["win10"], -80, 230, kind="qemu")
-    add("client-mint", clients["mint"], -80, 360, kind="qemu")
 
     if lab == "b1":
         add("cloud-ec2-server", "Mango Cloud EC2 Server (B1)", 140, 0, kind="qemu")
@@ -349,11 +374,12 @@ def node_specs(
                 "VPN_DAEMON_URL=http://10.50.1.20:50051",
                 f"WG_SERVER_PUBLIC_KEY={s['wg_public_key']}",
                 "WG_SERVER_ENDPOINT=203.0.113.20:51820",
-                "WG_DNS=1.1.1.1",
+                "WG_DNS=",
                 "CORS_ORIGIN=https://vpn.mango.lab",
                 "SEED_ON_BOOT=true",
                 f"SEED_ADMIN_USERNAME={s['seed_admin_username']}",
                 f"SEED_ADMIN_PASSWORD={s['seed_admin_password']}",
+                *agent_env_lines(load_lab_agent_release()),
             ]
         )
         ecs_portal_env = "\n".join(
@@ -396,12 +422,9 @@ def link_plan(lab: str) -> list[tuple[str, int, str, int]]:
         ("isp-b-router", 0, "internet-sw", 0),
         ("isp-a-router", 1, "isp-a-sw", 0),
         ("admin-win11", 0, "isp-a-sw", 0),
-        ("staff-lubuntu", 0, "isp-a-sw", 0),
         ("client-win11", 0, "isp-a-sw", 0),
         ("isp-b-router", 1, "isp-b-sw", 0),
-        ("admin-debian", 0, "isp-b-sw", 0),
         ("staff-win10", 0, "isp-b-sw", 0),
-        ("client-mint", 0, "isp-b-sw", 0),
     ]
     if lab == "b1":
         links.extend(
@@ -746,6 +769,43 @@ def node_is_running(node: dict) -> bool:
     return node.get("status") in {"started", "running"} or node.get("node_type") == "dynamips" and node.get("status") == "started"
 
 
+def toggle_vpc_internet(api: GNS3, action: str, mikrotik_password: str) -> None:
+    project_name = "Mango-VPN-TrackB2-AWS-VPC"
+    projects = {p["name"]: p for p in api.get("/projects")}
+    project = projects.get(project_name)
+    if not project:
+        raise RuntimeError(f"GNS3 project {project_name} must already exist")
+    pid = project["project_id"]
+    if project.get("status") != "opened":
+        api.post(f"/projects/{pid}/open")
+    nodes = {n["name"]: n for n in api.get(f"/projects/{pid}/nodes")}
+    node = nodes.get("aws-igw")
+    if not node:
+        raise RuntimeError(f"GNS3 project {project_name} is missing aws-igw")
+    if not node_is_running(node):
+        raise RuntimeError("GNS3 aws-igw node must be running for --vpc-internet")
+    port = node.get("console")
+    if not port:
+        raise RuntimeError("GNS3 aws-igw node has no telnet console port")
+    command = {
+        "on": '/ip firewall filter enable [find comment="vpc-internet-egress"]',
+        "off": '/ip firewall filter disable [find comment="vpc-internet-egress"]',
+        "status": ':put [/ip firewall filter get [find comment="vpc-internet-egress"] disabled]',
+    }[action]
+    conn = RouterOSTelnet(int(port))
+    try:
+        conn.login(mikrotik_password)
+        conn.send(command)
+        output = conn.wait_for(conn.PROMPT_RE.pattern, 30)
+    finally:
+        conn.close()
+    if action == "status":
+        enabled = bool(re.search(r"(?m)^\s*false\s*$", output.replace("\r", "\n")))
+        print(f"vpc-internet: {'on' if enabled else 'off'}")
+    else:
+        print(f"vpc-internet: {action}")
+
+
 def start_node(api: GNS3, pid: str, node: dict) -> None:
     if not node_is_running(node):
         api.post(f"/projects/{pid}/nodes/{node['node_id']}/start", query="?wait=true")
@@ -815,7 +875,7 @@ def provision(
                 previous_mikrotik_password,
             )
             if args.start_core or args.start_clients:
-                client_names = {"admin-win11", "staff-lubuntu", "client-win11", "admin-debian", "staff-win10", "client-mint"}
+                client_names = {"admin-win11", "client-win11", "staff-win10"}
                 for name, node in existing_nodes.items():
                     if args.start_clients or name not in client_names:
                         start_node(api, pid, node)
@@ -890,14 +950,7 @@ def provision(
     for x, y, svg in zone_drawings(lab):
         api.post(f"/projects/{pid}/drawings", {"x": x, "y": y, "z": 0, "svg": svg})
 
-    client_names = {
-        "admin-win11",
-        "staff-lubuntu",
-        "client-win11",
-        "admin-debian",
-        "staff-win10",
-        "client-mint",
-    }
+    client_names = {"admin-win11", "client-win11", "staff-win10"}
     router_names = {sp["name"] for sp in router_specs(lab, mikrotik_template)}
     configure_routers(
         api, pid, lab, mikrotik_template, s["mikrotik_admin_password"], nodes,
@@ -926,23 +979,27 @@ def main() -> None:
     parser.add_argument("--start-clients", action="store_true")
     parser.add_argument("--win11-template", help="Override GNS3 Windows 11 / Tiny 11 template name")
     parser.add_argument("--win10-template", help="Override GNS3 Windows 10 template name")
-    parser.add_argument("--debian-template", help="Override GNS3 Debian Desktop template name")
-    parser.add_argument("--lubuntu-template", help="Override GNS3 Lubuntu Desktop template name")
-    parser.add_argument("--mint-template", help="Override GNS3 Linux Mint Desktop template name")
     parser.add_argument("--mikrotik-template", help="Override GNS3 MikroTik CHR template name")
     parser.add_argument("--admin-password", help="Seed portal ADMIN password, at least 12 characters (or SEED_ADMIN_PASSWORD)")
     parser.add_argument("--mikrotik-password", help="MikroTik CHR admin console password (or MIKROTIK_ADMIN_PASSWORD)")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--vpc-internet", choices=["on", "off", "status"], help="Toggle or inspect outbound internet on Lab 2 aws-igw")
     args = parser.parse_args()
     validate_passwords(
         password_override(args.admin_password, "SEED_ADMIN_PASSWORD"),
         password_override(args.mikrotik_password, "MIKROTIK_ADMIN_PASSWORD"),
     )
     lab = {"c1": "b1", "c2": "b2"}.get(args.lab, args.lab)
+    if args.vpc_internet and lab != "b2":
+        raise RuntimeError("--vpc-internet via GNS3 console is for Lab 2 (b2); use deploy/gns3/vpc-internet.sh b1 ...")
     project_name = "Mango-VPN-TrackB1-SingleEC2" if lab == "b1" else "Mango-VPN-TrackB2-AWS-VPC"
 
     url, user, password = controller_config()
     api = GNS3(url, user, password)
+    if args.vpc_internet:
+        secrets_data, _ = load_secrets(args.admin_password, args.mikrotik_password)
+        toggle_vpc_internet(api, args.vpc_internet, secrets_data["mikrotik_admin_password"])
+        return
     all_templates = api.get("/templates")
     template_ids = {t["name"]: t["template_id"] for t in all_templates}
 
@@ -952,15 +1009,6 @@ def main() -> None:
         ),
         "win10": discover_qemu_template(
             all_templates, args.win10_template, [("win10",), ("windows 10",)], "Windows 10"
-        ),
-        "debian": discover_qemu_template(
-            all_templates, args.debian_template, [("debian", "desktop")], "Debian Desktop"
-        ),
-        "lubuntu": discover_qemu_template(
-            all_templates, args.lubuntu_template, [("lubuntu",)], "Lubuntu Desktop"
-        ),
-        "mint": discover_qemu_template(
-            all_templates, args.mint_template, [("mint",)], "Linux Mint Desktop"
         ),
     }
     mikrotik_template = discover_qemu_template(
@@ -986,10 +1034,7 @@ def main() -> None:
         planned_links = link_plan(lab)
         print(f"Dry run OK for {project_name} (lab={lab}):")
         print(f"  admin-win11 / client-win11 -> {clients['win11']}")
-        print(f"  admin-debian               -> {clients['debian']}")
-        print(f"  staff-lubuntu              -> {clients['lubuntu']}")
         print(f"  staff-win10                -> {clients['win10']}")
-        print(f"  client-mint                -> {clients['mint']}")
         print(f"  MikroTik CHR template      -> {mikrotik_template}")
         print("  Router configs: " + ", ".join(f"{sp['name']}={sp['rsc']}" for sp in router_specs(lab, mikrotik_template)))
         print(f"  Nodes ({len(planned_nodes)}): {', '.join(n['name'] for n in planned_nodes)}")

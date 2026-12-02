@@ -4,6 +4,12 @@
     root * /srv
     file_server
   }
+  @downloads path /downloads /downloads/*
+  handle @downloads {
+    uri strip_prefix /downloads
+    root * /srv/lab-setup
+    file_server
+  }
   handle {
     redir https://vpn.mango.lab{uri} permanent
   }
@@ -15,6 +21,12 @@ vpn.mango.lab:443 {
   @setup path /lab-setup /lab-setup/*
   handle @setup {
     root * /srv
+    file_server
+  }
+  @downloads path /downloads /downloads/*
+  handle @downloads {
+    uri strip_prefix /downloads
+    root * /srv/lab-setup
     file_server
   }
 
