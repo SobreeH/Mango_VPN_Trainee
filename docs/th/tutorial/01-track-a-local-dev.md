@@ -10,9 +10,9 @@ Track A เป็นสภาพแวดล้อม **พัฒนา/ทด�
 
 - **PostgreSQL 16 แบบฝังตัว** ผ่าน `npm run db:start` ฟังอยู่ที่ `127.0.0.1:15432` ข้อมูลอยู่ที่ `.local/postgres`
 - **Mock VPN Gateway Daemon** ผ่าน `npm run mock:daemon` เป็นตัวจำลอง API ของ Gateway สำหรับการพัฒนาเท่านั้น ฟังอยู่ที่ `http://127.0.0.1:50051` และแสดงข้อความ `[DEV MOCK DAEMON – no wg/nftables enforcement]`
-- **Mock Local Agent** ผ่าน `npm run mock:agent` ฟังอยู่ที่ `http://127.0.0.1:47821` ทำงานได้ทั้ง Windows และ Linux และตรวจจับระบบปฏิบัติการเพื่อกำหนดค่า platform
+- **Mock Local Agent** ผ่าน `npm run mock:agent` ฟังอยู่ที่ `http://127.0.0.1:47821` และทำงานได้ทั้ง Windows และ Linux โดย `mock-agent.js` ตั้งค่า `platform` เริ่มต้นเป็น `windows-x64` ทุกระบบปฏิบัติการ เว้นแต่จะกำหนด `AGENT_PLATFORM` เพื่อเปลี่ยนค่า; Go Agent จริงจะตรวจจับ OS และกำหนด `windows-x64` หรือ `linux-x64` โดยอัตโนมัติ
 
-> **ขอบเขตการใช้งาน:** `mock-agent.js` และการรัน Agent แบบ Linux/`wg-quick` ใช้เฉพาะการพัฒนาและทดสอบใน Track A ไม่ใช่ขั้นตอนติดตั้งของผู้ใช้จริง ผู้ใช้ทุกบทบาทบน Windows ใช้ Agent installer `.exe` จาก Portal (`/downloads/`) แล้วคลิก **Pair Agent (One Click)** / **จับคู่ Agent อัตโนมัติ** หากต้องการทดสอบการแจกจ่าย installer ใน Track A ให้วางไฟล์ `.exe` ใน `Rain/portal/public/downloads/` และลงทะเบียน URL ที่ตรงกับ `http://localhost:3000/downloads/<ชื่อไฟล์>`; ตัว mock ยังคงเป็นทางเลือกสำหรับทดสอบ UI เท่านั้น
+> **ขอบเขตการใช้งาน:** `mock-agent.js` และการรัน Go Agent จาก Source บน Linux/`wg-quick` ใช้เฉพาะการพัฒนาและทดสอบใน Track A ไม่ใช่ขั้นตอนติดตั้งของผู้ใช้จริง แพ็กเกจ installer สำหรับผู้ใช้ปลายทาง (`mango-agent-setup-<version>.exe`) รองรับ Windows เท่านั้น ไม่มี Linux installer แจกจ่าย ผู้ใช้ Windows ใช้ Agent installer จาก Portal (`/downloads/`) แล้วคลิก **จับคู่ Agent อัตโนมัติ (Pair Agent (One Click))** ซึ่งเป็นวิธีหลัก ส่วน `PairingToken:` ที่ mock พิมพ์ออกมาใช้กับฟอร์มที่ยุบอยู่ **ขั้นสูง: กรอก Pairing Token ด้วยตนเอง** หากต้องการทดสอบการแจกจ่าย installer ใน Track A ให้วางไฟล์ `.exe` ใน `Rain/portal/public/downloads/` และลงทะเบียน URL ที่ตรงกับ `http://localhost:3000/downloads/<ชื่อไฟล์>`; ตัว mock ยังคงเป็นทางเลือกสำหรับทดสอบ UI เท่านั้น
 
 การเชื่อมต่อ การสร้างนโยบาย และการเพิกถอนอุปกรณ์หรือเซสชันจะเรียก Gateway ที่ `127.0.0.1:50051` การรัน `npm run mock:daemon` ช่วยไม่ให้เกิดการตอบกลับ `502 Bad Gateway` โดยไม่ต้องใช้ Docker แต่ก็ **พิสูจน์ได้แค่ขั้นตอนของ API และ UI ไม่ใช่การบังคับใช้ระดับเครือข่ายจริง** Mock agent จำลองสัญญา Loopback และการแสดงผลเมื่อเชื่อมต่อแล้ว แต่ **ไม่ได้ติดตั้งอุโมงค์ WireGuard และไม่ส่งทราฟฟิกจริง**
 
@@ -113,7 +113,7 @@ npm run mock:daemon
 npm run mock:agent
 ```
 
-**สิ่งที่ควรเห็น:** กล่องข้อความเริ่มต้นที่มีหัวข้อ `MANGO VPN - Local Windows Agent Simulator (v2)` พร้อม address `http://127.0.0.1:47821` ให้หาบรรทัด `PairingToken:` แล้วคัดลอกค่าทั้งหมด ปล่อยเทอร์มินัลนี้ทำงานต่อไป Mock จะสร้าง token ใหม่ทุกครั้งที่เริ่มทำงาน เว้นแต่คุณจะกำหนดค่าเอง ชื่อกล่องข้อความเป็นชื่อเดิมที่ยังคงอยู่ ตัวจำลองนี้ทำงานบน Linux ได้เช่นกัน และค่า platform จะเป็นไปตาม OS ของคุณ (`linux-x64` บน Linux, `windows-x64` บน Windows)
+**สิ่งที่ควรเห็น:** กล่องข้อความเริ่มต้นที่มีหัวข้อ `MANGO VPN - Local Windows Agent Simulator (v2)` พร้อม address `http://127.0.0.1:47821` ให้หาบรรทัด `PairingToken:` และปล่อยเทอร์มินัลนี้ทำงานต่อไป Mock สร้าง token ใหม่ทุกครั้งที่เริ่มทำงาน เว้นแต่คุณจะกำหนดค่าเอง แม้ `mock-agent.js` จะทำงานบน Linux ได้ แต่ `platform` จะเริ่มต้นเป็น `windows-x64` บนทุก OS เว้นแต่จะ override ด้วย `AGENT_PLATFORM` ส่วน Go Agent จริงจะตรวจจับ OS โดยอัตโนมัติ (`windows-x64` บน Windows และ `linux-x64` บน Linux)
 
 **Terminal 4: Control Plane API**
 

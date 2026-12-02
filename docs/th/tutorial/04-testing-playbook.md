@@ -40,8 +40,9 @@
 
 1. คลิก **VPN Connect** ในแถบเมนูด้านซ้าย ภายใต้ **VPN & Live Monitoring**
 
-   - **Track A (ทดสอบ UI ด้วย mock):** ตรวจว่าแสดง **Agent Reachable (Unpaired)** และเวอร์ชัน `v2.0.0` วาง `PairingToken` จากหน้าต่าง mock ในช่อง **Agent Pairing Token** แล้วคลิก **Pair Agent**
-   - **Track B/C (ผู้ใช้ Windows):** ดาวน์โหลด installer จาก **Help** ผ่าน `/downloads/` ติดตั้งให้เสร็จ แล้วคลิก **Pair Agent (One Click)** (ภาษาไทย **จับคู่ Agent อัตโนมัติ**) ไม่ต้องกรอก token เอง
+   - วิธีหลักบน Portal คือคลิก **จับคู่ Agent อัตโนมัติ (Pair Agent (One Click))** แล้วอนุมัติการจับคู่บนหน้า Agent โดยไม่ต้องคัดลอก token เอง
+   - **Track A (ทดสอบ UI ด้วย mock):** หากต้องใช้ mock ให้เปิดฟอร์มที่ยุบอยู่ **ขั้นสูง: กรอก Pairing Token ด้วยตนเอง** แล้วใส่ `PairingToken` ที่พิมพ์ในหน้าต่าง mock; ใช้เป็นทางเลือกขั้นสูง/แก้ปัญหาเท่านั้น
+   - **Track B/C (ผู้ใช้ Windows):** ดาวน์โหลด installer จาก **Help** ผ่าน `/downloads/` และติดตั้งก่อนใช้วิธีจับคู่หลักข้างต้น
 
    **สิ่งที่ควรเห็น:** **Agent Paired & Ready**, `Tunnel State: disconnected`, ตัวเลือก **VPN Provider** (ค่าเริ่มต้น `WireGuard (Default)` พร้อมปุ่มรีเฟรชเพื่อโหลด Gateway ที่ลงทะเบียนไว้) และปุ่ม **Connect VPN** หากการจับคู่ Track A mock ล้มเหลว ให้ตรวจว่าโทเคนตรงกับ mock ที่กำลังทำงานทุกตัวอักษร
 
@@ -192,7 +193,7 @@ Audit Logs ถูกเลือกไว้เป็นค่าเริ่ม
    npm run mock:agent
    ```
 
-    วางโทเคนที่เพิ่งพิมพ์ออกมาใหม่ คลิก **Pair Agent** แล้วคลิก **Connect VPN** นี่เป็นการทดสอบ mock ใน Track A; ผู้ใช้ Track B/C ใช้ installer และปุ่ม **Pair Agent (One Click)**
+    หากจำเป็น ให้เปิดฟอร์ม **ขั้นสูง: กรอก Pairing Token ด้วยตนเอง**, วางโทเคนที่เพิ่งพิมพ์ออกมาใหม่ แล้วคลิก **Pair Agent**; จากนั้นคลิก **Connect VPN** นี่เป็นตัวเลือกขั้นสูงสำหรับการทดสอบ mock ใน Track A วิธีหลักบน Portal คือ **จับคู่ Agent อัตโนมัติ (Pair Agent (One Click))**; ผู้ใช้ Track B/C ติดตั้ง Windows installer ก่อนใช้วิธีนี้
 
    **สิ่งที่ควรเห็น:** `staff01` เชื่อมต่อในบทบาท `STAFF` เนื่องจากภารกิจที่ 3 สร้างนโยบาย `ALLOW` สำหรับ `STAFF` ไว้แล้ว **Permitted Networks** จึงมี `10.20.0.0/16` อาจมีเครือข่ายที่อนุญาตอื่นเพิ่มเติมขึ้นอยู่กับข้อมูลนโยบาย แท็บ Admin Governance ยังคงซ่อนอยู่ และ fingerprint ต้องต่างจากที่ใช้กับ `admin`
 

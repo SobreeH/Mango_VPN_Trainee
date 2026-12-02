@@ -1,4 +1,4 @@
-> 🌐 **Language / ภาษา**: [🇬🇧 English (`TUTORIAL.md`)](../../en/tutorial/README.md) | **🇹🇭 ภาษาไทย (`TUTORIAL.th.md`)**
+> 🌐 **Language / ภาษา**: [🇬🇧 English (`docs/en/tutorial/README.md`)](../../en/tutorial/README.md) | **🇹🇭 ภาษาไทย (`docs/th/tutorial/README.md`)**
 
 # MANGO VPN v2: คู่มือสำหรับผู้เริ่มต้น (สารบัญ)
 
@@ -31,4 +31,4 @@ Track A เป็นจุดเริ่มต้นที่เหมาะส
 
 หากคุณเพิ่งเริ่มต้น ให้อ่านตามลำดับนี้: **00 แล้ว 01 แล้ว 04** ใช้ **05** ทุกครั้งที่ผลลัพธ์ไม่ตรงกับหัวข้อ **สิ่งที่ควรเห็น**
 
-> 🌐 ต้องการอ่านฉบับภาษาอังกฤษ? ดูที่ [`TUTORIAL.md`](../../en/tutorial/README.md) และบทต่างๆ ใน [`docs/en/tutorial/`](../../en/tutorial/00-overview-and-setup.md)
+> 🌐 ต้องการอ่านฉบับภาษาอังกฤษ? ดูที่ [`docs/en/tutorial/README.md`](../../en/tutorial/README.md) และบทต่างๆ ใน [`docs/en/tutorial/`](../../en/tutorial/00-overview-and-setup.md)

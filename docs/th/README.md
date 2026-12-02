@@ -9,15 +9,15 @@
 
 MANGO VPN ออกแบบมาเพื่อ **"ขจัดความยุ่งยากในการส่งและจัดการไฟล์คอนฟิก `.conf`"** สำหรับการใช้งาน VPN ระดับองค์กร โดยผู้ใช้งานเพียงแค่ล็อกอินเข้าสู่ Web Portal ด้วยรหัสผ่านและรหัสยืนยันตัวตน 2 ชั้น (TOTP Authenticator) จากนั้นระบบควบคุม (Control Plane API) จะออก "ตั๋วเชื่อมต่อแบบใช้ครั้งเดียว" (One-Time Connect Ticket) ให้กับตัวโปรแกรม Agent บนเครื่อง (`Sobree/agent-windows`) ซึ่งจะทำการสุ่มสร้างคู่กุญแจ Curve25519 ขึ้นมาในหน่วยความจำ (In-Memory) และเปิดใช้งานอุโมงค์ WireGuard ให้อัตโนมัติ โดยที่ฝั่งเซิร์ฟเวอร์ Gateway (Linux) จะมี Daemon คอยควบคุม Firewall ด้วย `nftables` ตามบทบาท (Role) ของผู้ใช้แบบเรียลไทม์
 
-ตัว Client Agent (`Sobree/agent-windows`) รองรับทั้งสองระบบปฏิบัติการ: บน **Windows** รันเป็น Windows Service หรือโหมด Console และเปิดอุโมงค์ด้วย `wireguard.exe /installtunnelservice` ส่วนบน **Linux** รันเป็นโหมด Console (ต้องใช้สิทธิ์ root หรือ `CAP_NET_ADMIN`) และเปิดอุโมงค์ด้วย `wg-quick up`
+ตัว Client Agent (`Sobree/agent-windows`) ใช้งานได้บนทั้งสองระบบปฏิบัติการ แต่แพ็กเกจติดตั้งสำหรับผู้ใช้จริง (`mango-agent-setup-<version>.exe`) รองรับ **Windows เท่านั้น** (Windows-first) ส่วนการรัน Go Agent จาก Source บน **Linux** ด้วย `wg-quick` (ต้องใช้สิทธิ์ root หรือ `CAP_NET_ADMIN`) รองรับสำหรับเวิร์กโฟลว์พัฒนา/ทดสอบเท่านั้น และไม่มีแพ็กเกจติดตั้ง Linux สำหรับผู้ใช้ปลายทางแจกจ่าย
 
 ---
 
 ## 📚 เอกสารประกอบโปรเจกต์ (Documentation)
 
-- **[🎓 คู่มือเริ่มต้นใช้งานและทดสอบระบบฉบับจับมือทำ (`TUTORIAL.th.md`)](tutorial/README.md)** *(หรือฉบับภาษาอังกฤษ [TUTORIAL.md](../en/tutorial/README.md))*:  
-  **แนะนำให้อ่านก่อนหากเริ่มใช้งานครั้งแรก**: สารบัญที่ลิงก์ไปยังคู่มือแบบแบ่งบทใน [`docs/tutorial/th/`](tutorial/00-overview-and-setup.md): Track A (พัฒนาในเครื่องแบบไม่ใช้ Docker), Track B (ห้องแล็บ GNS3 จำลองคลาวด์) และ Track C (VM คลาวด์เครื่องเดียวหรือสแตก AWS แบบ Managed) พร้อมการสร้าง `.env` อัตโนมัติและภารกิจทดสอบทีละคลิก
-- **[🤖 คู่มือการพัฒนาด้วย AI และการกำหนดขอบเขต (`AGENTS.th.md`)](AGENTS.md)** *(หรือฉบับภาษาอังกฤษ [AGENTS.md](../../AGENTS.md))*:  
+- **[🎓 คู่มือเริ่มต้นใช้งานและทดสอบระบบฉบับจับมือทำ (`docs/th/tutorial/README.md`)](tutorial/README.md)** *(หรือฉบับภาษาอังกฤษ [docs/en/tutorial/README.md](../en/tutorial/README.md))*:
+  **แนะนำให้อ่านก่อนหากเริ่มใช้งานครั้งแรก**: สารบัญที่ลิงก์ไปยังคู่มือแบบแบ่งบทใน [`docs/th/tutorial/`](tutorial/00-overview-and-setup.md): Track A (พัฒนาในเครื่องแบบไม่ใช้ Docker), Track B (ห้องแล็บ GNS3 จำลองคลาวด์) และ Track C (VM คลาวด์เครื่องเดียวหรือสแตก AWS แบบ Managed) พร้อมการสร้าง `.env` อัตโนมัติและภารกิจทดสอบทีละคลิก
+- **[🤖 คู่มือการพัฒนาด้วย AI และการกำหนดขอบเขต (`docs/th/AGENTS.md`)](AGENTS.md)** *(หรือฉบับภาษาอังกฤษ [AGENTS.md](../../AGENTS.md))*:
   **เอกสารบังคับอ่านสำหรับ AI ทุกตัว**: อธิบายขอบเขตงาน, การทำงานร่วมกันข้ามโฟลเดอร์ (`Rain/`, `Sobree/`, `packages/shared/`), และปราการป้องกันการทำ Mock หลอก
 
 ---
@@ -31,7 +31,7 @@ MANGO VPN ออกแบบมาเพื่อ **"ขจัดความย
 | **Control Plane API** (`@mango/api`) | **Node.js, Fastify 4, Prisma 5** | Authentication (bcryptjs, JWT, TOTP), IPAM จัดการ IP เครือข่าย VPN |
 | **Admin CRUD Plugin** (`@mango/rain-admin`) | **TypeScript, Fastify Plugin** | Endpoints จัดการ Users, Devices, Sessions, Policies และ DB Seeder |
 | **ฐานข้อมูล (Database)** | **PostgreSQL 16** | รันผ่าน Docker Compose (`postgres:16-alpine`) หรือแบบฝังตัวด้วย `npm run db:start` (Rain ไม่ต้องใช้ Docker) พอร์ต Host คือ `15432` |
-| **Client Agent (Windows / Linux)** | **Go 1.26** | บน Windows รันเป็น Windows Service หรือ Console (`golang.org/x/sys/windows/svc`) และเปิดอุโมงค์ด้วย `wireguard.exe`; บน Linux รันเป็น Console และเปิดอุโมงค์ด้วย `wg-quick` พอร์ต `47821` |
+| **Client Agent (Windows / Linux)** | **Go 1.26** | แพ็กเกจติดตั้งสำหรับผู้ใช้จริง (`mango-agent-setup-<version>.exe`) รองรับ Windows เท่านั้น; Linux (`wg-quick`) ใช้รัน Go Agent จาก Source สำหรับงานพัฒนา/ทดสอบ ไม่มีแพ็กเกจติดตั้ง Linux สำหรับผู้ใช้ปลายทาง พอร์ต `47821` |
 | **Linux VPN Gateway Daemon** | **Go 1.22** | รันบน Linux จัดการ `wg` และกฎไฟร์วอลล์ `nftables` บนพอร์ต `:50051` |
 | **Shared Contracts** | **TypeScript** (`@mango/shared`) | ศูนย์กลางเก็บ DTOs, Enums และ Type สัญญากลางที่ใช้ร่วมกันทุกส่วน |
 
@@ -90,16 +90,19 @@ Mango_VPN_Trainee/
 │   ├── check-environment.mjs          # ตรวจความพร้อมของเครื่องมือบน Linux, macOS และ Windows (`npm run check:env`)
 │   └── check-environment.ps1          # Wrapper สำหรับ Windows PowerShell ที่เรียกใช้ check-environment.mjs
 │
-├── docs/tutorial/                      # คู่มือแบบแบ่งบท (00–06) ภาษาอังกฤษ และภาษาไทยที่โฟลเดอร์ th/
+├── docs/en/tutorial/                   # คู่มือภาษาอังกฤษแบบแบ่งบท (00–06)
+├── docs/en/deploy/                     # คู่มือและไฟล์สำหรับการ Deploy ภาษาอังกฤษ
+├── docs/th/tutorial/                   # คู่มือภาษาไทยแบบแบ่งบท (00–06)
+├── docs/th/AGENTS.md                   # คู่มือการพัฒนาด้วย AI ภาษาไทย
 ├── deploy/                             # ไฟล์ของ Track B และ C: gns3/, cloud-vm/, aws-managed/ (CloudFormation template)
 ├── docker-compose.yml                 # คอนฟิกรัน postgres, vpn-gateway, api, portal
-├── docker-compose.test-targets.yml     # ตัวเลือกเสริม Track B: เป้าหมาย VPN, target-routes และหน้า Role Harness บน localhost (ดู docs/tutorial/th/06-appendix-local-docker-smoke-test.md)
+├── docker-compose.test-targets.yml     # ตัวเลือกเสริม Track B: เป้าหมาย VPN, target-routes และหน้า Role Harness บน localhost (ดู docs/th/tutorial/06-appendix-local-docker-smoke-test.md)
 ├── test-targets/                         # เว็บเป้าหมายแบบคงที่ (sites/), Role Harness (harness/) และเทมเพลต nginx (nginx/)
 ├── .env.example                       # เทมเพลตตัวแปรสภาพแวดล้อม
 └── package.json                       # Root workspaces configuration
 ```
 
-> **การทดสอบ Track B แบบเลือกใช้ (Role Enforcement):** `docker-compose.test-targets.yml` และ `test-targets/` เพิ่มเป้าหมายเว็บแบบคงที่ 3 เครื่องที่แยกจาก VPN (`10.99.0.10`, `10.20.0.10`, `10.30.0.10`) และหน้า Role Harness บน localhost ที่ `http://localhost:3090` ใช้ตรวจการบังคับใช้กฎ `nftables` ตาม Role ของ `ADMIN`, `STAFF` และ `CLIENT` ดูรายละเอียดได้ที่ [`docs/tutorial/th/06-appendix-local-docker-smoke-test.md`](tutorial/06-appendix-local-docker-smoke-test.md)
+> **การทดสอบ Track B แบบเลือกใช้ (Role Enforcement):** `docker-compose.test-targets.yml` และ `test-targets/` เพิ่มเป้าหมายเว็บแบบคงที่ 3 เครื่องที่แยกจาก VPN (`10.99.0.10`, `10.20.0.10`, `10.30.0.10`) และหน้า Role Harness บน localhost ที่ `http://localhost:3090` ใช้ตรวจการบังคับใช้กฎ `nftables` ตาม Role ของ `ADMIN`, `STAFF` และ `CLIENT` ดูรายละเอียดได้ที่ [`docs/th/tutorial/06-appendix-local-docker-smoke-test.md`](tutorial/06-appendix-local-docker-smoke-test.md)
 
 ---
 
@@ -227,7 +230,7 @@ npm run dev:portal:client            # Client UI บน :3002
 - **พอร์ทัลหลายบทบาท**: `npm run dev:portal:all` (`scripts/start-all-portals.mjs`) จะเปิด Admin บน `:3000`, Staff บน `:3001` และ Client บน `:3002` พร้อมกัน โดยมี Log นำหน้าด้วยสีตามบทบาท
 - **CORS และ Fingerprint แยกตามผู้ใช้ (Single-Link Demo)**: สามารถทดสอบทุกบทบาท (`ADMIN`, `STAFF`, `CLIENT`) บนลิงก์เดียว `http://localhost:3000` ได้เลย โดยพอร์ทัลจะส่ง `X-Mango-Dev-User` และ `scripts/mock-agent.js` จะแยกสถานะเซสชันและ Device Fingerprint ตามชื่อผู้ใช้ (`mock-<hash>-<username>`) และในโหมด dev `Sobree/api` ยังรองรับ `http://localhost:3000`–`http://localhost:3002` (และ `127.0.0.1`) สำหรับกรณีเปิดแยกพอร์ตด้วย `dev:portal:all`
 > [!TIP]
-> เมื่อรัน `npm run mock:agent` ตัวจำลองจะพิมพ์ **PairingToken** ออกมา ให้นำโทเคนดังกล่าวไปใส่ในช่องเชื่อมต่อบนหน้าเว็บ Portal เพื่อทำการจับคู่ (Pairing)
+> วิธีหลักในการจับคู่บน Portal คือคลิก **จับคู่ Agent อัตโนมัติ (Pair Agent (One Click))** ส่วน **PairingToken** ที่ `npm run mock:agent` พิมพ์ออกมาใช้เป็นทางเลือกสำรองในฟอร์มที่ยุบอยู่ **ขั้นสูง: กรอก Pairing Token ด้วยตนเอง**
 
 ---
 
@@ -259,7 +262,7 @@ npm run db:migrate
 # 2. รัน Fastify API
 npm run dev:api
 
-# 3. รัน Client Agent บน Linux (ต้องใช้ root หรือ CAP_NET_ADMIN และมี wg-quick)
+# 3. รัน Go Client Agent จาก Source บน Linux สำหรับงานพัฒนา/ทดสอบเท่านั้น (ต้องใช้ root หรือ CAP_NET_ADMIN และมี wg-quick; ไม่มี Linux installer สำหรับผู้ใช้จริง)
 cd Sobree/agent-windows
 sudo -E go run .
 
