@@ -188,7 +188,9 @@ C1_EXTRA="$(cat <<'EOF'
           fi
           nft delete table inet mango_vpc_egress 2>/dev/null || true
           nft -f - <<NFT
-      table inet mango_vpc_egress { chain forward { type filter hook forward priority -5; policy accept; ct state established,related accept; iifname "$NIC1" oifname "$NIC0" drop; } }
+      table inet mango_vpc_egress {
+        chain forward { type filter hook forward priority -5; policy accept; ct state established,related accept; iifname "$NIC1" oifname "$NIC0" drop; iifname "$NIC1" ip daddr 172.29.0.0/24 drop; }
+      }
       NFT
           ;;
         status) nft list table inet mango_vpc_egress 2>/dev/null | grep -q 'masquerade' && echo 'vpc-internet: on' || echo 'vpc-internet: off' ;;
@@ -198,7 +200,7 @@ C1_EXTRA="$(cat <<'EOF'
     content: |
       [Unit]
       Description=MANGO VPC internet egress toggle
-      After=network-online.target
+      After=network-online.target docker.service
       Wants=network-online.target
       [Service]
       Type=oneshot
