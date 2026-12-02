@@ -175,16 +175,19 @@ describe('VPN Connect & Disconnect HTTP Seam (app.inject against PostgreSQL)', (
 
   const addedPeers: DaemonAddPeerRequest[] = [];
   const removedPeers: DaemonRemovePeerRequest[] = [];
+  const daemonOperations: string[] = [];
   let addPeerError: Error | null = null;
   let removePeerError: Error | null = null;
 
   const fakeDaemon: VpnDaemonClient = {
     async addPeer(req) {
       if (addPeerError) throw addPeerError;
+      daemonOperations.push(`add:${req.publicKey ?? req.peerIdentity ?? ''}`);
       addedPeers.push(req);
     },
     async removePeer(req) {
       if (removePeerError) throw removePeerError;
+      daemonOperations.push(`remove:${req.publicKey}`);
       removedPeers.push(req);
     },
     async syncPolicies() {},
@@ -217,6 +220,7 @@ describe('VPN Connect & Disconnect HTTP Seam (app.inject against PostgreSQL)', (
   beforeEach(async () => {
     addedPeers.length = 0;
     removedPeers.length = 0;
+    daemonOperations.length = 0;
     addPeerError = null;
     removePeerError = null;
 
@@ -243,6 +247,7 @@ describe('VPN Connect & Disconnect HTTP Seam (app.inject against PostgreSQL)', (
     isActive?: boolean;
     role?: RoleName;
     expiresInMs?: number;
+    gatewayId?: string;
   }) {
     const roleName = options.role ?? RoleName.STAFF;
     const role = await prisma.role.upsert({
@@ -271,6 +276,7 @@ describe('VPN Connect & Disconnect HTTP Seam (app.inject against PostgreSQL)', (
         userId: user.id,
         ticketHash,
         expiresAt: new Date(Date.now() + (options.expiresInMs ?? 60_000)),
+        ...(options.gatewayId ? { gatewayId: options.gatewayId } : {}),
       },
     });
 
@@ -505,6 +511,46 @@ describe('VPN Connect & Disconnect HTTP Seam (app.inject against PostgreSQL)', (
     expect(audit).not.toBeNull();
   });
 
+  it('requires a UUID sessionId and matching peer possession proof for disconnect', async () => {
+    const { user, rawTicket } = await seedUserAndTicket({ username: 'disconnect-hardening' });
+    const publicKey = generateWgPublicKey();
+    const connectRes = await app.inject({
+      method: 'POST',
+      url: '/api/vpn/connect',
+      payload: {
+        ticket: rawTicket,
+        publicKey,
+        deviceFingerprint: 'fp-disconnect-hardening',
+        hostname: 'HARDENED-PC',
+        agentVersion: '2.0.0',
+      },
+    });
+    expect(connectRes.statusCode).toBe(200);
+    const { sessionId } = connectRes.json();
+
+    const invalidRequests = [
+      { deviceFingerprint: 'fp-disconnect-hardening', publicKey },
+      { sessionId: 'not-a-uuid', publicKey },
+      { sessionId },
+    ];
+    for (const payload of invalidRequests) {
+      const response = await app.inject({ method: 'POST', url: '/api/vpn/disconnect', payload });
+      expect(response.statusCode).toBe(400);
+    }
+
+    const mismatched = await app.inject({
+      method: 'POST',
+      url: '/api/vpn/disconnect',
+      payload: { sessionId, publicKey: generateWgPublicKey() },
+    });
+    expect(mismatched.statusCode).toBe(403);
+    expect(removedPeers).toHaveLength(0);
+    expect(
+      await prisma.vpnSession.findUnique({ where: { id: sessionId }, select: { status: true } }),
+    ).toEqual({ status: SessionStatus.ACTIVE });
+    expect(user.id).toBeTruthy();
+  });
+
   it('removes the prior ephemeral peer key when a device reconnects with a new Curve25519 key', async () => {
     const first = await seedUserAndTicket({ username: 'ivan' });
     const firstKey = generateWgPublicKey();
@@ -649,7 +695,7 @@ describe('VPN Connect & Disconnect HTTP Seam (app.inject against PostgreSQL)', (
         isEnabled: true,
       },
     });
-    await prisma.vpnGateway.create({
+    const ciscoGateway = await prisma.vpnGateway.create({
       data: {
         name: 'Cisco Admin Only',
         providerType: VpnProviderType.CISCO,
@@ -719,8 +765,13 @@ describe('VPN Connect & Disconnect HTTP Seam (app.inject against PostgreSQL)', (
       providerType: 'FORTINET',
       gatewayId: fgGateway.id,
       peerIdentity: body.peerIdentity,
+      username: 'nina-fg',
+      ephemeralSecret: body.tunnelConfig.ephemeralSecret,
       assignedIp: '10.40.0.2',
     });
+
+    const audits = await prisma.auditLog.findMany();
+    expect(JSON.stringify(audits)).not.toContain(body.tunnelConfig.ephemeralSecret);
 
     const discRes = await app.inject({
       method: 'POST',
@@ -736,5 +787,125 @@ describe('VPN Connect & Disconnect HTTP Seam (app.inject against PostgreSQL)', (
       gatewayId: fgGateway.id,
       peerIdentity: body.peerIdentity,
     });
+
+    const { user: adminUser } = await seedUserAndTicket({ username: 'nina-cisco', role: RoleName.ADMIN, gatewayId: ciscoGateway.id });
+    const ciscoTicket = await prisma.connectTicket.findFirstOrThrow({
+      where: { userId: adminUser.id, gatewayId: ciscoGateway.id },
+    });
+    const ciscoRawTicket = crypto.randomBytes(32).toString('base64url');
+    await prisma.connectTicket.update({
+      where: { id: ciscoTicket.id },
+      data: {
+        ticketHash: crypto.createHash('sha256').update(ciscoRawTicket).digest('hex'),
+      },
+    });
+    const ciscoRes = await app.inject({
+      method: 'POST',
+      url: '/api/vpn/connect',
+      payload: {
+        ticket: ciscoRawTicket,
+        deviceFingerprint: 'fp-nina-cisco',
+        hostname: 'NINA-CISCO-PC',
+        agentVersion: '2.0.0',
+      },
+    });
+    expect(ciscoRes.statusCode).toBe(200);
+    const ciscoBody = ciscoRes.json();
+    const ciscoAddedPeer = addedPeers.find((peer) => peer.providerType === VpnProviderType.CISCO);
+    expect(ciscoAddedPeer).toMatchObject({
+      username: 'nina-cisco',
+      ephemeralSecret: ciscoBody.tunnelConfig.ephemeralSecret,
+    });
+    expect(JSON.stringify(await prisma.auditLog.findMany())).not.toContain(ciscoBody.tunnelConfig.ephemeralSecret);
+  });
+
+  it('tears down active peers on another gateway before adding the replacement peer', async () => {
+    const gatewayA = await prisma.vpnGateway.create({
+      data: {
+        name: 'Gateway A', providerType: VpnProviderType.WIREGUARD, endpoint: 'a.mango.internal:51820',
+        subnetCidr: '10.60.0.0/24', ipamMode: GatewayIpamMode.API_MANAGED, allowedRoles: [RoleName.STAFF], isEnabled: true,
+      },
+    });
+    const gatewayB = await prisma.vpnGateway.create({
+      data: {
+        name: 'Gateway B', providerType: VpnProviderType.WIREGUARD, endpoint: 'b.mango.internal:51820',
+        subnetCidr: '10.61.0.0/24', ipamMode: GatewayIpamMode.API_MANAGED, allowedRoles: [RoleName.STAFF], isEnabled: true,
+      },
+    });
+    const first = await seedUserAndTicket({ username: 'gateway-switch', gatewayId: gatewayA.id });
+    const fingerprint = 'fp-gateway-switch';
+    const firstRes = await app.inject({
+      method: 'POST', url: '/api/vpn/connect',
+      payload: { ticket: first.rawTicket, publicKey: generateWgPublicKey(), deviceFingerprint: fingerprint, hostname: 'SWITCH-PC', agentVersion: '2.0.0' },
+    });
+    expect(firstRes.statusCode).toBe(200);
+    const oldKey = firstRes.json().peerIdentity;
+
+    const secondRawTicket = crypto.randomBytes(32).toString('base64url');
+    await prisma.connectTicket.create({
+      data: {
+        userId: first.user.id,
+        gatewayId: gatewayB.id,
+        ticketHash: crypto.createHash('sha256').update(secondRawTicket).digest('hex'),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    const secondRes = await app.inject({
+      method: 'POST', url: '/api/vpn/connect',
+      payload: { ticket: secondRawTicket, publicKey: generateWgPublicKey(), deviceFingerprint: fingerprint, hostname: 'SWITCH-PC', agentVersion: '2.0.0' },
+    });
+    expect(secondRes.statusCode).toBe(200);
+    expect(removedPeers).toContainEqual(expect.objectContaining({ publicKey: oldKey, gatewayId: gatewayA.id }));
+    expect(daemonOperations.indexOf(`remove:${oldKey}`)).toBeLessThan(
+      daemonOperations.indexOf(`add:${secondRes.json().peerIdentity}`),
+    );
+    const oldPeer = await prisma.vpnPeer.findFirst({ where: { gatewayId: gatewayA.id } });
+    expect(oldPeer?.isActive).toBe(false);
+  });
+
+  it('aborts a cross-gateway switch when old peer cleanup fails and restores the old peer', async () => {
+    const gatewayA = await prisma.vpnGateway.create({
+      data: {
+        name: 'Failure Gateway A', providerType: VpnProviderType.WIREGUARD, endpoint: 'failure-a.mango.internal:51820',
+        subnetCidr: '10.62.0.0/24', ipamMode: GatewayIpamMode.API_MANAGED, allowedRoles: [RoleName.STAFF], isEnabled: true,
+      },
+    });
+    const gatewayB = await prisma.vpnGateway.create({
+      data: {
+        name: 'Failure Gateway B', providerType: VpnProviderType.WIREGUARD, endpoint: 'failure-b.mango.internal:51820',
+        subnetCidr: '10.63.0.0/24', ipamMode: GatewayIpamMode.API_MANAGED, allowedRoles: [RoleName.STAFF], isEnabled: true,
+      },
+    });
+    const first = await seedUserAndTicket({ username: 'gateway-failure', gatewayId: gatewayA.id });
+    const fingerprint = 'fp-gateway-failure';
+    const firstRes = await app.inject({
+      method: 'POST', url: '/api/vpn/connect',
+      payload: { ticket: first.rawTicket, publicKey: generateWgPublicKey(), deviceFingerprint: fingerprint, hostname: 'FAILURE-PC', agentVersion: '2.0.0' },
+    });
+    const oldKey = firstRes.json().peerIdentity;
+    const secondRawTicket = crypto.randomBytes(32).toString('base64url');
+    await prisma.connectTicket.create({
+      data: {
+        userId: first.user.id,
+        gatewayId: gatewayB.id,
+        ticketHash: crypto.createHash('sha256').update(secondRawTicket).digest('hex'),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    removePeerError = new Error('gateway A unavailable');
+
+    const secondRes = await app.inject({
+      method: 'POST', url: '/api/vpn/connect',
+      payload: { ticket: secondRawTicket, publicKey: generateWgPublicKey(), deviceFingerprint: fingerprint, hostname: 'FAILURE-PC', agentVersion: '2.0.0' },
+    });
+    expect(secondRes.statusCode).toBe(502);
+    expect(addedPeers).toHaveLength(1);
+    const sessions = await prisma.vpnSession.findMany({ orderBy: { connectedAt: 'desc' } });
+    expect(sessions[0]?.status).toBe(SessionStatus.DISCONNECTED);
+    const oldPeer = await prisma.vpnPeer.findFirst({ where: { gatewayId: gatewayA.id } });
+    expect(oldPeer?.isActive).toBe(true);
+    const cleanupAudit = await prisma.auditLog.findFirst({ where: { action: 'VPN_PEER_CLEANUP_FAILED' } });
+    expect(cleanupAudit).toMatchObject({ targetType: 'VpnPeer', targetId: oldPeer?.id });
+    expect(oldKey).toBeTruthy();
   });
 });

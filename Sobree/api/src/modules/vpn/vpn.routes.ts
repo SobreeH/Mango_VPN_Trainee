@@ -135,6 +135,12 @@ function allocateFreeIpFromCidr(subnetCidr: string, usedIps: Set<string>): strin
   return null;
 }
 
+function identitiesMatch(left: string, right: string): boolean {
+  const leftBuffer = Buffer.from(left, 'utf8');
+  const rightBuffer = Buffer.from(right, 'utf8');
+  return leftBuffer.length === rightBuffer.length && crypto.timingSafeEqual(leftBuffer, rightBuffer);
+}
+
 /**
  * Registers VPN control-plane endpoints (gateways discovery, ticket issuance, connect, disconnect).
  */
@@ -143,6 +149,7 @@ export async function registerVpnRoutes(
   { config, prisma, vpnDaemon }: VpnRoutesDeps,
 ): Promise<void> {
   const authenticate = createAuthenticateHook(config, prisma);
+  const disconnectRequestsByIp = new Map<string, number[]>();
 
   app.get(
     '/api/vpn/gateways',
@@ -389,11 +396,23 @@ export async function registerVpnRoutes(
         gatewayDns: string[];
         peerIdentity: string;
         previousPeer: {
+          id: string;
           publicKey: string;
           peerIdentity: string | null;
           providerType: PrismaVpnProviderType;
           gatewayId: string | null;
+          gatewayEndpoint: string | null;
+          isCrossGateway: boolean;
         } | null;
+        peersToRemove: Array<{
+          id: string;
+          publicKey: string;
+          peerIdentity: string | null;
+          providerType: PrismaVpnProviderType;
+          gatewayId: string | null;
+          gatewayEndpoint: string | null;
+          isCrossGateway: boolean;
+        }>;
         allowedIps: string[];
         policies: DaemonPolicyRule[];
         connectedAt: Date;
@@ -529,15 +548,47 @@ export async function registerVpnRoutes(
             orderBy: { createdAt: 'desc' },
           });
 
+          const otherActivePeers = await tx.vpnPeer.findMany({
+            where: {
+              deviceId: device.id,
+              isActive: true,
+              ...(existingDevicePeer ? { id: { not: existingDevicePeer.id } } : {}),
+            },
+            include: { gateway: true },
+          });
+
           const previousPeer =
             existingDevicePeer && existingDevicePeer.publicKey !== effectivePeerIdentity
               ? {
+                  id: existingDevicePeer.id,
                   publicKey: existingDevicePeer.publicKey,
                   peerIdentity: existingDevicePeer.peerIdentity,
                   providerType: existingDevicePeer.providerType,
                   gatewayId: existingDevicePeer.gatewayId,
+                  gatewayEndpoint: null,
+                  isCrossGateway: false,
                 }
               : null;
+
+          if (otherActivePeers.length > 0) {
+            await tx.vpnPeer.updateMany({
+              where: { id: { in: otherActivePeers.map((oldPeer) => oldPeer.id) } },
+              data: { isActive: false },
+            });
+          }
+
+          const peersToRemove = [
+            ...(previousPeer ? [previousPeer] : []),
+            ...otherActivePeers.map((oldPeer) => ({
+              id: oldPeer.id,
+              publicKey: oldPeer.publicKey,
+              peerIdentity: oldPeer.peerIdentity,
+              providerType: oldPeer.providerType,
+              gatewayId: oldPeer.gatewayId,
+              gatewayEndpoint: oldPeer.gateway?.endpoint ?? null,
+              isCrossGateway: true,
+            })),
+          ];
 
           const subnetCidr = gateway?.subnetCidr ?? defaultSubnetForProvider(effectiveProvider);
 
@@ -641,6 +692,7 @@ export async function registerVpnRoutes(
             previousPeer,
             allowedIps: allowCidrs.length > 0 ? allowCidrs : [subnetCidr],
             policies: daemonPolicies,
+            peersToRemove,
             connectedAt: session.connectedAt,
           };
         });
@@ -655,27 +707,75 @@ export async function registerVpnRoutes(
         throw err;
       }
 
-      if (allocation.previousPeer) {
+      const removedCrossGatewayPeers: typeof allocation.peersToRemove = [];
+      for (const oldPeer of allocation.peersToRemove) {
         try {
           if (
-            allocation.previousPeer.providerType === PrismaVpnProviderType.WIREGUARD &&
-            !allocation.previousPeer.gatewayId
+            oldPeer.providerType === PrismaVpnProviderType.WIREGUARD &&
+            !oldPeer.gatewayId
           ) {
-            await vpnDaemon.removePeer({ publicKey: allocation.previousPeer.publicKey });
+            await vpnDaemon.removePeer({ publicKey: oldPeer.publicKey });
           } else {
             await vpnDaemon.removePeer({
-              publicKey: allocation.previousPeer.publicKey,
-              peerIdentity: allocation.previousPeer.peerIdentity ?? allocation.previousPeer.publicKey,
-              providerType: allocation.previousPeer.providerType as VpnProviderType,
-              ...(allocation.previousPeer.gatewayId
-                ? { gatewayId: allocation.previousPeer.gatewayId }
-                : {}),
+              publicKey: oldPeer.publicKey,
+              peerIdentity: oldPeer.peerIdentity ?? oldPeer.publicKey,
+              providerType: oldPeer.providerType as VpnProviderType,
+              ...(oldPeer.gatewayId ? { gatewayId: oldPeer.gatewayId } : {}),
+              ...(oldPeer.gatewayEndpoint ? { gatewayEndpoint: oldPeer.gatewayEndpoint } : {}),
             });
           }
-        } catch {
-          // Best-effort cleanup of rotated ephemeral peer key before adding replacement key
+          if (oldPeer.isCrossGateway) removedCrossGatewayPeers.push(oldPeer);
+        } catch (err) {
+          const reason = err instanceof Error ? err.message : 'VPN daemon failed to remove peer';
+          if (oldPeer.isCrossGateway) {
+            const peersToRestore = allocation.peersToRemove.filter(
+              (candidate) => candidate.isCrossGateway && !removedCrossGatewayPeers.includes(candidate),
+            );
+            await prisma.$transaction([
+              prisma.vpnSession.update({
+                where: { id: allocation.sessionId },
+                data: { status: SessionStatus.DISCONNECTED, disconnectedAt: new Date() },
+              }),
+              prisma.vpnPeer.updateMany({
+                where: { id: { in: peersToRestore.map((candidate) => candidate.id) } },
+                data: { isActive: true },
+              }),
+              prisma.auditLog.create({
+                data: {
+                  actorUserId: allocation.userId,
+                  action: 'VPN_PEER_CLEANUP_FAILED',
+                  targetType: 'VpnPeer',
+                  targetId: oldPeer.id,
+                  ipAddress: request.ip,
+                  metadata: { reason, isCrossGateway: true },
+                },
+              }),
+            ]);
+            return reply.status(502).send({
+              statusCode: 502,
+              error: 'Bad Gateway',
+              message: `VPN peer cleanup failed: ${reason}`,
+            });
+          }
+
+          await prisma.auditLog.create({
+            data: {
+              actorUserId: allocation.userId,
+              action: 'VPN_PEER_CLEANUP_FAILED',
+              targetType: 'VpnPeer',
+              targetId: oldPeer.id,
+              ipAddress: request.ip,
+              metadata: { reason, isCrossGateway: false },
+            },
+          });
         }
       }
+
+      const ephemeralSecret =
+        allocation.providerType === VpnProviderType.FORTINET ||
+        allocation.providerType === VpnProviderType.CISCO
+          ? crypto.randomBytes(24).toString('base64url')
+          : undefined;
 
       try {
         if (
@@ -695,6 +795,10 @@ export async function registerVpnRoutes(
             providerType: allocation.providerType,
             ...(allocation.gatewayId ? { gatewayId: allocation.gatewayId } : {}),
             ...(allocation.gatewayEndpoint ? { gatewayEndpoint: allocation.gatewayEndpoint } : {}),
+            ...(allocation.providerType === VpnProviderType.FORTINET ||
+            allocation.providerType === VpnProviderType.CISCO
+              ? { username: allocation.username, ephemeralSecret }
+              : {}),
             assignedIp: allocation.assignedIp,
             role: allocation.role,
             policies: allocation.policies,
@@ -755,14 +859,14 @@ export async function registerVpnRoutes(
               providerType: VpnProviderType.FORTINET,
               protocol: 'fortinet',
               username: allocation.username,
-              ephemeralSecret: crypto.randomBytes(24).toString('base64url'),
+               ephemeralSecret: ephemeralSecret!,
             }
           : allocation.providerType === VpnProviderType.CISCO
             ? {
                 providerType: VpnProviderType.CISCO,
                 protocol: 'anyconnect',
                 username: allocation.username,
-                ephemeralSecret: crypto.randomBytes(24).toString('base64url'),
+                 ephemeralSecret: ephemeralSecret!,
               }
             : {
                 providerType: VpnProviderType.WIREGUARD,
@@ -795,31 +899,52 @@ export async function registerVpnRoutes(
   app.post<{ Body: Partial<VpnDisconnectRequest> }>(
     '/api/vpn/disconnect',
     async (request, reply) => {
+      const now = Date.now();
+      const cutoff = now - 60_000;
+      const recentRequests = (disconnectRequestsByIp.get(request.ip) ?? []).filter(
+        (timestamp) => timestamp > cutoff,
+      );
+      if (recentRequests.length >= 60) {
+        disconnectRequestsByIp.set(request.ip, recentRequests);
+        return reply
+          .header('Retry-After', '60')
+          .status(429)
+          .send({
+            statusCode: 429,
+            error: 'Too Many Requests',
+            message: 'Disconnect rate limit exceeded',
+          });
+      }
+      recentRequests.push(now);
+      disconnectRequestsByIp.set(request.ip, recentRequests);
+
       const sessionId = request.body?.sessionId?.trim();
       const publicKey = request.body?.publicKey?.trim();
       const peerIdentity = request.body?.peerIdentity?.trim();
-      const deviceFingerprint = request.body?.deviceFingerprint?.trim();
 
-      if (!sessionId && !publicKey && !peerIdentity && !deviceFingerprint) {
+      if (!sessionId || !UUID_REGEX.test(sessionId)) {
         return reply.status(400).send({
           statusCode: 400,
           error: 'Bad Request',
-          message: 'sessionId, publicKey, peerIdentity, or deviceFingerprint is required',
+          message: 'Valid sessionId is required',
+        });
+      }
+
+      const proofIdentity = peerIdentity || publicKey;
+      if (!proofIdentity) {
+        return reply.status(400).send({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: 'publicKey or peerIdentity is required alongside sessionId',
         });
       }
 
       const session = await prisma.vpnSession.findFirst({
         where: {
+          id: sessionId,
           status: SessionStatus.ACTIVE,
-          ...(sessionId ? { id: sessionId } : {}),
-          ...(publicKey ? { peer: { publicKey } } : {}),
-          ...(peerIdentity
-            ? { peer: { OR: [{ peerIdentity }, { publicKey: peerIdentity }] } }
-            : {}),
-          ...(deviceFingerprint ? { device: { fingerprint: deviceFingerprint } } : {}),
         },
         include: { peer: true, gateway: true },
-        orderBy: { connectedAt: 'desc' },
       });
 
       if (!session) {
@@ -827,6 +952,18 @@ export async function registerVpnRoutes(
           statusCode: 404,
           error: 'Not Found',
           message: 'No active VPN session found',
+        });
+      }
+
+      const identityMatches =
+        identitiesMatch(proofIdentity, session.peer.publicKey) ||
+        (session.peer.peerIdentity !== null &&
+          identitiesMatch(proofIdentity, session.peer.peerIdentity));
+      if (!identityMatches) {
+        return reply.status(403).send({
+          statusCode: 403,
+          error: 'Forbidden',
+          message: 'Peer identity does not match the active session',
         });
       }
 
