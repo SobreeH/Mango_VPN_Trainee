@@ -25,7 +25,7 @@
 /ip dns static add name=vpn.mango.lab address=203.0.113.10
 /ip dns static add name=admin.internal.mango.lab address=10.99.0.10
 /ip dns static add name=staff.internal.mango.lab address=10.20.0.10
-/ip dns static add name=client.internal.mango.lab address=10.30.0.10
+/ip dns static add name=customer.internal.mango.lab address=10.30.0.10
 /ip firewall nat add chain=srcnat out-interface=ether1 action=masquerade
 /ip firewall filter add chain=forward connection-state=established,related action=accept
 /ip firewall filter add chain=forward out-interface=ether1 dst-address=10.0.0.0/8 action=drop

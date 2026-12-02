@@ -1,4 +1,4 @@
-const targets=[{id:'admin',ip:'10.99.0.10',cidr:'10.99.0.0/24',allow:['ADMIN']},{id:'staff',ip:'10.20.0.10',cidr:'10.20.0.0/16',allow:['ADMIN','STAFF']},{id:'client',ip:'10.30.0.10',cidr:'10.30.0.0/24',allow:['ADMIN','STAFF','CLIENT']}];
+const targets=[{id:'admin',ip:'10.99.0.10',cidr:'10.99.0.0/24',allow:['ADMIN']},{id:'staff',ip:'10.20.0.10',cidr:'10.20.0.0/16',allow:['ADMIN','STAFF']},{id:'customer',ip:'10.30.0.10',cidr:'10.30.0.0/24',allow:['ADMIN','STAFF','CUSTOMER']}];
 const role=document.body.dataset.role; const expected=t=>t.allow.includes(role); const $=s=>document.querySelector(s);
 function show(text,ok=false){const el=$('#result');if(el){el.textContent=text;el.className='result '+(ok?'ok':'bad')}}
 function agentConfig(){return {url:$('#agent-url').value.replace(/\/$/,''),token:$('#agent-token').value}};

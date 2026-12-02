@@ -17,7 +17,7 @@ const MAGENTA = '\x1b[35m';
 const instances = [
   { role: 'Admin', port: 3000, color: YELLOW },
   { role: 'Staff', port: 3001, color: CYAN },
-  { role: 'Client', port: 3002, color: GREEN },
+  { role: 'Customer', port: 3002, color: GREEN },
 ];
 
 console.log(`${BOLD}============================================================${RESET}`);
@@ -25,7 +25,7 @@ console.log(`${BOLD}🥭 MANGO VPN — Launching All 3 Role Portals & Mock Agent
 console.log(`${BOLD}============================================================${RESET}`);
 console.log(`  🛡️  Admin Portal  : http://localhost:3000`);
 console.log(`  💼  Staff Portal  : http://localhost:3001`);
-console.log(`  🌐  Client Portal : http://localhost:3002`);
+console.log(`  🌐  Customer Portal : http://localhost:3002`);
 console.log(`  🔌  Windows Agent : http://127.0.0.1:47821`);
 console.log(`${BOLD}============================================================${RESET}`);
 console.log(`  กด ${BOLD}Ctrl + C${RESET} เพื่อปิดระบบทั้งหมดพร้อมกัน\n`);
