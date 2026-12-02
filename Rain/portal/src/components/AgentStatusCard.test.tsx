@@ -23,7 +23,13 @@ describe('AgentStatusCard (fetch seam)', () => {
   beforeEach(() => {
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
-    try { window.localStorage?.clear?.(); } catch {}
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, v); },
+      removeItem: (k: string) => { store.delete(k); },
+      clear: () => { store.clear(); },
+    });
     try { window.sessionStorage?.clear?.(); } catch {}
   });
 
@@ -897,6 +903,7 @@ describe('AgentStatusCard (fetch seam)', () => {
 
     // Even if gateways become empty while connected, Disconnect must remain usable
     cleanup();
+    window.localStorage.clear();
     fetchMock
       .mockResolvedValueOnce(
         new Response(
