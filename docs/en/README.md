@@ -1,5 +1,7 @@
 # MANGO VPN
 
+> 🌐 **Language / ภาษา**: **English** | [🇹🇭 ภาษาไทย](../th/README.md)
+
 > A Zero-Trust Role-Based WireGuard Remote Access & Policy Management System.
 
 MANGO VPN removes manual `.conf` file handling for corporate VPN users. Users sign in to a web portal with a password and an authenticator-app (TOTP) code. The control plane API issues a one-time connect ticket, and a local client agent (`Sobree/agent-windows`, which runs on Windows or Linux) generates a Curve25519 keypair in memory, registers it with the API, and brings up the WireGuard tunnel (`wireguard.exe` on Windows, `wg-quick` on Linux). A Linux gateway daemon programs WireGuard peers and role-based `nftables` policies. Admins manage users, devices, sessions, policies, audit logs, and agent versions from the portal.
@@ -8,10 +10,8 @@ MANGO VPN removes manual `.conf` file handling for corporate VPN users. Users si
 
 ## 📚 Documentation
 
-- **[🎓 First-Time Beginner Tutorial & Testing Manual (`docs/tutorial/README.md`)](docs/tutorial/README.md)** *(หรือฉบับภาษาไทย [docs/th/tutorial/README.md](docs/th/tutorial/README.md))*: **Start here if it is your first time**. The index links to the chapter handbook in [`docs/tutorial/`](docs/tutorial/00-overview-and-setup.md): Track A (Docker-free local dev), Track B (GNS3 mock cloud lab), and Track C (single cloud VM or managed AWS stack), plus automatic `.env` generation and click-by-click testing missions.
-- **[🤖 AI Development & Project Scoping Guide (`AGENTS.md`)](AGENTS.md)**: **Mandatory reading for all AI coding assistants**: scope rules, cross-boundary collaboration, protected paths, and anti-hallucination guardrails.
-- **[🚀 Quick Start & Environment Readiness Guide (`docs/quickstart.md`)](docs/quickstart.md)**: Tool prerequisites, `.env` setup, port map, first-time setup, interactive walkthrough, debugging, and shipping checklist.
-- **[📊 Project Progress & Ship Tracker (`docs/progress.md`)](docs/progress.md)**: Current v2 verification status, completed tickets (`#5`–`#13`), component readiness matrix, and remaining pre-ship action items.
+- **[🎓 First-Time Beginner Tutorial & Testing Manual (`docs/en/tutorial/README.md`)](tutorial/README.md)** *(หรือฉบับภาษาไทย [docs/th/tutorial/README.md](../th/tutorial/README.md))*: **Start here if it is your first time**. The index links to the chapter handbook in [`docs/en/tutorial/`](tutorial/00-overview-and-setup.md): Track A (Docker-free local dev), Track B (GNS3 mock cloud lab), and Track C (single cloud VM or managed AWS stack), plus automatic `.env` generation and click-by-click testing missions.
+- **[🤖 AI Development & Project Scoping Guide (`AGENTS.md`)](../../AGENTS.md)**: **Mandatory reading for all AI coding assistants**: scope rules, cross-boundary collaboration, protected paths, and anti-hallucination guardrails.
 
 ---
 
@@ -34,7 +34,7 @@ MANGO VPN removes manual `.conf` file handling for corporate VPN users. Users si
 The codebase is organized by **primary ownership** into two engineer directories plus shared contracts.
 
 > [!IMPORTANT]
-> **AI-Assisted Cross-Boundary Workflow**: While `Rain/` and `Sobree/` define primary ownership, **either developer's AI assistant may edit across `Rain/`, `Sobree/`, and `packages/shared/` on a feature branch** when a task requires full-stack integration. Always follow [`AGENTS.md`](AGENTS.md) before scoping or implementing changes.
+> **AI-Assisted Cross-Boundary Workflow**: While `Rain/` and `Sobree/` define primary ownership, **either developer's AI assistant may edit across `Rain/`, `Sobree/`, and `packages/shared/` on a feature branch** when a task requires full-stack integration. Always follow [`AGENTS.md`](../../AGENTS.md) before scoping or implementing changes.
 
 ```text
 Mango_VPN_Trainee/
@@ -99,18 +99,18 @@ Mango_VPN_Trainee/
 │   └── check-environment.ps1          # Windows PowerShell wrapper that delegates to check-environment.mjs
 │
 ├── docs/agents/                      # Agent skill configuration (issue tracker, triage labels, domain docs)
-├── docs/tutorial/                    # Chapter-based tutorial handbook (00–06); English and ภาษาไทย (th/)
+├── docs/en/tutorial/                    # Chapter-based tutorial handbook (00–06); English and ภาษาไทย (th/)
 ├── deploy/                           # Track B and C assets: gns3/, cloud-vm/, aws-managed/ (CloudFormation template)
 ├── .github/                           # CI workflow (ci.yml) and CODEOWNERS
 ├── docker-compose.yml                 # postgres, vpn-gateway, api, portal
-├── docker-compose.test-targets.yml     # Optional Track B overlay: VPN target sites, target-routes, localhost role harness (see docs/tutorial/06-appendix-local-docker-smoke-test.md)
+├── docker-compose.test-targets.yml     # Optional Track B overlay: VPN target sites, target-routes, localhost role harness (see docs/en/tutorial/06-appendix-local-docker-smoke-test.md)
 ├── test-targets/                         # Static target sites (sites/), role harness (harness/), nginx templates (nginx/)
 ├── .env.example                       # Environment template (copy to .env)
 ├── package.json                       # npm workspaces root
 └── tsconfig.base.json                 # Root TypeScript compiler options
 ```
 
-> **Optional Track B role-enforcement tests:** `docker-compose.test-targets.yml` and `test-targets/` add three VPN-isolated static target sites (`10.99.0.10`, `10.20.0.10`, `10.30.0.10`) and a localhost role harness at `http://localhost:3090`. Use them to check role-based `nftables` enforcement across `ADMIN`, `STAFF`, and `CLIENT`. See [`docs/tutorial/06-appendix-local-docker-smoke-test.md`](docs/tutorial/06-appendix-local-docker-smoke-test.md).
+> **Optional Track B role-enforcement tests:** `docker-compose.test-targets.yml` and `test-targets/` add three VPN-isolated static target sites (`10.99.0.10`, `10.20.0.10`, `10.30.0.10`) and a localhost role harness at `http://localhost:3090`. Use them to check role-based `nftables` enforcement across `ADMIN`, `STAFF`, and `CLIENT`. See [`docs/en/tutorial/06-appendix-local-docker-smoke-test.md`](tutorial/06-appendix-local-docker-smoke-test.md).
 
 ---
 
@@ -131,7 +131,7 @@ Mango_VPN_Trainee/
 
 ## 3. Workflow for Rain
 
-Rain works inside `Rain/` and only reads Sobree's API. **Rain's workflow needs no Docker**: Node.js and Git are enough. `npm run env:init` writes `.env` and its secrets and WireGuard keys, `npm run db:start` runs embedded PostgreSQL 16 (data in `.local/postgres`), `npm run mock:daemon` simulates the gateway daemon, and `npm run mock:agent` simulates the client agent. The `.env` file still needs its `POSTGRES_*`, `DATABASE_URL`, and secret values (see [QUICKSTART.md](docs/quickstart.md)).
+Rain works inside `Rain/` and only reads Sobree's API. **Rain's workflow needs no Docker**: Node.js and Git are enough. `npm run env:init` writes `.env` and its secrets and WireGuard keys, `npm run db:start` runs embedded PostgreSQL 16 (data in `.local/postgres`), `npm run mock:daemon` simulates the gateway daemon, and `npm run mock:agent` simulates the client agent. The `.env` file still needs its `POSTGRES_*`, `DATABASE_URL`, and secret values (see [Overview & Setup](tutorial/00-overview-and-setup.md)).
 
 The commands below are shown for PowerShell. They are plain `npm run` commands, so they work unchanged in Bash on Linux and macOS.
 
@@ -248,7 +248,7 @@ Run `go vet ./...` and `go test ./...` in each Go module before you push.
 
 ## 6. Configuration
 
-- **Backend and gateway:** copy `.env.example` to `.env` and replace every placeholder secret. The API validates its configuration at startup and refuses to start when a secret is missing or too short. See [QUICKSTART.md](docs/quickstart.md) for the variable reference.
+- **Backend and gateway:** copy `.env.example` to `.env` and replace every placeholder secret. The API validates its configuration at startup and refuses to start when a secret is missing or too short. See [Troubleshooting & Environment Reference](tutorial/05-troubleshooting-and-reference.md#environment-variable-reference) for the variable reference.
 - **Portal runtime config:** `Rain/portal/index.html` loads `/env-config.js` before the app. In Docker, `Rain/portal/docker-entrypoint.sh` writes that file from `VITE_API_URL` and `VITE_AGENT_URL` each time the container starts, so changing those values does not require a rebuild. `Rain/portal/src/lib/env.ts` uses `window.__MANGO_ENV__` first, then the build-time `VITE_*` values, then the defaults (`http://localhost:4000` for the API and `http://127.0.0.1:47821` for the agent).
 
 ---

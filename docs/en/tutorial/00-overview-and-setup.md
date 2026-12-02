@@ -1,4 +1,4 @@
-> 🌐 **Language / ภาษา**: **English** | [🇹🇭 ภาษาไทย](../th/tutorial/00-overview-and-setup.md)
+> 🌐 **Language / ภาษา**: **English** | [🇹🇭 ภาษาไทย](../../th/tutorial/00-overview-and-setup.md)
 
 > 🏠 [Tutorial index](README.md) › **00 Overview & Setup** › [01 Track A](01-track-a-local-dev.md) · [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · [04 Testing](04-testing-playbook.md) · [05 Troubleshooting](05-troubleshooting-and-reference.md) · [06 Appendix](06-appendix-local-docker-smoke-test.md)
 
