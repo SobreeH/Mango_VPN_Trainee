@@ -111,10 +111,13 @@ async function handle(req, res) {
     if (req.method === 'POST' && url.pathname === '/peers') {
       const data = await body(req);
       const provider = providerType(data.providerType);
+      if (provider !== 'WIREGUARD' && String(data.ephemeralSecret || '').trim().length === 0) {
+        throw new ContractError('INVALID_EPHEMERAL_SECRET', 'ephemeralSecret is required for non-WireGuard providers');
+      }
       const id = resolvePeerId(provider, data.publicKey, data.peerIdentity);
       const assignedIp = ip(data.assignedIp);
       const policies = data.policies == null ? undefined : policyRules(data.policies);
-      peers.set(`${provider}:${id}`, { providerType: provider, publicKey: id, peerIdentity: id, assignedIp, role: String(data.role || '').trim(), policies: policies || [] });
+      peers.set(`${provider}:${id}`, { providerType: provider, publicKey: id, peerIdentity: id, assignedIp, username: String(data.username || '').trim() || undefined, role: String(data.role || '').trim(), policies: policies || [] });
       console.log(`[DEV MOCK DAEMON] peer added (${provider}): ${id}`);
       const resp = { success: true, publicKey: id, assignedIp };
       if (provider !== 'WIREGUARD' || data.peerIdentity) { resp.providerType = provider; resp.peerIdentity = id; }

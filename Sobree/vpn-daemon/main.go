@@ -32,10 +32,21 @@ type CommandRunner interface {
 	Run(ctx context.Context, name string, args ...string) ([]byte, error)
 }
 
+// StdinCommandRunner extends CommandRunner with the ability to pipe stdin to a command.
+type StdinCommandRunner interface {
+	RunWithInput(ctx context.Context, stdin []byte, name string, args ...string) ([]byte, error)
+}
+
 type execCommandRunner struct{}
 
 func (execCommandRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
 	return exec.CommandContext(ctx, name, args...).CombinedOutput()
+}
+
+func (execCommandRunner) RunWithInput(ctx context.Context, stdin []byte, name string, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Stdin = bytes.NewReader(stdin)
+	return cmd.CombinedOutput()
 }
 
 // DaemonConfig configures the VPN Daemon HTTP/RPC server and provider drivers.
@@ -222,6 +233,8 @@ type AddPeerRequest struct {
 	Role            string
 	Policies        []PolicyRule
 	HasPolicies     bool
+	Username        string
+	EphemeralSecret string
 }
 
 // RemovePeerRequest holds validated input for tearing down a peer on a ProviderDriver.
@@ -313,7 +326,73 @@ func validatePolicyRules(rules []PolicyRule) ([]PolicyRule, error) {
 	return out, nil
 }
 
+func buildNftablesScript(iface string, peers []peerPolicyEntry) string {
+	var b strings.Builder
+	b.WriteString("add table inet mango_vpn\n")
+	b.WriteString("add chain inet mango_vpn forward { type filter hook forward priority 0; policy drop; }\n")
+	b.WriteString("flush chain inet mango_vpn forward\n")
+	b.WriteString("add rule inet mango_vpn forward ct state established,related accept\n")
+
+	sortedPeers := append([]peerPolicyEntry(nil), peers...)
+	sort.SliceStable(sortedPeers, func(i, j int) bool {
+		return sortedPeers[i].AssignedIP < sortedPeers[j].AssignedIP
+	})
+
+	for _, peer := range sortedPeers {
+		peerIP := strings.TrimSuffix(peer.AssignedIP, "/32")
+		for _, rule := range peer.Policies {
+			verdict := "drop"
+			if rule.Action == "ALLOW" {
+				verdict = "accept"
+			}
+			b.WriteString("add rule inet mango_vpn forward iifname ")
+			b.WriteString(strconv.Quote(iface))
+			b.WriteString(" ip saddr ")
+			b.WriteString(peerIP)
+			b.WriteString(" ip daddr ")
+			b.WriteString(rule.TargetCidr)
+			switch rule.Protocol {
+			case "TCP":
+				if rule.PortRange != nil {
+					b.WriteString(" tcp dport ")
+					b.WriteString(*rule.PortRange)
+				} else {
+					b.WriteString(" ip protocol tcp")
+				}
+			case "UDP":
+				if rule.PortRange != nil {
+					b.WriteString(" udp dport ")
+					b.WriteString(*rule.PortRange)
+				} else {
+					b.WriteString(" ip protocol udp")
+				}
+			case "ICMP":
+				b.WriteString(" ip protocol icmp")
+			}
+			b.WriteByte(' ')
+			b.WriteString(verdict)
+			b.WriteByte('\n')
+		}
+		// Explicit per-peer default drop after all role rules.
+		b.WriteString("add rule inet mango_vpn forward iifname ")
+		b.WriteString(strconv.Quote(iface))
+		b.WriteString(" ip saddr ")
+		b.WriteString(peerIP)
+		b.WriteString(" drop\n")
+	}
+	return b.String()
+}
+
 func applyNftables(ctx context.Context, runner CommandRunner, iface string, peers []peerPolicyEntry) error {
+	if stdinRunner, ok := runner.(StdinCommandRunner); ok {
+		script := buildNftablesScript(iface, peers)
+		if out, err := stdinRunner.RunWithInput(ctx, []byte(script), "nft", "-f", "-"); err != nil {
+			return fmt.Errorf("nft -f - failed: %v (%s)", err, strings.TrimSpace(string(out)))
+		}
+		return nil
+	}
+
+	// Fallback: individual nft commands (used by existing unit tests with fakeCommandRunner).
 	cmds := [][]string{
 		{"add", "table", "inet", "mango_vpn"},
 		{"add", "chain", "inet", "mango_vpn", "forward", "{", "type", "filter", "hook", "forward", "priority", "0", ";", "policy", "drop", ";", "}"},
@@ -374,6 +453,7 @@ func applyNftables(ctx context.Context, runner CommandRunner, iface string, peer
 type wireGuardNftDriver struct {
 	iface        string
 	runner       CommandRunner
+	applyMu      sync.Mutex
 	mu           sync.RWMutex
 	peerPolicies map[string]peerPolicyEntry
 	nftActive    bool
@@ -403,14 +483,16 @@ func (d *wireGuardNftDriver) HasPeer(peerIdentity string) bool {
 }
 
 func (d *wireGuardNftDriver) AddPeer(ctx context.Context, req AddPeerRequest) (string, error) {
+	d.applyMu.Lock()
+	defer d.applyMu.Unlock()
+
 	out, err := d.runner.Run(ctx, "wg", "set", d.iface, "peer", req.PeerIdentity, "allowed-ips", req.AssignedIP)
 	if err != nil {
 		return "WG_COMMAND_FAILED", fmt.Errorf("wg set failed: %v (%s)", err, strings.TrimSpace(string(out)))
 	}
 
 	if req.HasPolicies {
-		d.mu.Lock()
-		d.peerPolicies[req.PeerIdentity] = peerPolicyEntry{
+		newEntry := peerPolicyEntry{
 			ProviderType: ProviderWireGuard,
 			GatewayID:    req.GatewayID,
 			PublicKey:    req.PeerIdentity,
@@ -419,11 +501,25 @@ func (d *wireGuardNftDriver) AddPeer(ctx context.Context, req AddPeerRequest) (s
 			Role:         req.Role,
 			Policies:     req.Policies,
 		}
+
+		d.mu.Lock()
+		prevEntry, hadPrev := d.peerPolicies[req.PeerIdentity]
+		d.peerPolicies[req.PeerIdentity] = newEntry
+		prevNftActive := d.nftActive
 		d.nftActive = true
 		peersSnapshot := d.snapshotPeersLocked()
 		d.mu.Unlock()
 
 		if err := applyNftables(ctx, d.runner, d.iface, peersSnapshot); err != nil {
+			// Rollback under mu so future snapshots are not polluted.
+			d.mu.Lock()
+			if hadPrev {
+				d.peerPolicies[req.PeerIdentity] = prevEntry
+			} else {
+				delete(d.peerPolicies, req.PeerIdentity)
+			}
+			d.nftActive = prevNftActive
+			d.mu.Unlock()
 			return "NFT_COMMAND_FAILED", err
 		}
 	}
@@ -431,12 +527,16 @@ func (d *wireGuardNftDriver) AddPeer(ctx context.Context, req AddPeerRequest) (s
 }
 
 func (d *wireGuardNftDriver) RemovePeer(ctx context.Context, req RemovePeerRequest) (string, error) {
+	d.applyMu.Lock()
+	defer d.applyMu.Unlock()
+
 	out, err := d.runner.Run(ctx, "wg", "set", d.iface, "peer", req.PeerIdentity, "remove")
 	if err != nil {
 		return "WG_COMMAND_FAILED", fmt.Errorf("wg remove failed: %v (%s)", err, strings.TrimSpace(string(out)))
 	}
 
 	d.mu.Lock()
+	prevEntry, hadPrev := d.peerPolicies[req.PeerIdentity]
 	delete(d.peerPolicies, req.PeerIdentity)
 	shouldSyncNft := d.nftActive
 	peersSnapshot := d.snapshotPeersLocked()
@@ -444,6 +544,12 @@ func (d *wireGuardNftDriver) RemovePeer(ctx context.Context, req RemovePeerReque
 
 	if shouldSyncNft {
 		if err := applyNftables(ctx, d.runner, d.iface, peersSnapshot); err != nil {
+			// Rollback under mu so future snapshots are not polluted.
+			if hadPrev {
+				d.mu.Lock()
+				d.peerPolicies[req.PeerIdentity] = prevEntry
+				d.mu.Unlock()
+			}
 			return "NFT_COMMAND_FAILED", err
 		}
 	}
@@ -451,18 +557,28 @@ func (d *wireGuardNftDriver) RemovePeer(ctx context.Context, req RemovePeerReque
 }
 
 func (d *wireGuardNftDriver) SyncPolicies(ctx context.Context, peers []peerPolicyEntry) (string, error) {
+	d.applyMu.Lock()
+	defer d.applyMu.Unlock()
+
 	nextMap := make(map[string]peerPolicyEntry, len(peers))
 	for _, p := range peers {
 		nextMap[p.PeerIdentity] = p
 	}
 
 	d.mu.Lock()
+	prevPolicies := d.peerPolicies
+	prevNftActive := d.nftActive
 	d.peerPolicies = nextMap
 	d.nftActive = true
 	peersSnapshot := d.snapshotPeersLocked()
 	d.mu.Unlock()
 
 	if err := applyNftables(ctx, d.runner, d.iface, peersSnapshot); err != nil {
+		// Rollback under mu so future snapshots are not polluted.
+		d.mu.Lock()
+		d.peerPolicies = prevPolicies
+		d.nftActive = prevNftActive
+		d.mu.Unlock()
 		return "NFT_COMMAND_FAILED", err
 	}
 	return "", nil
@@ -484,6 +600,7 @@ type applianceRestDriver struct {
 	apiToken   string
 	httpClient *http.Client
 	endpoints  applianceEndpoints
+	envVarName string
 	mu         sync.RWMutex
 	peers      map[string]peerPolicyEntry
 }
@@ -506,7 +623,8 @@ func newFortiGateDriver(baseURL, token string, client *http.Client) *applianceRe
 			syncPath:         "/api/v2/cmdb/firewall/policy",
 			errorCodePrefix:  "FORTIGATE",
 		},
-		peers: make(map[string]peerPolicyEntry),
+		envVarName: "FORTIGATE_API_URL",
+		peers:      make(map[string]peerPolicyEntry),
 	}
 }
 
@@ -530,8 +648,17 @@ func newCiscoDriver(baseURL, token string, client *http.Client) *applianceRestDr
 			syncPath:        "/api/access/acl",
 			errorCodePrefix: "CISCO",
 		},
-		peers: make(map[string]peerPolicyEntry),
+		envVarName: "CISCO_API_URL",
+		peers:      make(map[string]peerPolicyEntry),
 	}
+}
+
+func (d *applianceRestDriver) notConfiguredCode() string {
+	return d.endpoints.errorCodePrefix + "_NOT_CONFIGURED"
+}
+
+func (d *applianceRestDriver) notConfiguredErr() error {
+	return fmt.Errorf("%s appliance API URL is not configured (set %s)", d.provider, d.envVarName)
 }
 
 func (d *applianceRestDriver) HasPeer(peerIdentity string) bool {
@@ -543,7 +670,7 @@ func (d *applianceRestDriver) HasPeer(peerIdentity string) bool {
 
 func (d *applianceRestDriver) callAppliance(ctx context.Context, method, path string, payload any) error {
 	if d.baseURL == "" {
-		return nil
+		return d.notConfiguredErr()
 	}
 	var bodyReader io.Reader
 	if payload != nil {
@@ -574,13 +701,26 @@ func (d *applianceRestDriver) callAppliance(ctx context.Context, method, path st
 }
 
 func (d *applianceRestDriver) AddPeer(ctx context.Context, req AddPeerRequest) (string, error) {
+	if d.baseURL == "" {
+		return d.notConfiguredCode(), d.notConfiguredErr()
+	}
+
+	effectiveUser := strings.TrimSpace(req.Username)
+	if effectiveUser == "" {
+		effectiveUser = req.PeerIdentity
+	}
+
 	if err := d.callAppliance(ctx, d.endpoints.addPeerMethod, d.endpoints.addPeerPath, map[string]any{
-		"name":         req.PeerIdentity,
-		"peerIdentity": req.PeerIdentity,
-		"assignedIp":   strings.TrimSuffix(req.AssignedIP, "/32"),
-		"role":         req.Role,
-		"gatewayId":    req.GatewayID,
-		"policies":     req.Policies,
+		"name":            req.PeerIdentity,
+		"peerIdentity":    req.PeerIdentity,
+		"assignedIp":      strings.TrimSuffix(req.AssignedIP, "/32"),
+		"role":            req.Role,
+		"gatewayId":       req.GatewayID,
+		"policies":        req.Policies,
+		"username":        effectiveUser,
+		"passwd":          req.EphemeralSecret,
+		"password":        req.EphemeralSecret,
+		"ephemeralSecret": req.EphemeralSecret,
 	}); err != nil {
 		return d.endpoints.errorCodePrefix + "_API_FAILED", err
 	}
@@ -603,7 +743,7 @@ func (d *applianceRestDriver) AddPeer(ctx context.Context, req AddPeerRequest) (
 	}
 	d.mu.Unlock()
 
-	if req.HasPolicies && d.baseURL != "" {
+	if req.HasPolicies {
 		if err := d.callAppliance(ctx, d.endpoints.syncMethod, d.endpoints.syncPath, map[string]any{"peers": snapshot}); err != nil {
 			return d.endpoints.errorCodePrefix + "_POLICY_FAILED", err
 		}
@@ -612,6 +752,10 @@ func (d *applianceRestDriver) AddPeer(ctx context.Context, req AddPeerRequest) (
 }
 
 func (d *applianceRestDriver) RemovePeer(ctx context.Context, req RemovePeerRequest) (string, error) {
+	if d.baseURL == "" {
+		return d.notConfiguredCode(), d.notConfiguredErr()
+	}
+
 	var payload any
 	if d.endpoints.removePeerMethod == http.MethodPost {
 		payload = map[string]any{
@@ -630,6 +774,10 @@ func (d *applianceRestDriver) RemovePeer(ctx context.Context, req RemovePeerRequ
 }
 
 func (d *applianceRestDriver) SyncPolicies(ctx context.Context, peers []peerPolicyEntry) (string, error) {
+	if d.baseURL == "" {
+		return d.notConfiguredCode(), d.notConfiguredErr()
+	}
+
 	if err := d.callAppliance(ctx, d.endpoints.syncMethod, d.endpoints.syncPath, map[string]any{"peers": peers}); err != nil {
 		return d.endpoints.errorCodePrefix + "_POLICY_FAILED", err
 	}
@@ -734,7 +882,11 @@ func NewMux(cfg DaemonConfig) *http.ServeMux {
 			GatewayEndpoint: strings.TrimSpace(gatewayEndpoint),
 			PeerIdentity:    peerID,
 		}); err != nil {
-			writeError(w, http.StatusInternalServerError, failCode, err.Error())
+			status := http.StatusInternalServerError
+			if strings.HasSuffix(failCode, "_NOT_CONFIGURED") {
+				status = http.StatusServiceUnavailable
+			}
+			writeError(w, status, failCode, err.Error())
 			return
 		}
 
@@ -768,6 +920,8 @@ func NewMux(cfg DaemonConfig) *http.ServeMux {
 			AssignedIP      string       `json:"assignedIp"`
 			Role            string       `json:"role,omitempty"`
 			Policies        []PolicyRule `json:"policies,omitempty"`
+			Username        string       `json:"username,omitempty"`
+			EphemeralSecret string       `json:"ephemeralSecret,omitempty"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			writeError(w, http.StatusBadRequest, "INVALID_JSON", "Request body must be valid JSON")
@@ -799,6 +953,11 @@ func NewMux(cfg DaemonConfig) *http.ServeMux {
 			}
 		}
 
+		if provider != ProviderWireGuard && strings.TrimSpace(req.EphemeralSecret) == "" {
+			writeError(w, http.StatusBadRequest, "INVALID_EPHEMERAL_SECRET", "ephemeralSecret is required for non-WireGuard providers")
+			return
+		}
+
 		driver := drivers[provider]
 		if failCode, err := driver.AddPeer(r.Context(), AddPeerRequest{
 			ProviderType:    provider,
@@ -809,8 +968,14 @@ func NewMux(cfg DaemonConfig) *http.ServeMux {
 			Role:            strings.TrimSpace(req.Role),
 			Policies:        validatedPolicies,
 			HasPolicies:     req.Policies != nil,
+			Username:        req.Username,
+			EphemeralSecret: req.EphemeralSecret,
 		}); err != nil {
-			writeError(w, http.StatusInternalServerError, failCode, err.Error())
+			status := http.StatusInternalServerError
+			if strings.HasSuffix(failCode, "_NOT_CONFIGURED") {
+				status = http.StatusServiceUnavailable
+			}
+			writeError(w, status, failCode, err.Error())
 			return
 		}
 
@@ -882,13 +1047,21 @@ func NewMux(cfg DaemonConfig) *http.ServeMux {
 		}
 
 		if failCode, err := drivers[ProviderWireGuard].SyncPolicies(r.Context(), grouped[ProviderWireGuard]); err != nil {
-			writeError(w, http.StatusInternalServerError, failCode, err.Error())
+			status := http.StatusInternalServerError
+			if strings.HasSuffix(failCode, "_NOT_CONFIGURED") {
+				status = http.StatusServiceUnavailable
+			}
+			writeError(w, status, failCode, err.Error())
 			return
 		}
 		for _, provider := range []string{ProviderFortinet, ProviderCisco} {
 			if len(grouped[provider]) > 0 {
 				if failCode, err := drivers[provider].SyncPolicies(r.Context(), grouped[provider]); err != nil {
-					writeError(w, http.StatusInternalServerError, failCode, err.Error())
+					status := http.StatusInternalServerError
+					if strings.HasSuffix(failCode, "_NOT_CONFIGURED") {
+						status = http.StatusServiceUnavailable
+					}
+					writeError(w, status, failCode, err.Error())
 					return
 				}
 			}

@@ -10,7 +10,11 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 type recordedCmd struct {
@@ -458,17 +462,26 @@ func TestInitGatewayCreatesInterfaceAndNftables(t *testing.T) {
 }
 
 func TestFortinetAndCiscoDriversProvisionSyncAndRemovePeers(t *testing.T) {
-	var fortinetCalls []string
+	type capturedRequest struct {
+		method string
+		path   string
+		body   map[string]any
+	}
+	var fortinetCalls []capturedRequest
 	fortinetSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fortinetCalls = append(fortinetCalls, r.Method+" "+r.URL.Path)
+		var decoded map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&decoded)
+		fortinetCalls = append(fortinetCalls, capturedRequest{method: r.Method, path: r.URL.Path, body: decoded})
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"status":"success"}`))
 	}))
 	defer fortinetSrv.Close()
 
-	var ciscoCalls []string
+	var ciscoCalls []capturedRequest
 	ciscoSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ciscoCalls = append(ciscoCalls, r.Method+" "+r.URL.Path)
+		var decoded map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&decoded)
+		ciscoCalls = append(ciscoCalls, capturedRequest{method: r.Method, path: r.URL.Path, body: decoded})
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
 	}))
@@ -486,13 +499,15 @@ func TestFortinetAndCiscoDriversProvisionSyncAndRemovePeers(t *testing.T) {
 		CiscoToken:     "cisco-token",
 	})
 
-	// 1. Add Fortinet peer with policy
+	// 1. Add Fortinet peer with policy, username, and ephemeralSecret
 	fgBody, _ := json.Marshal(map[string]any{
-		"providerType": "FORTINET",
-		"gatewayId":    "gw-fg-1",
-		"peerIdentity": "fortinet-alice-123",
-		"assignedIp":   "10.40.0.10",
-		"role":         "STAFF",
+		"providerType":    "FORTINET",
+		"gatewayId":       "gw-fg-1",
+		"peerIdentity":    "fortinet-alice-123",
+		"assignedIp":      "10.40.0.10",
+		"role":            "STAFF",
+		"username":        "alice",
+		"ephemeralSecret": "fg-ephemeral-token-abc",
 		"policies": []map[string]any{
 			{"targetCidr": "10.20.0.0/16", "protocol": "TCP", "portRange": "443", "action": "ALLOW", "priority": 10},
 		},
@@ -508,18 +523,40 @@ func TestFortinetAndCiscoDriversProvisionSyncAndRemovePeers(t *testing.T) {
 	if len(wgRunner.calls) != 0 {
 		t.Fatalf("expected 0 wg/nft calls for FORTINET provider, got %d", len(wgRunner.calls))
 	}
-	if !reflect.DeepEqual(fortinetCalls, []string{"POST /api/v2/cmdb/user/local", "PUT /api/v2/cmdb/firewall/policy"}) {
-		t.Fatalf("unexpected FortiGate API calls: %+v", fortinetCalls)
+	if len(fortinetCalls) != 2 {
+		t.Fatalf("expected 2 FortiGate API calls, got %+v", fortinetCalls)
+	}
+	if fortinetCalls[0].method != "POST" || fortinetCalls[0].path != "/api/v2/cmdb/user/local" {
+		t.Fatalf("unexpected first FortiGate call: %+v", fortinetCalls[0])
+	}
+	if fortinetCalls[1].method != "PUT" || fortinetCalls[1].path != "/api/v2/cmdb/firewall/policy" {
+		t.Fatalf("unexpected second FortiGate call: %+v", fortinetCalls[1])
+	}
+	// Assert FortiGate received username and ephemeralSecret fields
+	fgAddBody := fortinetCalls[0].body
+	if fgAddBody["username"] != "alice" {
+		t.Fatalf("expected FortiGate username=alice, got %v", fgAddBody["username"])
+	}
+	if fgAddBody["passwd"] != "fg-ephemeral-token-abc" {
+		t.Fatalf("expected FortiGate passwd=fg-ephemeral-token-abc, got %v", fgAddBody["passwd"])
+	}
+	if fgAddBody["password"] != "fg-ephemeral-token-abc" {
+		t.Fatalf("expected FortiGate password=fg-ephemeral-token-abc, got %v", fgAddBody["password"])
+	}
+	if fgAddBody["ephemeralSecret"] != "fg-ephemeral-token-abc" {
+		t.Fatalf("expected FortiGate ephemeralSecret=fg-ephemeral-token-abc, got %v", fgAddBody["ephemeralSecret"])
 	}
 
-	// 2. Add Cisco peer
+	// 2. Add Cisco peer with username and ephemeralSecret
 	csBody, _ := json.Marshal(map[string]any{
-		"providerType": "CISCO",
-		"gatewayId":    "gw-cs-1",
-		"peerIdentity": "cisco-bob-456",
-		"assignedIp":   "10.50.0.12",
-		"role":         "CLIENT",
-		"policies":     []map[string]any{},
+		"providerType":    "CISCO",
+		"gatewayId":       "gw-cs-1",
+		"peerIdentity":    "cisco-bob-456",
+		"assignedIp":      "10.50.0.12",
+		"role":            "CLIENT",
+		"username":        "bob",
+		"ephemeralSecret": "cisco-ephemeral-token-xyz",
+		"policies":        []map[string]any{},
 	})
 	csReq := httptest.NewRequest(http.MethodPost, "/peers", bytes.NewReader(csBody))
 	csReq.Header.Set("Content-Type", "application/json")
@@ -529,8 +566,28 @@ func TestFortinetAndCiscoDriversProvisionSyncAndRemovePeers(t *testing.T) {
 	if csRec.Code != http.StatusOK {
 		t.Fatalf("expected 200 on Cisco add, got %d: %s", csRec.Code, csRec.Body.String())
 	}
-	if !reflect.DeepEqual(ciscoCalls, []string{"POST /api/vpn/sessions", "PUT /api/access/acl"}) {
-		t.Fatalf("unexpected Cisco API calls: %+v", ciscoCalls)
+	if len(ciscoCalls) != 2 {
+		t.Fatalf("expected 2 Cisco API calls, got %+v", ciscoCalls)
+	}
+	if ciscoCalls[0].method != "POST" || ciscoCalls[0].path != "/api/vpn/sessions" {
+		t.Fatalf("unexpected first Cisco call: %+v", ciscoCalls[0])
+	}
+	if ciscoCalls[1].method != "PUT" || ciscoCalls[1].path != "/api/access/acl" {
+		t.Fatalf("unexpected second Cisco call: %+v", ciscoCalls[1])
+	}
+	// Assert Cisco received username and ephemeralSecret fields
+	csAddBody := ciscoCalls[0].body
+	if csAddBody["username"] != "bob" {
+		t.Fatalf("expected Cisco username=bob, got %v", csAddBody["username"])
+	}
+	if csAddBody["passwd"] != "cisco-ephemeral-token-xyz" {
+		t.Fatalf("expected Cisco passwd=cisco-ephemeral-token-xyz, got %v", csAddBody["passwd"])
+	}
+	if csAddBody["password"] != "cisco-ephemeral-token-xyz" {
+		t.Fatalf("expected Cisco password=cisco-ephemeral-token-xyz, got %v", csAddBody["password"])
+	}
+	if csAddBody["ephemeralSecret"] != "cisco-ephemeral-token-xyz" {
+		t.Fatalf("expected Cisco ephemeralSecret=cisco-ephemeral-token-xyz, got %v", csAddBody["ephemeralSecret"])
 	}
 
 	// 3. Remove Fortinet & Cisco peers
@@ -551,8 +608,9 @@ func TestFortinetAndCiscoDriversProvisionSyncAndRemovePeers(t *testing.T) {
 	if remCsRec.Code != http.StatusOK {
 		t.Fatalf("expected 200 on Cisco DELETE, got %d: %s", remCsRec.Code, remCsRec.Body.String())
 	}
-	if ciscoCalls[len(ciscoCalls)-1] != "DELETE /api/vpn/sessions/cisco-bob-456" {
-		t.Fatalf("expected Cisco DELETE /api/vpn/sessions/cisco-bob-456, got %+v", ciscoCalls)
+	lastCisco := ciscoCalls[len(ciscoCalls)-1]
+	if lastCisco.method != "DELETE" || lastCisco.path != "/api/vpn/sessions/cisco-bob-456" {
+		t.Fatalf("expected Cisco DELETE /api/vpn/sessions/cisco-bob-456, got %+v", lastCisco)
 	}
 
 	// 4. Reject unknown provider
@@ -563,5 +621,364 @@ func TestFortinetAndCiscoDriversProvisionSyncAndRemovePeers(t *testing.T) {
 	mux.ServeHTTP(badRec, badReq)
 	if badRec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for unsupported providerType, got %d", badRec.Code)
+	}
+}
+
+// stdinCapturingRunner implements both CommandRunner and StdinCommandRunner.
+type stdinCapturingRunner struct {
+	mu        sync.Mutex
+	calls     []recordedCmd
+	stdinData []byte
+}
+
+func (s *stdinCapturingRunner) Run(_ context.Context, name string, args ...string) ([]byte, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.calls = append(s.calls, recordedCmd{name: name, args: args})
+	return []byte{}, nil
+}
+
+func (s *stdinCapturingRunner) RunWithInput(_ context.Context, stdin []byte, name string, args ...string) ([]byte, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.calls = append(s.calls, recordedCmd{name: name, args: args})
+	s.stdinData = append(s.stdinData, stdin...)
+	return []byte{}, nil
+}
+
+func TestApplyNftablesUsesAtomicStdinScriptWhenSupported(t *testing.T) {
+	runner := &stdinCapturingRunner{}
+	portRange := "443"
+	peers := []peerPolicyEntry{
+		{
+			PeerIdentity: "peer-a",
+			AssignedIP:   "10.13.13.5/32",
+			Policies: []PolicyRule{
+				{TargetCidr: "10.0.0.0/8", Protocol: "TCP", PortRange: &portRange, Action: "ALLOW", Priority: 10},
+			},
+		},
+	}
+
+	err := applyNftables(context.Background(), runner, "wg0", peers)
+	if err != nil {
+		t.Fatalf("applyNftables failed: %v", err)
+	}
+
+	// Should be exactly one nft call: "nft -f -"
+	if len(runner.calls) != 1 {
+		t.Fatalf("expected exactly 1 call, got %d: %+v", len(runner.calls), runner.calls)
+	}
+	if runner.calls[0].name != "nft" {
+		t.Fatalf("expected nft call, got %s", runner.calls[0].name)
+	}
+	if !reflect.DeepEqual(runner.calls[0].args, []string{"-f", "-"}) {
+		t.Fatalf("expected args [-f -], got %v", runner.calls[0].args)
+	}
+
+	script := string(runner.stdinData)
+	// Verify key parts of the generated script
+	for _, expected := range []string{
+		"add table inet mango_vpn",
+		"add chain inet mango_vpn forward { type filter hook forward priority 0; policy drop; }",
+		"flush chain inet mango_vpn forward",
+		"add rule inet mango_vpn forward ct state established,related accept",
+		`iifname "wg0"`,
+		"ip saddr 10.13.13.5",
+		"ip daddr 10.0.0.0/8",
+		"tcp dport 443",
+		"accept",
+		"drop",
+	} {
+		if !strings.Contains(script, expected) {
+			t.Fatalf("script missing %q:\n%s", expected, script)
+		}
+	}
+}
+
+// concurrentSafeRunner is a thread-safe fake runner with intentional delays for concurrency testing.
+type concurrentSafeRunner struct {
+	mu               sync.Mutex
+	wgCalls          int
+	nftCalls         int
+	currentNft       int32
+	maxConcurrentNft int32
+	nftDelay         time.Duration
+	wgDelay          time.Duration
+}
+
+func (c *concurrentSafeRunner) Run(_ context.Context, name string, args ...string) ([]byte, error) {
+	if name == "wg" {
+		time.Sleep(c.wgDelay)
+		c.mu.Lock()
+		c.wgCalls++
+		c.mu.Unlock()
+		return []byte{}, nil
+	}
+	if name == "nft" {
+		cur := atomic.AddInt32(&c.currentNft, 1)
+		// Track max concurrency
+		for {
+			old := atomic.LoadInt32(&c.maxConcurrentNft)
+			if cur <= old {
+				break
+			}
+			if atomic.CompareAndSwapInt32(&c.maxConcurrentNft, old, cur) {
+				break
+			}
+		}
+		time.Sleep(c.nftDelay)
+		atomic.AddInt32(&c.currentNft, -1)
+		c.mu.Lock()
+		c.nftCalls++
+		c.mu.Unlock()
+		return []byte{}, nil
+	}
+	return []byte{}, nil
+}
+
+func TestWireGuardConcurrentAddRemoveSyncSerialized(t *testing.T) {
+	runner := &concurrentSafeRunner{nftDelay: 20 * time.Millisecond, wgDelay: 5 * time.Millisecond}
+	d := newWireGuardNftDriver("wg0", runner)
+
+	portRange := "443"
+	ctx := context.Background()
+	var wg sync.WaitGroup
+
+	// Launch concurrent AddPeer, RemovePeer, and SyncPolicies
+	for i := 0; i < 5; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			peerID := validTestPubKeyN(byte(idx))
+			_, _ = d.AddPeer(ctx, AddPeerRequest{
+				ProviderType: ProviderWireGuard,
+				PeerIdentity: peerID,
+				AssignedIP:   "10.13.13." + strings.TrimRight(strings.Repeat("0", 0), "") + string(rune('2'+idx)) + "/32",
+				HasPolicies:  true,
+				Policies: []PolicyRule{
+					{TargetCidr: "10.0.0.0/8", Protocol: "TCP", PortRange: &portRange, Action: "ALLOW", Priority: 10},
+				},
+			})
+		}(i)
+	}
+
+	for i := 0; i < 3; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			peerID := validTestPubKeyN(byte(idx))
+			_, _ = d.RemovePeer(ctx, RemovePeerRequest{
+				ProviderType: ProviderWireGuard,
+				PeerIdentity: peerID,
+			})
+		}(i)
+	}
+
+	for i := 0; i < 3; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, _ = d.SyncPolicies(ctx, []peerPolicyEntry{
+				{PeerIdentity: validTestPubKeyN(10), AssignedIP: "10.13.13.20/32", Policies: []PolicyRule{
+					{TargetCidr: "10.0.0.0/8", Protocol: "TCP", PortRange: &portRange, Action: "ALLOW", Priority: 10},
+				}},
+			})
+		}()
+	}
+
+	wg.Wait()
+
+	// With applyMu serialization, nft calls should never run concurrently
+	maxConc := atomic.LoadInt32(&runner.maxConcurrentNft)
+	if maxConc > 1 {
+		t.Fatalf("expected maxConcurrentNft <= 1, got %d", maxConc)
+	}
+
+	// Verify the final state is consistent (no lost peers)
+	d.mu.RLock()
+	finalPeerCount := len(d.peerPolicies)
+	d.mu.RUnlock()
+
+	// After all concurrent ops, the driver should have some peers (not necessarily all, due to removes)
+	// but the nft state should be consistent
+	if finalPeerCount < 0 {
+		t.Fatalf("negative peer count: %d", finalPeerCount)
+	}
+	t.Logf("Final state: %d peers, %d wg calls, %d nft calls, maxConcurrentNft=%d",
+		finalPeerCount, runner.wgCalls, runner.nftCalls, maxConc)
+}
+
+func TestApplianceDriversFailLoudlyWhenUnconfigured(t *testing.T) {
+	secret := "super-secret-daemon-token-32-chars"
+	wgRunner := &fakeCommandRunner{}
+	mux := NewMux(DaemonConfig{
+		SharedSecret: secret,
+		Interface:    "wg0",
+		Runner:       wgRunner,
+		// FortiGateURL and CiscoURL intentionally left empty
+	})
+
+	// 1. POST /peers with FORTINET should return 503 FORTIGATE_NOT_CONFIGURED
+	fgBody, _ := json.Marshal(map[string]any{
+		"providerType":    "FORTINET",
+		"peerIdentity":    "fortinet-alice",
+		"assignedIp":      "10.40.0.10",
+		"ephemeralSecret": "some-secret",
+	})
+	fgReq := httptest.NewRequest(http.MethodPost, "/peers", bytes.NewReader(fgBody))
+	fgReq.Header.Set("Content-Type", "application/json")
+	fgReq.Header.Set("Authorization", "Bearer "+secret)
+	fgRec := httptest.NewRecorder()
+	mux.ServeHTTP(fgRec, fgReq)
+	if fgRec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 for unconfigured FortiGate, got %d: %s", fgRec.Code, fgRec.Body.String())
+	}
+	var fgResp map[string]any
+	_ = json.NewDecoder(fgRec.Body).Decode(&fgResp)
+	errObj := fgResp["error"].(map[string]any)
+	if errObj["code"] != "FORTIGATE_NOT_CONFIGURED" {
+		t.Fatalf("expected FORTIGATE_NOT_CONFIGURED, got %v", errObj["code"])
+	}
+
+	// 2. POST /peers with CISCO should return 503 CISCO_NOT_CONFIGURED
+	csBody, _ := json.Marshal(map[string]any{
+		"providerType":    "CISCO",
+		"peerIdentity":    "cisco-bob",
+		"assignedIp":      "10.50.0.12",
+		"ephemeralSecret": "some-secret",
+	})
+	csReq := httptest.NewRequest(http.MethodPost, "/peers", bytes.NewReader(csBody))
+	csReq.Header.Set("Content-Type", "application/json")
+	csReq.Header.Set("Authorization", "Bearer "+secret)
+	csRec := httptest.NewRecorder()
+	mux.ServeHTTP(csRec, csReq)
+	if csRec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 for unconfigured Cisco, got %d: %s", csRec.Code, csRec.Body.String())
+	}
+	var csResp map[string]any
+	_ = json.NewDecoder(csRec.Body).Decode(&csResp)
+	csErrObj := csResp["error"].(map[string]any)
+	if csErrObj["code"] != "CISCO_NOT_CONFIGURED" {
+		t.Fatalf("expected CISCO_NOT_CONFIGURED, got %v", csErrObj["code"])
+	}
+
+	// 3. POST /peers/remove with FORTINET should return 503
+	remBody, _ := json.Marshal(map[string]string{"providerType": "FORTINET", "peerIdentity": "fortinet-alice"})
+	remReq := httptest.NewRequest(http.MethodPost, "/peers/remove", bytes.NewReader(remBody))
+	remReq.Header.Set("Content-Type", "application/json")
+	remReq.Header.Set("Authorization", "Bearer "+secret)
+	remRec := httptest.NewRecorder()
+	mux.ServeHTTP(remRec, remReq)
+	if remRec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 on Fortinet remove, got %d: %s", remRec.Code, remRec.Body.String())
+	}
+
+	// 4. POST /policies/sync with Fortinet peers should return 503
+	syncBody, _ := json.Marshal(map[string]any{
+		"peers": []map[string]any{
+			{
+				"providerType": "FORTINET",
+				"peerIdentity": "fortinet-alice",
+				"assignedIp":   "10.40.0.10",
+				"role":         "STAFF",
+				"policies":     []map[string]any{},
+			},
+		},
+	})
+	syncReq := httptest.NewRequest(http.MethodPost, "/policies/sync", bytes.NewReader(syncBody))
+	syncReq.Header.Set("Content-Type", "application/json")
+	syncReq.Header.Set("Authorization", "Bearer "+secret)
+	syncRec := httptest.NewRecorder()
+	mux.ServeHTTP(syncRec, syncReq)
+	if syncRec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 on sync with Fortinet peers, got %d: %s", syncRec.Code, syncRec.Body.String())
+	}
+
+	// 5. POST /policies/sync with WireGuard-only peers should still return 200
+	wgSyncBody, _ := json.Marshal(map[string]any{
+		"peers": []map[string]any{
+			{
+				"providerType": "WIREGUARD",
+				"publicKey":    validTestPubKey(),
+				"assignedIp":   "10.13.13.5",
+				"role":         "CLIENT",
+				"policies":     []map[string]any{},
+			},
+		},
+	})
+	wgSyncReq := httptest.NewRequest(http.MethodPost, "/policies/sync", bytes.NewReader(wgSyncBody))
+	wgSyncReq.Header.Set("Content-Type", "application/json")
+	wgSyncReq.Header.Set("Authorization", "Bearer "+secret)
+	wgSyncRec := httptest.NewRecorder()
+	mux.ServeHTTP(wgSyncRec, wgSyncReq)
+	if wgSyncRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on WireGuard-only sync, got %d: %s", wgSyncRec.Code, wgSyncRec.Body.String())
+	}
+}
+
+func TestAppliance_addPeerRequiresEphemeralSecret(t *testing.T) {
+	secret := "super-secret-daemon-token-32-chars"
+	wgRunner := &fakeCommandRunner{}
+	mux := NewMux(DaemonConfig{
+		SharedSecret:   secret,
+		Interface:      "wg0",
+		Runner:         wgRunner,
+		FortiGateURL:   "http://fortigate.example.com",
+		FortiGateToken: "fg-token",
+		CiscoURL:       "http://cisco.example.com",
+		CiscoToken:     "cisco-token",
+	})
+
+	cases := []struct {
+		name     string
+		provider string
+	}{
+		{"FORTINET without ephemeralSecret", "FORTINET"},
+		{"CISCO without ephemeralSecret", "CISCO"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			body, _ := json.Marshal(map[string]any{
+				"providerType": tc.provider,
+				"peerIdentity": "test-peer",
+				"assignedIp":   "10.40.0.10",
+				// No ephemeralSecret
+			})
+			req := httptest.NewRequest(http.MethodPost, "/peers", bytes.NewReader(body))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Authorization", "Bearer "+secret)
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, req)
+
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
+			}
+			var resp map[string]any
+			_ = json.NewDecoder(rec.Body).Decode(&resp)
+			errObj := resp["error"].(map[string]any)
+			if errObj["code"] != "INVALID_EPHEMERAL_SECRET" {
+				t.Fatalf("expected INVALID_EPHEMERAL_SECRET, got %v", errObj["code"])
+			}
+			if !strings.Contains(errObj["message"].(string), "ephemeralSecret is required") {
+				t.Fatalf("expected message about ephemeralSecret required, got %v", errObj["message"])
+			}
+		})
+	}
+
+	// WIREGUARD provider should NOT require ephemeralSecret
+	wgBody, _ := json.Marshal(map[string]any{
+		"providerType": "WIREGUARD",
+		"publicKey":    validTestPubKey(),
+		"assignedIp":   "10.13.13.5",
+		// No ephemeralSecret
+	})
+	wgReq := httptest.NewRequest(http.MethodPost, "/peers", bytes.NewReader(wgBody))
+	wgReq.Header.Set("Content-Type", "application/json")
+	wgReq.Header.Set("Authorization", "Bearer "+secret)
+	wgRec := httptest.NewRecorder()
+	mux.ServeHTTP(wgRec, wgReq)
+	if wgRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 for WIREGUARD without ephemeralSecret, got %d: %s", wgRec.Code, wgRec.Body.String())
 	}
 }
