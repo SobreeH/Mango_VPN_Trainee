@@ -1,6 +1,6 @@
-> 🌐 **Language / ภาษา**: **English** | [🇹🇭 ภาษาไทย](th/01-track-a-local-dev.md)
+> 🌐 **Language / ภาษา**: **English** | [🇹🇭 ภาษาไทย](../th/tutorial/01-track-a-local-dev.md)
 
-> 🏠 [Tutorial index](../../TUTORIAL.md) › [00 Overview & Setup](00-overview-and-setup.md) › **01 Track A** › [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · [04 Testing](04-testing-playbook.md) · [05 Troubleshooting](05-troubleshooting-and-reference.md) · [06 Appendix](06-appendix-local-docker-smoke-test.md)
+> 🏠 [Tutorial index](README.md) › [00 Overview & Setup](00-overview-and-setup.md) › **01 Track A** › [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · [04 Testing](04-testing-playbook.md) · [05 Troubleshooting](05-troubleshooting-and-reference.md) · [06 Appendix](06-appendix-local-docker-smoke-test.md)
 
 ---
 
@@ -164,4 +164,4 @@ The mock does not install anything. It only shows the prompt and the rejection. 
 
 **Next:** [04 Testing Playbook](04-testing-playbook.md) → (Missions 1 to 4 and the automated suite)
 
-> 🏠 [Tutorial index](../../TUTORIAL.md) › [00 Overview & Setup](00-overview-and-setup.md) › **01 Track A** › [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · [04 Testing](04-testing-playbook.md) · [05 Troubleshooting](05-troubleshooting-and-reference.md) · [06 Appendix](06-appendix-local-docker-smoke-test.md)
+> 🏠 [Tutorial index](README.md) › [00 Overview & Setup](00-overview-and-setup.md) › **01 Track A** › [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · [04 Testing](04-testing-playbook.md) · [05 Troubleshooting](05-troubleshooting-and-reference.md) · [06 Appendix](06-appendix-local-docker-smoke-test.md)

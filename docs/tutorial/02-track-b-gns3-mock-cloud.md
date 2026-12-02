@@ -1,12 +1,12 @@
-> 🌐 **Language / ภาษา**: **English** | [🇹🇭 ภาษาไทย](th/02-track-b-gns3-mock-cloud.md)
+> 🌐 **Language / ภาษา**: **English** | [🇹🇭 ภาษาไทย](../th/tutorial/02-track-b-gns3-mock-cloud.md)
 
-← Previous: [Track A: Local Dev](01-track-a-local-dev.md) | 📚 [Tutorial Index](../../TUTORIAL.md) | Next: [Track C: Cloud Deployment](03-track-c-cloud-deployment.md) →
+← Previous: [Track A: Local Dev](01-track-a-local-dev.md) | 📚 [Tutorial Index](README.md) | Next: [Track C: Cloud Deployment](03-track-c-cloud-deployment.md) →
 
 # 🌩️ Track B: GNS3 Mock Cloud Lab
 
 Track B runs the MANGO VPN remote-access path on a GNS3 lab that imitates two ISPs, three Windows client desktops, and a cloud. Real components run where they matter: a real WireGuard tunnel, real nftables role policies, and the real Windows agent installed the way a user installs it. The lab is a lean proof of concept. It has no vendor firewall simulators and no monitoring stack. Its three desktops cover every role: one ADMIN, one STAFF, and one CLIENT, each on Windows.
 
-The complete reference, including every address, script flag, and container name, is [`deploy/gns3/README.md`](../../deploy/gns3/README.md). This chapter explains what the lab proves and walks you through the order of operations.
+The complete reference, including every address, script flag, and container name, is [`deploy/gns3/README.md`](../deploy/gns3.md). This chapter explains what the lab proves and walks you through the order of operations.
 
 ## 1. What the lab proves
 
@@ -182,4 +182,4 @@ For the troubleshooting table and the full shutdown steps, see [chapter 05](05-t
 
 ---
 
-← Previous: [Track A: Local Dev](01-track-a-local-dev.md) | 📚 [Tutorial Index](../../TUTORIAL.md) | Next: [Track C: Cloud Deployment](03-track-c-cloud-deployment.md) →
+← Previous: [Track A: Local Dev](01-track-a-local-dev.md) | 📚 [Tutorial Index](README.md) | Next: [Track C: Cloud Deployment](03-track-c-cloud-deployment.md) →

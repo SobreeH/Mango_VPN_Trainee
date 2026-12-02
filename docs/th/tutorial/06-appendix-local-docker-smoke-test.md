@@ -1,6 +1,6 @@
-> 🌐 **Language / ภาษา**: [🇬🇧 English](../06-appendix-local-docker-smoke-test.md) | **🇹🇭 ภาษาไทย**
+> 🌐 **Language / ภาษา**: [🇬🇧 English](../../tutorial/06-appendix-local-docker-smoke-test.md) | **🇹🇭 ภาษาไทย**
 
-← ก่อนหน้า: [การแก้ปัญหาและข้อมูลอ้างอิง](05-troubleshooting-and-reference.md) | 📚 [สารบัญคู่มือ](../../../TUTORIAL.th.md) | ถัดไป: —
+← ก่อนหน้า: [การแก้ปัญหาและข้อมูลอ้างอิง](05-troubleshooting-and-reference.md) | 📚 [สารบัญคู่มือ](README.md) | ถัดไป: —
 
 # 🧪 ภาคผนวก: การทดสอบ Docker ในเครื่อง (เครื่องเดียว)
 
@@ -259,4 +259,4 @@ docker exec mango-vpn-gateway nft list table inet mango_vpn
 
 ---
 
-← ก่อนหน้า: [การแก้ปัญหาและข้อมูลอ้างอิง](05-troubleshooting-and-reference.md) | 📚 [สารบัญคู่มือ](../../../TUTORIAL.th.md) | ถัดไป: —
+← ก่อนหน้า: [การแก้ปัญหาและข้อมูลอ้างอิง](05-troubleshooting-and-reference.md) | 📚 [สารบัญคู่มือ](README.md) | ถัดไป: —

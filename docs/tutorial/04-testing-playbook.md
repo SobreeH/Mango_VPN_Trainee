@@ -1,6 +1,6 @@
-> 🌐 **Language / ภาษา**: **English** | [🇹🇭 ภาษาไทย](th/04-testing-playbook.md)
+> 🌐 **Language / ภาษา**: **English** | [🇹🇭 ภาษาไทย](../th/tutorial/04-testing-playbook.md)
 
-> 🏠 [Tutorial index](../../TUTORIAL.md) › [00 Overview & Setup](00-overview-and-setup.md) › [01 Track A](01-track-a-local-dev.md) · [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · **04 Testing** › [05 Troubleshooting](05-troubleshooting-and-reference.md) · [06 Appendix](06-appendix-local-docker-smoke-test.md)
+> 🏠 [Tutorial index](README.md) › [00 Overview & Setup](00-overview-and-setup.md) › [01 Track A](01-track-a-local-dev.md) · [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · **04 Testing** › [05 Troubleshooting](05-troubleshooting-and-reference.md) · [06 Appendix](06-appendix-local-docker-smoke-test.md)
 
 ---
 
@@ -303,4 +303,4 @@ Pop-Location
 
 **Next:** [05 Troubleshooting & Reference](05-troubleshooting-and-reference.md) →
 
-> 🏠 [Tutorial index](../../TUTORIAL.md) › [00 Overview & Setup](00-overview-and-setup.md) › [01 Track A](01-track-a-local-dev.md) · [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · **04 Testing** › [05 Troubleshooting](05-troubleshooting-and-reference.md) · [06 Appendix](06-appendix-local-docker-smoke-test.md)
+> 🏠 [Tutorial index](README.md) › [00 Overview & Setup](00-overview-and-setup.md) › [01 Track A](01-track-a-local-dev.md) · [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · **04 Testing** › [05 Troubleshooting](05-troubleshooting-and-reference.md) · [06 Appendix](06-appendix-local-docker-smoke-test.md)

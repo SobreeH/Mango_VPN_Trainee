@@ -3,10 +3,10 @@
 This guide lists the **tools, runtimes, and configuration** needed to run MANGO VPN v2 locally, and how to check that your machine is ready.
 
 > [!TIP]
-> **First time running or testing MANGO VPN?** Follow our beginner-friendly, step-by-step manual with automatic `.env` setup and click-by-click testing missions: **[🎓 English (`TUTORIAL.md`)](TUTORIAL.md)** | **[🇹🇭 ภาษาไทย (`TUTORIAL.th.md`)](TUTORIAL.th.md)**. The chapter handbook is in [`docs/tutorial/`](docs/tutorial/00-overview-and-setup.md).
+> **First time running or testing MANGO VPN?** Follow our beginner-friendly, step-by-step manual with automatic `.env` setup and click-by-click testing missions: **[🎓 English (`TUTORIAL.md`)](tutorial/README.md)** | **[🇹🇭 ภาษาไทย (`TUTORIAL.th.md`)](th/tutorial/README.md)**. The chapter handbook is in [`docs/tutorial/`](tutorial/00-overview-and-setup.md).
 
 > [!IMPORTANT]
-> **Using an AI Assistant?** Instruct your AI to read [`AGENTS.md`](AGENTS.md) before starting any task. It defines project scope, cross-boundary collaboration rules (`Rain/`, `Sobree/`, `packages/shared/`), and the anti-mock guardrails.
+> **Using an AI Assistant?** Instruct your AI to read [`AGENTS.md`](../AGENTS.md) before starting any task. It defines project scope, cross-boundary collaboration rules (`Rain/`, `Sobree/`, `packages/shared/`), and the anti-mock guardrails.
 
 ---
 
@@ -103,7 +103,7 @@ go version
 
 ## 4. Environment Configuration (`.env`)
 
-All backend and gateway settings come from a single `.env` file at the repository root. The template is [`.env.example`](.env.example).
+All backend and gateway settings come from a single `.env` file at the repository root. The template is [`.env.example`](../.env.example).
 
 ### One-command setup (cross-platform)
 
@@ -152,8 +152,8 @@ openssl rand -hex 32      # TOTP_ENCRYPTION_KEY (64 hex characters)
 
 The portal reads its API and agent URLs at runtime from `window.__MANGO_ENV__`:
 - `Rain/portal/index.html` loads `/env-config.js` before the app bundle.
-- Local Vite dev uses the placeholder [`Rain/portal/public/env-config.js`](Rain/portal/public/env-config.js).
-- In a container, [`Rain/portal/docker-entrypoint.sh`](Rain/portal/docker-entrypoint.sh) overwrites `/usr/share/nginx/html/env-config.js` from `VITE_API_URL` and `VITE_AGENT_URL` at each start. Changing those values does not need a rebuild.
+- Local Vite dev uses the placeholder [`Rain/portal/public/env-config.js`](../Rain/portal/public/env-config.js).
+- In a container, [`Rain/portal/docker-entrypoint.sh`](../Rain/portal/docker-entrypoint.sh) overwrites `/usr/share/nginx/html/env-config.js` from `VITE_API_URL` and `VITE_AGENT_URL` at each start. Changing those values does not need a rebuild.
 
 ### Seed the first admin
 
@@ -280,7 +280,7 @@ The `vpn-gateway` service needs `NET_ADMIN` and `wg`/`nft` on Linux. Run the dae
 
 ### Optional: Track B role-enforcement test targets
 
-Start the optional static target sites and the localhost role harness. Setup steps and the expected access matrix are in [`docs/tutorial/06-appendix-local-docker-smoke-test.md`](docs/tutorial/06-appendix-local-docker-smoke-test.md).
+Start the optional static target sites and the localhost role harness. Setup steps and the expected access matrix are in [`docs/tutorial/06-appendix-local-docker-smoke-test.md`](tutorial/06-appendix-local-docker-smoke-test.md).
 
 ```bash
 npm run docker:test-targets:up     # postgres, vpn-gateway, 3 target sites, target-routes, test-harness
@@ -295,7 +295,7 @@ npm run docker:test-targets:down   # stop the test stack when you are finished
 
 ### Full Docker stack
 
-[`Rain/portal/nginx.conf`](Rain/portal/nginx.conf) serves the SPA on port `3000` with `Cache-Control: no-store` on `/env-config.js`. Build and start the full stack, verify container healthchecks, and seed the initial `ADMIN` user:
+[`Rain/portal/nginx.conf`](../Rain/portal/nginx.conf) serves the SPA on port `3000` with `Cache-Control: no-store` on `/env-config.js`. Build and start the full stack, verify container healthchecks, and seed the initial `ADMIN` user:
 
 ```powershell
 docker compose up -d --build   # rebuild & start postgres, vpn-gateway, api, portal

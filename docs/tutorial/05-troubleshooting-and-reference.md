@@ -1,6 +1,6 @@
-> 🌐 **Language / ภาษา**: **English** | [🇹🇭 ภาษาไทย](th/05-troubleshooting-and-reference.md)
+> 🌐 **Language / ภาษา**: **English** | [🇹🇭 ภาษาไทย](../th/tutorial/05-troubleshooting-and-reference.md)
 
-> 🏠 [Tutorial index](../../TUTORIAL.md) › [00 Overview & Setup](00-overview-and-setup.md) › [01 Track A](01-track-a-local-dev.md) · [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · [04 Testing](04-testing-playbook.md) · **05 Troubleshooting** · [06 Appendix](06-appendix-local-docker-smoke-test.md)
+> 🏠 [Tutorial index](README.md) › [00 Overview & Setup](00-overview-and-setup.md) › [01 Track A](01-track-a-local-dev.md) · [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · [04 Testing](04-testing-playbook.md) · **05 Troubleshooting** · [06 Appendix](06-appendix-local-docker-smoke-test.md)
 
 ---
 
@@ -142,7 +142,7 @@ Click **Disconnect** in the portal, or **Disconnect VPN** in each desktop's tray
 2. Remove the pseudo-ISP from the host: `sudo ./deploy/gns3/host-pseudo-isp.sh down`. It removes the `mango_pseudo_isp` nftables table, the `203.0.113.1/24` address on `virbr-gns3`, and the `mango-inet0` TAP.
 3. Delete `deploy/gns3/.local/` when you no longer need the lab. It holds the lab CA key, the seed admin password, the MikroTik admin password (`mikrotik_admin_password`), and the WireGuard keys.
 
-The full lab reference is in [`deploy/gns3/README.md`](../../deploy/gns3/README.md).
+The full lab reference is in [`deploy/gns3/README.md`](../deploy/gns3.md).
 
 ### Track C1 (single cloud VM)
 
@@ -158,7 +158,7 @@ Add `-f deploy/cloud-vm/docker-compose.cloud-targets.yml` if you started that ov
 
 ### Track C2 (managed AWS stack)
 
-Follow [Cleanup and Stack Deletion](../../deploy/aws-managed/README.md#cleanup-and-stack-deletion) in `deploy/aws-managed/README.md`. In short:
+Follow [Cleanup and Stack Deletion](../deploy/aws-managed.md#cleanup-and-stack-deletion) in `deploy/aws-managed/README.md`. In short:
 
 1. Scale the API and portal services to `0`.
 2. Delete the images in the `api`, `portal`, and `vpn-daemon` ECR repositories. The template does not set `EmptyOnDelete`, so CloudFormation cannot delete a repository that still holds images.
@@ -182,6 +182,6 @@ For the plain stack, run `docker compose down` from the repository root. Named v
 
 ---
 
-**Back to:** [Tutorial index](../../TUTORIAL.md) · **Start over:** [00 Overview & Setup](00-overview-and-setup.md)
+**Back to:** [Tutorial index](README.md) · **Start over:** [00 Overview & Setup](00-overview-and-setup.md)
 
-> 🏠 [Tutorial index](../../TUTORIAL.md) › [00 Overview & Setup](00-overview-and-setup.md) › [01 Track A](01-track-a-local-dev.md) · [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · [04 Testing](04-testing-playbook.md) · **05 Troubleshooting** · [06 Appendix](06-appendix-local-docker-smoke-test.md)
+> 🏠 [Tutorial index](README.md) › [00 Overview & Setup](00-overview-and-setup.md) › [01 Track A](01-track-a-local-dev.md) · [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · [04 Testing](04-testing-playbook.md) · **05 Troubleshooting** · [06 Appendix](06-appendix-local-docker-smoke-test.md)

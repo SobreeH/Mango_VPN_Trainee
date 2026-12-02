@@ -1,6 +1,6 @@
-> 🌐 **Language / ภาษา**: [🇬🇧 English](../00-overview-and-setup.md) | **🇹🇭 ภาษาไทย**
+> 🌐 **Language / ภาษา**: [🇬🇧 English](../../tutorial/00-overview-and-setup.md) | **🇹🇭 ภาษาไทย**
 
-> 🏠 [สารบัญคู่มือ](../../../TUTORIAL.th.md) › **00 ภาพรวมและการเตรียมระบบ** › [01 Track A](01-track-a-local-dev.md) · [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · [04 การทดสอบ](04-testing-playbook.md) · [05 การแก้ไขปัญหา](05-troubleshooting-and-reference.md) · [06 ภาคผนวก](06-appendix-local-docker-smoke-test.md)
+> 🏠 [สารบัญคู่มือ](README.md) › **00 ภาพรวมและการเตรียมระบบ** › [01 Track A](01-track-a-local-dev.md) · [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · [04 การทดสอบ](04-testing-playbook.md) · [05 การแก้ไขปัญหา](05-troubleshooting-and-reference.md) · [06 ภาคผนวก](06-appendix-local-docker-smoke-test.md)
 
 ---
 
@@ -105,7 +105,7 @@ sequenceDiagram
 
 ## 2. ควรเลือก Track ไหนดี?
 
-ตารางเลือก Track ฉบับเต็มอยู่ที่ [สารบัญคู่มือ](../../../TUTORIAL.th.md#เลือก-track-ไหนดี) โดยสรุปคือ:
+ตารางเลือก Track ฉบับเต็มอยู่ที่ [สารบัญคู่มือ](README.md#เลือก-track-ไหนดี) โดยสรุปคือ:
 
 - **Track A** (บท [01](01-track-a-local-dev.md)): ไม่ใช้ Docker เหมาะที่สุดสำหรับการเรียนรู้พอร์ทัลและ Admin CRUD
 - **Track B** (บท [02](02-track-b-gns3-mock-cloud.md)): ห้องแล็บ PoC ใน GNS3 แบบกระชับ 2 แบบ (Single-EC2 และ AWS Split-VPC) ด้วย WireGuard จริงผ่าน ISP จำลอง และ Windows Client VM สามเครื่อง: `admin-win11`, `client-win11` และ `staff-win10`
@@ -347,4 +347,4 @@ fi
 
 **ถัดไป:** [01 Track A: พัฒนาในเครื่องแบบไม่ใช้ Docker](01-track-a-local-dev.md) →
 
-> 🏠 [สารบัญคู่มือ](../../../TUTORIAL.th.md) › **00 ภาพรวมและการเตรียมระบบ** › [01 Track A](01-track-a-local-dev.md) · [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · [04 การทดสอบ](04-testing-playbook.md) · [05 การแก้ไขปัญหา](05-troubleshooting-and-reference.md) · [06 ภาคผนวก](06-appendix-local-docker-smoke-test.md)
+> 🏠 [สารบัญคู่มือ](README.md) › **00 ภาพรวมและการเตรียมระบบ** › [01 Track A](01-track-a-local-dev.md) · [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · [04 การทดสอบ](04-testing-playbook.md) · [05 การแก้ไขปัญหา](05-troubleshooting-and-reference.md) · [06 ภาคผนวก](06-appendix-local-docker-smoke-test.md)

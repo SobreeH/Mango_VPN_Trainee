@@ -63,19 +63,19 @@ MANGO VPN v2 (`0.2.0`) คือ **ระบบ Zero-Trust Remote Access แล�
 ### ลำดับความสำคัญสูง — ความพร้อมในการพัฒนา / ทดสอบ / CI (แก้ไขเสร็จสิ้นแล้ว)
 
 - [x] **1. เพิ่ม `Rain/portal/nginx.conf` และแก้ไข Line Ending ใน `docker-entrypoint.sh` (ปลดบล็อก Docker)**
-  - เพิ่มไฟล์ [`Rain/portal/nginx.conf`](Rain/portal/nginx.conf) รับการเชื่อมต่อที่พอร์ต `:3000` พร้อมกำหนด SPA Fallback (`try_files $uri $uri/ /index.html;`) และตั้งค่า `Cache-Control: no-store` ให้กับไฟล์ `/env-config.js`
-  - แปลงรหัสขึ้นบรรทัดใหม่ของ [`Rain/portal/docker-entrypoint.sh`](Rain/portal/docker-entrypoint.sh) จาก CRLF เป็น LF และกำหนดค่าไว้ใน [`.gitattributes`](.gitattributes) (`*.sh text eol=lf`)
+  - เพิ่มไฟล์ [`Rain/portal/nginx.conf`](../../Rain/portal/nginx.conf) รับการเชื่อมต่อที่พอร์ต `:3000` พร้อมกำหนด SPA Fallback (`try_files $uri $uri/ /index.html;`) และตั้งค่า `Cache-Control: no-store` ให้กับไฟล์ `/env-config.js`
+  - แปลงรหัสขึ้นบรรทัดใหม่ของ [`Rain/portal/docker-entrypoint.sh`](../../Rain/portal/docker-entrypoint.sh) จาก CRLF เป็น LF และกำหนดค่าไว้ใน [`.gitattributes`](../../.gitattributes) (`*.sh text eol=lf`)
 
 - [x] **2. ปรับเวอร์ชัน Go, คำสั่ง Prisma Deploy และการทดสอบบน Windows ใน `.github/workflows/ci.yml`**
   - ปรับค่า `go-version` จาก `'1.23'` เป็น `'1.26'`, เพิ่มคำสั่ง `npx prisma migrate deploy --schema=Sobree/api/prisma/schema.prisma` ก่อนรัน `npm test`, และเพิ่ม Job `windows-agent-tests` บนสภาพแวดล้อม `windows-latest`
 
 - [x] **3. จัดเตรียม `.env` ในเครื่อง, เพิ่มระบบโหลด root `.env` อัตโนมัติ และรีเซ็ตฐานข้อมูล `mangovpn` สู่เวอร์ชัน v2**
   - สร้างไฟล์ root `.env` (อยู่นอก Git) พร้อมคีย์ความปลอดภัยและการเข้ารหัส Curve25519, สั่งรีเซ็ตโครงสร้างฐานข้อมูล `mangovpn` ให้ตรงตาม Migration v2 และรัน Seed บัญชี `admin`
-  - ปรับปรุง [`Sobree/api/src/server.ts`](Sobree/api/src/server.ts) และ [`Rain/admin/src/seed.ts`](Rain/admin/src/seed.ts) ให้ค้นหาและโหลดไฟล์ `.env` ที่โฟลเดอร์ Root อัตโนมัติเมื่อสั่งรันผ่านคำสั่งของ Workspace
-  - กำหนดพอร์ต `3000` ใน [`Rain/portal/vite.config.ts`](Rain/portal/vite.config.ts), แก้ไขข้อผิดพลาดการแสดงผล Empty state เมื่อมี Error ใน 5 แท็บของ Admin และการแปลงค่า `priority: 0` ใน [`PoliciesTab.tsx`](Rain/portal/src/components/PoliciesTab.tsx), ปรับชื่อตัวแปรสภาพแวดล้อมใน `Sobree/agent-windows/main.go` / `scripts/mock-agent.js` / `.env.example` ให้ตรงกัน และเคลียร์คีย์ชั่วคราวเก่าเมื่อมีการเชื่อมต่อใหม่ใน `Sobree/api/src/modules/vpn/vpn.routes.ts`
+  - ปรับปรุง [`Sobree/api/src/server.ts`](../../Sobree/api/src/server.ts) และ [`Rain/admin/src/seed.ts`](../../Rain/admin/src/seed.ts) ให้ค้นหาและโหลดไฟล์ `.env` ที่โฟลเดอร์ Root อัตโนมัติเมื่อสั่งรันผ่านคำสั่งของ Workspace
+  - กำหนดพอร์ต `3000` ใน [`Rain/portal/vite.config.ts`](../../Rain/portal/vite.config.ts), แก้ไขข้อผิดพลาดการแสดงผล Empty state เมื่อมี Error ใน 5 แท็บของ Admin และการแปลงค่า `priority: 0` ใน [`PoliciesTab.tsx`](../../Rain/portal/src/components/PoliciesTab.tsx), ปรับชื่อตัวแปรสภาพแวดล้อมใน `Sobree/agent-windows/main.go` / `scripts/mock-agent.js` / `.env.example` ให้ตรงกัน และเคลียร์คีย์ชั่วคราวเก่าเมื่อมีการเชื่อมต่อใหม่ใน `Sobree/api/src/modules/vpn/vpn.routes.ts`
 
 - [x] **4. รันและทดสอบคอนเทนเนอร์ Docker Compose ทั้ง 4 ตัวแบบ End-to-end**
-  - ผูกพอร์ต `127.0.0.1:${DAEMON_PORT:-50051}:50051` สำหรับ `vpn-gateway` ในไฟล์ [`docker-compose.yml`](docker-compose.yml) เพื่อให้คำสั่ง `npm run dev:api` บนเครื่องโฮสต์สามารถเชื่อมต่อกับ Daemon ในคอนเทนเนอร์ได้
+  - ผูกพอร์ต `127.0.0.1:${DAEMON_PORT:-50051}:50051` สำหรับ `vpn-gateway` ในไฟล์ [`docker-compose.yml`](../../docker-compose.yml) เพื่อให้คำสั่ง `npm run dev:api` บนเครื่องโฮสต์สามารถเชื่อมต่อกับ Daemon ในคอนเทนเนอร์ได้
   - ตรวจสอบคำสั่ง `docker compose up -d --build` พบสถานะ `healthy` ครบทั้ง 4 เซอร์วิส (`mango-postgres`, `mango-vpn-gateway`, `mango-api`, `mango-portal`) และทดสอบการเรียกใช้งานจริงบน `/health`, `/env-config.js`, `wg show`, `nft list table inet mango_vpn` และ `POST /api/auth/login` ผ่านทั้งหมด
 
 ### งานที่รอดำเนินการ — การเพิ่มความปลอดภัยสำหรับ Production และการ Deploy บน Cloud/Windows

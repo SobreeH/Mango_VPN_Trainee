@@ -41,8 +41,8 @@ Then publish the version in the portal's **Agent Versions** tab with the Downloa
 `SHA256SUMS.txt`. On each PC, run the installer, enter `https://<MANGO_DOMAIN>` on
 the **API URL** page, sign in, and click **Pair Agent (One Click)** and then
 **Connect VPN**. The pairing token is exchanged automatically; you never copy it by hand.
-See [chapter 00, section 1.5](../../docs/tutorial/00-overview-and-setup.md#15-the-windows-agent-and-tray)
-for the tray and [chapter 03](../../docs/tutorial/03-track-c-cloud-deployment.md#c15-install-the-windows-agent-on-your-pc-and-connect-over-the-internet)
+See [chapter 00, section 1.5](../tutorial/00-overview-and-setup.md#15-the-windows-agent-and-tray)
+for the tray and [chapter 03](../tutorial/03-track-c-cloud-deployment.md#c15-install-the-windows-agent-on-your-pc-and-connect-over-the-internet)
 for the full walkthrough.
 
 ## Optional private targets
