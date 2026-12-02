@@ -417,6 +417,129 @@ describe('VPN Connect & Disconnect HTTP Seam (app.inject against PostgreSQL)', (
     expect(addedPeers).toHaveLength(0);
   });
 
+  it('scopes identical device fingerprints per user while keeping both sessions active', async () => {
+    const userA = await seedUserAndTicket({ username: 'same-fingerprint-staff', role: RoleName.STAFF });
+    const userB = await seedUserAndTicket({ username: 'same-fingerprint-client', role: RoleName.CLIENT });
+    const deviceFingerprint = 'fp-shared-between-users';
+
+    const firstRes = await app.inject({
+      method: 'POST',
+      url: '/api/vpn/connect',
+      payload: {
+        ticket: userA.rawTicket,
+        publicKey: generateWgPublicKey(),
+        deviceFingerprint,
+        hostname: 'SHARED-PC-A',
+        agentVersion: '2.0.0',
+      },
+    });
+    const secondRes = await app.inject({
+      method: 'POST',
+      url: '/api/vpn/connect',
+      payload: {
+        ticket: userB.rawTicket,
+        publicKey: generateWgPublicKey(),
+        deviceFingerprint,
+        hostname: 'SHARED-PC-B',
+        agentVersion: '2.0.0',
+      },
+    });
+
+    expect(firstRes.statusCode).toBe(200);
+    expect(secondRes.statusCode).toBe(200);
+    expect(secondRes.json().assignedIp).not.toBe(firstRes.json().assignedIp);
+
+    const devices = await prisma.device.findMany({
+      where: { fingerprint: deviceFingerprint },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(devices).toHaveLength(2);
+    expect(new Set(devices.map((device) => device.userId))).toEqual(new Set([userA.user.id, userB.user.id]));
+
+    const peers = await prisma.vpnPeer.findMany({
+      where: { deviceId: { in: devices.map((device) => device.id) } },
+    });
+    expect(peers).toHaveLength(2);
+    expect(new Set(peers.map((peer) => peer.userId))).toEqual(new Set([userA.user.id, userB.user.id]));
+    expect(new Set(peers.map((peer) => peer.assignedIp))).toHaveLength(2);
+
+    const sessions = await prisma.vpnSession.findMany({
+      where: { id: { in: [firstRes.json().sessionId, secondRes.json().sessionId] } },
+    });
+    expect(sessions).toHaveLength(2);
+    expect(sessions.every((session) => session.status === SessionStatus.ACTIVE)).toBe(true);
+  });
+
+  it('revokes an identical fingerprint only for its owning user', async () => {
+    const userA = await seedUserAndTicket({ username: 'revoked-shared-staff', role: RoleName.STAFF });
+    const userB = await seedUserAndTicket({ username: 'revoked-shared-client', role: RoleName.CLIENT });
+    const deviceFingerprint = 'fp-revoked-for-one-user';
+
+    const firstRes = await app.inject({
+      method: 'POST',
+      url: '/api/vpn/connect',
+      payload: {
+        ticket: userA.rawTicket,
+        publicKey: generateWgPublicKey(),
+        deviceFingerprint,
+        hostname: 'REVOKED-SHARED-A',
+        agentVersion: '2.0.0',
+      },
+    });
+    expect(firstRes.statusCode).toBe(200);
+
+    const userADevice = await prisma.device.findUniqueOrThrow({
+      where: { userId_fingerprint: { userId: userA.user.id, fingerprint: deviceFingerprint } },
+    });
+    await prisma.device.update({
+      where: { id: userADevice.id },
+      data: { status: DeviceStatus.REVOKED },
+    });
+
+    const userATicket = crypto.randomBytes(32).toString('base64url');
+    await prisma.connectTicket.create({
+      data: {
+        userId: userA.user.id,
+        ticketHash: crypto.createHash('sha256').update(userATicket).digest('hex'),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    const revokedRes = await app.inject({
+      method: 'POST',
+      url: '/api/vpn/connect',
+      payload: {
+        ticket: userATicket,
+        publicKey: generateWgPublicKey(),
+        deviceFingerprint,
+        hostname: 'REVOKED-SHARED-A',
+        agentVersion: '2.0.0',
+      },
+    });
+    expect(revokedRes.statusCode).toBe(403);
+    expect(revokedRes.json().message).toBe('Device has been revoked');
+
+    const userBRes = await app.inject({
+      method: 'POST',
+      url: '/api/vpn/connect',
+      payload: {
+        ticket: userB.rawTicket,
+        publicKey: generateWgPublicKey(),
+        deviceFingerprint,
+        hostname: 'REVOKED-SHARED-B',
+        agentVersion: '2.0.0',
+      },
+    });
+    expect(userBRes.statusCode).toBe(200);
+    expect(userBRes.json().assignedIp).not.toBe(firstRes.json().assignedIp);
+
+    const devices = await prisma.device.findMany({
+      where: { fingerprint: deviceFingerprint },
+    });
+    expect(devices).toHaveLength(2);
+    expect(devices.find((device) => device.userId === userA.user.id)?.status).toBe(DeviceStatus.REVOKED);
+    expect(devices.find((device) => device.userId === userB.user.id)?.status).toBe(DeviceStatus.ACTIVE);
+  });
+
   it('allocates unique VPN IPs under concurrent connect requests without duplicates', async () => {
     const users = await Promise.all(
       [1, 2, 3, 4, 5].map((n) => seedUserAndTicket({ username: `concurrent-${n}` })),

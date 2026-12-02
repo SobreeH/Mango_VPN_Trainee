@@ -515,13 +515,15 @@ export async function registerVpnRoutes(
           }
 
           const existingDevice = await tx.device.findUnique({
-            where: { fingerprint: deviceFingerprint },
+            where: {
+              userId_fingerprint: {
+                userId: ticketRecord.userId,
+                fingerprint: deviceFingerprint,
+              },
+            },
           });
           if (existingDevice?.status === DeviceStatus.REVOKED) {
             throw new HttpRouteError(403, 'Forbidden', 'Device has been revoked');
-          }
-          if (existingDevice && existingDevice.userId !== ticketRecord.userId) {
-            throw new HttpRouteError(403, 'Forbidden', 'Device fingerprint belongs to another user');
           }
 
           const device = existingDevice
