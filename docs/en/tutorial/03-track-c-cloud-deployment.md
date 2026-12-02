@@ -1,4 +1,4 @@
-> 🌐 **Language / ภาษา**: **English** | [🇹🇭 ภาษาไทย](../th/tutorial/03-track-c-cloud-deployment.md)
+> 🌐 **Language / ภาษา**: **English** | [🇹🇭 ภาษาไทย](../../th/tutorial/03-track-c-cloud-deployment.md)
 
 ← Previous: [Track B: GNS3 Mock Cloud](02-track-b-gns3-mock-cloud.md) | 📚 [Tutorial Index](README.md) | Next: [Testing Playbook](04-testing-playbook.md) →
 

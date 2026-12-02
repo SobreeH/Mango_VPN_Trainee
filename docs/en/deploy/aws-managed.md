@@ -1,6 +1,6 @@
 # MANGO VPN managed AWS stack (Track C2)
 
-This directory deploys the MANGO VPN control plane to AWS with one CloudFormation template, [`template.yaml`](../../deploy/aws-managed/template.yaml):
+This directory deploys the MANGO VPN control plane to AWS with one CloudFormation template, [`template.yaml`](../../../deploy/aws-managed/template.yaml):
 
 - A VPC (`10.50.0.0/16`) with two public and two private subnets across two Availability Zones.
 - A private RDS PostgreSQL 16 instance, encrypted, with a snapshot on deletion.
@@ -427,6 +427,6 @@ The RDS instance uses `DeletionPolicy: Snapshot`, so CloudFormation takes a fina
 
 ## Related documents
 
-- [`template.yaml`](../../deploy/aws-managed/template.yaml): the source of truth for parameters, resources, outputs, and the gateway UserData.
-- [`parameters.example.json`](../../deploy/aws-managed/parameters.example.json): a starter parameter set.
-- [`docs/tutorial/03-track-c-cloud-deployment.md`](../tutorial/03-track-c-cloud-deployment.md): the Track C tutorial, including this stack.
+- [`template.yaml`](../../../deploy/aws-managed/template.yaml): the source of truth for parameters, resources, outputs, and the gateway UserData.
+- [`parameters.example.json`](../../../deploy/aws-managed/parameters.example.json): a starter parameter set.
+- [`docs/en/tutorial/03-track-c-cloud-deployment.md`](../tutorial/03-track-c-cloud-deployment.md): the Track C tutorial, including this stack.

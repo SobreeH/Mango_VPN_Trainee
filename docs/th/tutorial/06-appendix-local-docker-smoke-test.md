@@ -1,4 +1,4 @@
-> 🌐 **Language / ภาษา**: [🇬🇧 English](../../tutorial/06-appendix-local-docker-smoke-test.md) | **🇹🇭 ภาษาไทย**
+> 🌐 **Language / ภาษา**: [🇬🇧 English](../../en/tutorial/06-appendix-local-docker-smoke-test.md) | **🇹🇭 ภาษาไทย**
 
 ← ก่อนหน้า: [การแก้ปัญหาและข้อมูลอ้างอิง](05-troubleshooting-and-reference.md) | 📚 [สารบัญคู่มือ](README.md) | ถัดไป: —
 

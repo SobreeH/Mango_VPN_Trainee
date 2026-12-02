@@ -1,4 +1,4 @@
-> 🌐 **Language / ภาษา**: **English (`TUTORIAL.md`)** | [🇹🇭 ภาษาไทย (`TUTORIAL.th.md`)](../th/tutorial/README.md)
+> 🌐 **Language / ภาษา**: **English (`TUTORIAL.md`)** | [🇹🇭 ภาษาไทย (`TUTORIAL.th.md`)](../../th/tutorial/README.md)
 
 # MANGO VPN v2: First-Time Tutorial (Index)
 

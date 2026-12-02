@@ -1,5 +1,7 @@
 # 🥭 MANGO VPN
 
+> 🌐 **Language / ภาษา**: [🇬🇧 English](../en/README.md) | **🇹🇭 ภาษาไทย**
+
 > **ระบบจัดการสิทธิ์และนโยบายการเชื่อมต่อ WireGuard ระยะไกลตามบทบาทบนแนวคิด Zero-Trust**  
 > *(Zero-Trust Role-Based WireGuard Remote Access & Policy Management System)*
 
@@ -13,12 +15,10 @@ MANGO VPN ออกแบบมาเพื่อ **"ขจัดความย
 
 ## 📚 เอกสารประกอบโปรเจกต์ (Documentation)
 
-- **[🎓 คู่มือเริ่มต้นใช้งานและทดสอบระบบฉบับจับมือทำ (`TUTORIAL.th.md`)](tutorial/README.md)** *(หรือฉบับภาษาอังกฤษ [TUTORIAL.md](../tutorial/README.md))*:  
+- **[🎓 คู่มือเริ่มต้นใช้งานและทดสอบระบบฉบับจับมือทำ (`TUTORIAL.th.md`)](tutorial/README.md)** *(หรือฉบับภาษาอังกฤษ [TUTORIAL.md](../en/tutorial/README.md))*:  
   **แนะนำให้อ่านก่อนหากเริ่มใช้งานครั้งแรก**: สารบัญที่ลิงก์ไปยังคู่มือแบบแบ่งบทใน [`docs/tutorial/th/`](tutorial/00-overview-and-setup.md): Track A (พัฒนาในเครื่องแบบไม่ใช้ Docker), Track B (ห้องแล็บ GNS3 จำลองคลาวด์) และ Track C (VM คลาวด์เครื่องเดียวหรือสแตก AWS แบบ Managed) พร้อมการสร้าง `.env` อัตโนมัติและภารกิจทดสอบทีละคลิก
-- **[🤖 คู่มือการพัฒนาด้วย AI และการกำหนดขอบเขต (`AGENTS.th.md`)](AGENTS.md)** *(หรือฉบับภาษาอังกฤษ [AGENTS.md](AGENTS.md))*:  
+- **[🤖 คู่มือการพัฒนาด้วย AI และการกำหนดขอบเขต (`AGENTS.th.md`)](AGENTS.md)** *(หรือฉบับภาษาอังกฤษ [AGENTS.md](../../AGENTS.md))*:  
   **เอกสารบังคับอ่านสำหรับ AI ทุกตัว**: อธิบายขอบเขตงาน, การทำงานร่วมกันข้ามโฟลเดอร์ (`Rain/`, `Sobree/`, `packages/shared/`), และปราการป้องกันการทำ Mock หลอก
-- **[🚀 คู่มือเริ่มต้นใช้งานด่วน & เตรียมความพร้อมเครื่องมือ (`QUICKSTART.th.md`)](quickstart.md)** *(หรือฉบับภาษาอังกฤษ [QUICKSTART.md](../quickstart.md))*:  
-  รายการเครื่องมือที่ต้องติดตั้ง, การตั้งค่าตัวแปรใน `.env`, แผนผังพอร์ต และการรันระบบครั้งแรก
 
 ---
 

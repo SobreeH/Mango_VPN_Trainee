@@ -1,4 +1,4 @@
-> 🌐 **Language / ภาษา**: [🇬🇧 English](../../tutorial/05-troubleshooting-and-reference.md) | **🇹🇭 ภาษาไทย**
+> 🌐 **Language / ภาษา**: [🇬🇧 English](../../en/tutorial/05-troubleshooting-and-reference.md) | **🇹🇭 ภาษาไทย**
 
 > 🏠 [สารบัญคู่มือ](README.md) › [00 ภาพรวมและการเตรียมระบบ](00-overview-and-setup.md) › [01 Track A](01-track-a-local-dev.md) · [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · [04 การทดสอบ](04-testing-playbook.md) · **05 การแก้ไขปัญหา** · [06 ภาคผนวก](06-appendix-local-docker-smoke-test.md)
 
@@ -127,7 +127,7 @@
 2. ถอด pseudo-ISP ออกจาก Host: `sudo ./deploy/gns3/host-pseudo-isp.sh down` คำสั่งนี้ลบตาราง nftables `mango_pseudo_isp`, ที่อยู่ `203.0.113.1/24` บน `virbr-gns3` และ TAP `mango-inet0`
 3. ลบ `deploy/gns3/.local/` เมื่อไม่ต้องการ lab แล้ว โฟลเดอร์นี้เก็บ key ของ CA ของ lab, รหัสผ่าน admin ที่ seed ไว้, รหัสผ่าน MikroTik admin (`mikrotik_admin_password`) และ WireGuard key
 
-เอกสารอ้างอิง lab ฉบับเต็มอยู่ใน [`deploy/gns3/README.md`](../../deploy/gns3.md)
+เอกสารอ้างอิง lab ฉบับเต็มอยู่ใน [`deploy/gns3/README.md`](../../en/deploy/gns3.md)
 
 ### Track C1 (VM คลาวด์เครื่องเดียว)
 
@@ -143,7 +143,7 @@ docker compose -f deploy/cloud-vm/docker-compose.cloud.yml --env-file .env.cloud
 
 ### Track C2 (สแต็ก AWS แบบ Managed)
 
-ทำตามหัวข้อ [Cleanup and Stack Deletion](../../deploy/aws-managed.md#cleanup-and-stack-deletion) ใน `deploy/aws-managed/README.md` โดยสรุปคือ:
+ทำตามหัวข้อ [Cleanup and Stack Deletion](../../en/deploy/aws-managed.md#cleanup-and-stack-deletion) ใน `deploy/aws-managed/README.md` โดยสรุปคือ:
 
 1. ปรับบริการ API และ portal ให้เหลือ `0`
 2. ลบ image ใน ECR repository `api`, `portal` และ `vpn-daemon` เทมเพลตไม่ได้ตั้งค่า `EmptyOnDelete` CloudFormation จึงลบ repository ที่ยังมี image ไม่ได้
