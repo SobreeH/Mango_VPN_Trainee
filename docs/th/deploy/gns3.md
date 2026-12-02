@@ -43,6 +43,20 @@
 | `staff.internal.mango.lab` | `10.20.0.10` |
 | `client.internal.mango.lab` | `10.30.0.10` |
 
+### Zone web apps
+
+แต่ละ zone target เป็น Nginx container (`mango-gns3-target` สร้างจาก `deploy/gns3/images/target/`) เมื่อเริ่มทำงาน `setup-target-node.sh` จะคัดลอกหน้าของโซนนั้นจาก `test-targets/sites/<zone>/index.html` และเสิร์ฟพร้อม `/health.json` บนพอร์ต 80 และ 443 หน้าเหล่านี้เป็นเว็บแอปภายในที่ใช้ตรวจสอบด้วยสายตาใน Microsoft Edge ผ่าน HTTP
+
+| โซน (`ZONE`) | ชื่อหน้า (title) | URL ภายใน | Address | สีหลักของหน้า | ป้าย | บทบาทที่เข้าได้ |
+|---|---|---|---|---|---|---|
+| `admin` | Admin Infrastructure Console | `http://admin.internal.mango.lab/` | `10.99.0.10` | Rose (`#fb7185`) | `ADMIN ONLY` | ADMIN |
+| `staff` | Staff Internal Workspace | `http://staff.internal.mango.lab/` | `10.20.0.10` | Amber (`#f59e0b`) พร้อมไฮไลต์ Sky (`#38bdf8`) | `ADMIN + STAFF` | ADMIN, STAFF |
+| `client` | Client Shared Portal | `http://client.internal.mango.lab/` | `10.30.0.10` | Emerald (`#34d399`) พร้อมไฮไลต์ Teal (`#2dd4bf`) | `ALL VPN ROLES` | ADMIN, STAFF, CLIENT |
+
+ทุกหน้ามีแบนเนอร์ **Connected via Mango VPN** (ข้อความคงที่ "WireGuard tunnel is active" ไม่ได้แสดง IP), ตัวสลับโซนข้ามโซนบนแถบด้านบน และการ์ด **Live VPN diagnostics** ที่มีช่อง **Tunnel IP** ค่านี้คือ client VPN IP ตามที่ target เห็น Nginx ใส่ลงใน HTML ตั้งแต่แรก และสคริปต์รีเฟรชจาก `/health.json` (`clientVpnIp`) ตอนโหลดหน้าและเมื่อคลิก **Refresh Status** โซนที่ถูกปฏิเสธมีพฤติกรรมต่างกันตามวิธีเข้าถึง:
+- พิมพ์ URL ใน address bar: nftables ทิ้งแพ็กเก็ต เบราว์เซอร์แสดง `ERR_CONNECTION_TIMED_OUT`
+- คลิกจากตัวสลับโซน: การตรวจ `/health.json` ของ target (รอสูงสุด 2.2 วินาที) ล้มเหลว หน้าจึงแสดง overlay **403 — Not Authorized** ที่ระบุว่าโซนนั้นจำกัดให้ **ADMIN only** หรือ **ADMIN and STAFF only** และแจ้งว่าถูกบล็อกโดย Mango VPN zero-trust WireGuard firewall
+
 ### B1: Cloud และ VPC
 
 | Node | Interfaces / address | หน้าที่ |
@@ -122,6 +136,7 @@ Secrets ที่สร้างเก็บใน `deploy/gns3/.local/lab-secre
 - `vpc-router` route กลับไป VPN clients (`10.13.13.0/24`) ผ่าน `172.28.0.2`; B2 route `10.50.0.0/16` กลับผ่าน `172.28.0.2` ด้วย
 - `vpc-internet.sh` เปิด egress เริ่มต้น: B1 เรียก `mango-vpc-internet.sh` บน `cloud-ec2-server`; B2 toggle filter `vpc-internet-egress` บน `aws-igw`
 - `WG_DNS=""` โดยตั้งใจ ใช้ split-tunnel DNS: Agent ไม่ push DNS server ให้ Windows; resolver เดิมของ client ยังคงอยู่ และ route เฉพาะ private zones ผ่าน WireGuard
+- **Blocked traffic เงียบ:** forward chain `inet mango_vpn` ของ gateway มี policy `drop` และทุก peer มี per-peer `drop` แบบชัดเจนหลังกฎตาม role (`Sobree/vpn-daemon/main.go`) การเชื่อมต่อที่ถูกปฏิเสธจึงหมดเวลา (`ERR_CONNECTION_TIMED_OUT` ใน Edge) และ gateway ไม่ส่งหน้าปฏิเสธการเข้าถึง overlay 403 ในหน้า zone เป็นฝั่งเบราว์เซอร์เท่านั้น จะแสดงเมื่อการตรวจของตัวสลับโซนล้มเหลว และไม่ได้มาแทนการทิ้งแพ็กเก็ตของ nftables
 - Lateral isolation: B2 `aws-igw` drop traffic จาก private targets (`172.28.0.0/24`, `10.99.0.0/24`, `10.20.0.0/16`, `10.30.0.0/24`) ไป VPC (`10.50.0.0/16`); B1 `cloud-ec2-server` drop forwarding ไป `203.0.113.0/24` และ `172.29.0.0/24`
 
 ## ไฟล์ใน repository และ generated artifacts
@@ -142,6 +157,15 @@ Secrets ที่สร้างเก็บใน `deploy/gns3/.local/lab-secre
 | `deploy/gns3/.local/b1.env` | B1 `.env`: `WG_SERVER_ENDPOINT=203.0.113.10:51820` และ `WG_DNS=""` |
 | `deploy/gns3/.local/b2-gateway.env` | B2 gateway environment: `DAEMON_LISTEN_ADDR=0.0.0.0:50051`, `DAEMON_SHARED_SECRET`, `WG_PRIVATE_KEY`, `WG_INTERFACE=wg0`, `WG_LISTEN_PORT=51820`, `WG_GATEWAY_CIDR=10.13.13.1/24`; `WG_SERVER_ENDPOINT=203.0.113.20:51820` และ `VPN_DAEMON_URL=http://10.50.1.20:50051` อยู่ใน GNS3 node environment ของ `ecs-api` แทน |
 | `~/GNS3/images/QEMU/` | QEMU base images, cloud disk และ seed ISOs |
+
+## การตรวจสอบ
+
+สำหรับขั้นตอนทีละขั้น ดูบท [Track B: ห้องแล็บ GNS3 จำลองคลาวด์ (B1 และ B2)](../tutorial/02-track-b-gns3-mock-cloud.md) ทั้ง Part B1 และ Part B2 ตรวจตามลำดับดังนี้:
+
+1. Pseudo-ISP ตอบที่ `203.0.113.10`, `.21` และ `.22` (`sudo ./deploy/gns3/host-pseudo-isp.sh status`)
+2. Zone targets เข้าไม่ได้ก่อนมี tunnel
+3. แต่ละ desktop มี WireGuard peer ที่ handshake ล่าสุด (`wg show` บน gateway) และ UDP traffic มาจากที่อยู่ ISP
+4. RBAC matrix ตรงกับ policy ที่ seed ไว้ และ `nft list table inet mango_vpn` บน gateway แสดงกฎชุดเดียวกัน ตรวจด้วยสายตาก่อน: เปิดสาม URL `*.internal.mango.lab` ใน Microsoft Edge (ดู [Zone web apps](#zone-web-apps)) โซนที่ได้สิทธิ์จะแสดงผล โซนที่ถูกปฏิเสธจะหมดเวลาเมื่อพิมพ์ URL และแสดง overlay 403 เมื่อคลิกจากตัวสลับโซน การตรวจ `/health.json` ผ่าน PowerShell เป็นการตรวจอัตโนมัติแบบเลือกทำ
 
 ---
 
