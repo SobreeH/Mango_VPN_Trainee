@@ -19,12 +19,18 @@ const YELLOW = '\x1b[33m';
 const MAGENTA = '\x1b[35m';
 
 console.log(`${BOLD}============================================================${RESET}`);
-console.log(`${BOLD}🥭 MANGO VPN — All-in-One Live Demo Environment${RESET}`);
+console.log(`${BOLD}🥭 MANGO VPN — Demo Frontend Launcher${RESET}`);
 console.log(`${BOLD}============================================================${RESET}`);
+console.log(`  This script starts: mock:agent (127.0.0.1:47821) + 3 role portals`);
 console.log(`  🛡️  ${YELLOW}Admin Portal  : http://localhost:3000${RESET} (Account: admin)`);
 console.log(`  💼  ${CYAN}Staff Portal  : http://localhost:3001${RESET} (Account: somchai_staff)`);
 console.log(`  🌐  ${GREEN}Client Portal : http://localhost:3002${RESET} (Account: wansob_test)`);
-console.log(`  🔌  ${MAGENTA}Windows Agent : http://127.0.0.1:47821${RESET}`);
+console.log(`  🔌  ${MAGENTA}Windows Agent : http://127.0.0.1:47821${RESET} (mock:agent)`);
+console.log(`${BOLD}------------------------------------------------------------${RESET}`);
+console.log(`  ⚠️  Must still run in SEPARATE terminals (not started by this script):`);
+console.log(`     npm run db:start    # PostgreSQL`);
+console.log(`     npm run mock:daemon # VPN daemon mock (127.0.0.1:50051)`);
+console.log(`     npm run dev:api     # Control Plane API (:4000)`);
 console.log(`${BOLD}============================================================${RESET}`);
 console.log(`  กด ${BOLD}Ctrl + C${RESET} เพื่อปิดระบบทดสอบทั้งหมดพร้อมกัน\n`);
 
