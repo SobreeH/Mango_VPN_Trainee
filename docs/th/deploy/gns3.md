@@ -10,7 +10,7 @@
 
 | ขอบเขต | รายการ |
 |---|---|
-| **อยู่ในโปรเจกต์ GNS3** | MikroTik CHR routers (`isp-a-router`, `isp-b-router`, `vpc-router`), Ethernet switches (`internet-sw`, `isp-a-sw`, `isp-b-sw`), linked-clone Windows VMs (`admin-win11`, `client-win11`, `staff-win10`), zone target nodes (`target-admin`, `target-staff`, `target-client`) และฐานข้อมูล (`mango-gns3-postgres`) พร้อม users, TOTP enrollments และ policies ทั้งหมด |
+| **อยู่ในโปรเจกต์ GNS3** | MikroTik CHR routers (`isp-a-router`, `isp-b-router`, `vpc-router`), Ethernet switches (`internet-sw`, `isp-a-sw`, `isp-b-sw`), linked-clone Windows VMs (`admin-win11`, `customer-win11`, `staff-win10`), zone target nodes (`target-admin`, `target-staff`, `target-customer`) และฐานข้อมูล (`mango-gns3-postgres`) พร้อม users, TOTP enrollments และ policies ทั้งหมด |
 | **ใช้ร่วมกันบน Linux host** | bridge `virbr-gns3` (`203.0.113.1/24`), TAP `mango-inet0`, `mango_pseudo_isp` nftables NAT จาก `deploy/gns3/host-pseudo-isp.sh`, IP plan `203.0.113.0/24` (provisioner ปิดโปรเจกต์ `Mango-VPN-*` อื่นก่อน provisioning), artifacts ใน `deploy/gns3/.local/` และ QEMU base images/seed ISO ใน `~/GNS3/images/QEMU/` |
 
 ## โทโพโลยี, interfaces และ address plan
@@ -23,17 +23,17 @@
 | `internet-sw` | `203.0.113.0/24` | Public segment ของ lab |
 | `oob-nat` | GNS3 NAT | Out-of-band management สำหรับ cloud VM |
 | `isp-a-router` | `ether1` `203.0.113.21`; `ether2` `192.168.10.1/24` | DHCP `192.168.10.50-150`, NAT, forward filter และ static DNS; config `mikrotik/isp-a.rsc` |
-| `isp-a-sw` | L2 switch | ต่อ `isp-a-router`, `admin-win11`, `client-win11` |
+| `isp-a-sw` | L2 switch | ต่อ `isp-a-router`, `admin-win11`, `customer-win11` |
 | `isp-b-router` | `ether1` `203.0.113.22`; `ether2` `192.168.20.1/24` | DHCP `192.168.20.50-150`, NAT, forward filter และ static DNS; config `mikrotik/isp-b.rsc` |
 | `isp-b-sw` | L2 switch | ต่อ `isp-b-router`, `staff-win10` |
 | `admin-win11` | DHCP จาก `192.168.10.0/24` | Windows 11 `tiny11-lite`, role ADMIN, external endpoint |
-| `client-win11` | DHCP จาก `192.168.10.0/24` | Windows 11 `tiny11-lite`, role CLIENT, external endpoint บน switch และ NAT เดียวกับ `admin-win11` |
+| `customer-win11` | DHCP จาก `192.168.10.0/24` | Windows 11 `tiny11-lite`, role CUSTOMER, external endpoint บน switch และ NAT เดียวกับ `admin-win11` |
 | `staff-win10` | DHCP จาก `192.168.20.0/24` | Windows 10 Edu/Pro, role STAFF |
 | `cloud-ec2-server` | QEMU template `Mango Cloud EC2 Server`; `eth0` `203.0.113.10`; `eth1` `172.28.0.2/24`; `eth2` DHCP ผ่าน `oob-nat` | Docker Compose network `172.29.0.0/24`; containers `mango-gns3-caddy`, `mango-gns3-portal`, `mango-gns3-api`, `mango-gns3-postgres`, `mango-gns3-vpn-gateway` (`172.29.0.10`) |
 | `vpc-router` | `ether1` `172.28.0.1/24`; `ether2` `10.99.0.1/24`; `ether3` `10.20.0.1/16`; `ether4` `10.30.0.1/24` | `mikrotik/vpc.rsc`; routes VPN client return path through `172.28.0.2` |
 | `target-admin` | `10.99.0.10/24` | Admin zone (`ZONE=admin`) |
 | `target-staff` | `10.20.0.10/16` | Staff zone (`ZONE=staff`) |
-| `target-client` | `10.30.0.10/24` | Client zone (`ZONE=client`) |
+| `target-customer` | `10.30.0.10/24` | Customer zone (`ZONE=customer`) |
 
 ทั้ง `isp-a-router` และ `isp-b-router` resolve ชื่อเหล่านี้สำหรับ clients:
 
@@ -42,7 +42,7 @@
 | `vpn.mango.lab` | `203.0.113.10` |
 | `admin.internal.mango.lab` | `10.99.0.10` |
 | `staff.internal.mango.lab` | `10.20.0.10` |
-| `client.internal.mango.lab` | `10.30.0.10` |
+| `customer.internal.mango.lab` | `10.30.0.10` |
 
 ### Zone web apps
 
@@ -54,7 +54,7 @@
 |---|---|---|---|---|---|---|
 | `admin` | Admin Infrastructure Console | `http://admin.internal.mango.lab/` | `10.99.0.10` | Rose (`#fb7185`) | `ADMIN ONLY` | ADMIN |
 | `staff` | Staff Internal Workspace | `http://staff.internal.mango.lab/` | `10.20.0.10` | Amber (`#f59e0b`) พร้อมไฮไลต์ Sky (`#38bdf8`) | `ADMIN + STAFF` | ADMIN, STAFF |
-| `client` | Client Shared Portal | `http://client.internal.mango.lab/` | `10.30.0.10` | Emerald (`#34d399`) พร้อมไฮไลต์ Teal (`#2dd4bf`) | `ALL VPN ROLES` | ADMIN, STAFF, CLIENT |
+| `customer` | Customer Shared Portal | `http://customer.internal.mango.lab/` | `10.30.0.10` | Emerald (`#34d399`) พร้อมไฮไลต์ Teal (`#2dd4bf`) | `ALL VPN ROLES` | ADMIN, STAFF, CUSTOMER |
 
 ทุกหน้ามีแบนเนอร์ **Connected via Mango VPN** (ข้อความคงที่ "WireGuard tunnel is active" ไม่ได้แสดง IP), ตัวสลับโซนข้ามโซนบนแถบด้านบน และการ์ด **Live VPN diagnostics** ที่มีช่อง **Tunnel IP** ค่านี้คือ client VPN IP ตามที่ target เห็น Nginx ใส่ลงใน HTML ตั้งแต่แรก และสคริปต์รีเฟรชจาก `/health.json` (`clientVpnIp`) ตอนโหลดหน้าและเมื่อคลิก **Refresh Status** โซนที่ถูกปฏิเสธมีพฤติกรรมต่างกันตามวิธีเข้าถึง:
 - พิมพ์ URL ใน address bar: nftables ทิ้งแพ็กเก็ต เบราว์เซอร์แสดง `ERR_CONNECTION_TIMED_OUT`
@@ -118,7 +118,7 @@ Secrets ที่สร้างเก็บใน `deploy/gns3/.local/lab-secre
 |---|---|
 | `deploy/gns3/docker-compose.gns3.yml` | Compose stack บน `cloud-ec2-server` |
 | `deploy/gns3/Caddyfile.gns3` | TLS บน `vpn.mango.lab`, API/health routing, Portal, `/downloads/` และ `/lab-setup/` |
-| `deploy/gns3/setup-target-node.sh` | ตั้ง zone target (`admin`, `staff`, `client`) และ `/health.json` |
+| `deploy/gns3/setup-target-node.sh` | ตั้ง zone target (`admin`, `staff`, `customer`) และ `/health.json` |
 | `deploy/gns3/mikrotik/*.rsc` | RouterOS configs: `isp-a.rsc`, `isp-b.rsc`, `vpc.rsc` |
 | `deploy/gns3/images/*` | Docker build context สำหรับ target |
 | `deploy/gns3/.local/lab-ca.crt` / `lab-ca.key` | Lab Root CA; key เป็นความลับ |

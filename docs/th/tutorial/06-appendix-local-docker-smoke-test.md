@@ -93,7 +93,7 @@ npm run db:seed
 unset SEED_ADMIN_PASSWORD
 ```
 
-**สิ่งที่ควรเห็น:** Gateway กลับมาเป็น `healthy`; การ generate และ migrate ของ Prisma เสร็จสิ้น; การ Seed รายงาน `Seeded roles [ADMIN, STAFF, CLIENT] and ADMIN user "admin".` รหัสผ่านต้องยาวอย่างน้อย 12 ตัวอักษร
+**สิ่งที่ควรเห็น:** Gateway กลับมาเป็น `healthy`; การ generate และ migrate ของ Prisma เสร็จสิ้น; การ Seed รายงาน `Seeded roles [ADMIN, STAFF, CUSTOMER] and ADMIN user "admin".` รหัสผ่านต้องยาวอย่างน้อย 12 ตัวอักษร
 
 ### 1.2 รัน API และ Portal บน Host
 
@@ -128,7 +128,7 @@ Portal เรียก `127.0.0.1:47821` ดังนั้น Agent ต้อ�
    npm run db:seed:test-targets
    ```
 
-   **สิ่งที่ควรเห็น:** `Seeded 12 Track B VPN policies.` ตัว Seeder จะ upsert ตามบทบาทและชื่อ; มันอัปเดตแถวของ Mission 3 ที่ชื่อ `Allow Internal Web` (STAFF) และ `Block Admin Subnet` (CLIENT) แทนที่จะสร้างซ้ำ และตั้ง `Allow Internal Web` เป็น priority `101`
+   **สิ่งที่ควรเห็น:** `Seeded 12 Track B VPN policies.` ตัว Seeder จะ upsert ตามบทบาทและชื่อ; มันอัปเดตแถวของ Mission 3 ที่ชื่อ `Allow Internal Web` (STAFF) และ `Block Admin Subnet` (CUSTOMER) แทนที่จะสร้างซ้ำ และตั้ง `Allow Internal Web` เป็น priority `101`
 
 2. เริ่ม test stack:
 
@@ -136,11 +136,11 @@ Portal เรียก `127.0.0.1:47821` ดังนั้น Agent ต้อ�
    npm run docker:test-targets:up
    ```
 
-   คำสั่งนี้รัน `docker compose -f docker-compose.yml -f docker-compose.test-targets.yml` พร้อม `postgres vpn-gateway target-routes target-admin target-staff target-client test-harness` ให้รันอีกครั้งหลังรีสตาร์ต `vpn-gateway` เพราะ `target-routes` รันเพียงครั้งเดียว (`restart: "no"`)
+   คำสั่งนี้รัน `docker compose -f docker-compose.yml -f docker-compose.test-targets.yml` พร้อม `postgres vpn-gateway target-routes target-admin target-staff target-customer test-harness` ให้รันอีกครั้งหลังรีสตาร์ต `vpn-gateway` เพราะ `target-routes` รันเพียงครั้งเดียว (`restart: "no"`)
 
 3. ตรวจสอบว่า `AGENT_ALLOWED_ORIGINS` ของ Agent รวม origin ของ harness (`http://localhost:3090,http://127.0.0.1:3090`) หากคุณเปลี่ยน allowlist ให้รีสตาร์ต Agent
 
-4. เปิด `http://localhost:3090` และใช้หน้าสำหรับบทบาทที่คุณกำลังทดสอบ (`/admin.html`, `/staff.html` หรือ `/client.html`) harness ถูกเผยแพร่เฉพาะบน `127.0.0.1:${TEST_HARNESS_PORT:-3090}`
+4. เปิด `http://localhost:3090` และใช้หน้าสำหรับบทบาทที่คุณกำลังทดสอบ (`/admin.html`, `/staff.html` หรือ `/customer.html`) harness ถูกเผยแพร่เฉพาะบน `127.0.0.1:${TEST_HARNESS_PORT:-3090}`
 
    ป้อน URL ของ Agent (ค่าเริ่มต้น `http://127.0.0.1:47821`) วางโทเคนจับคู่ คลิก **Save** แล้วคลิก **Check /health** และ **Get /status**
 
@@ -148,11 +148,11 @@ Portal เรียก `127.0.0.1:47821` ดังนั้น Agent ต้อ�
 
 **ตารางการเข้าถึงที่คาดหวัง:**
 
-| บทบาทที่เชื่อมต่อ | `10.99.0.10` (admin) | `10.20.0.10` (staff) | `10.30.0.10` (client) |
+| บทบาทที่เชื่อมต่อ | `10.99.0.10` (admin) | `10.20.0.10` (staff) | `10.30.0.10` (customer) |
 | --- | --- | --- | --- |
 | ADMIN | ALLOW | ALLOW | ALLOW |
 | STAFF | DENY | ALLOW | ALLOW |
-| CLIENT | DENY | DENY | ALLOW |
+| CUSTOMER | DENY | DENY | ALLOW |
 
 **การตรวจสอบ HTTPS ด้วยมือ:** harness ทดสอบเฉพาะ HTTP หากต้องการตรวจสอบ HTTPS ให้เชื่อมต่ออุโมงค์แล้วรัน:
 

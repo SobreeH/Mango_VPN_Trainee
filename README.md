@@ -6,7 +6,7 @@
 
 **MANGO VPN** is a Zero-Trust Role-Based WireGuard Remote Access & Policy Management System. Users never handle manual `.conf` files:
 
-- **Web Portal** (`Rain/portal`): sign-in with a password and TOTP MFA, role-based dashboards (`ADMIN`, `STAFF`, `CLIENT`), and the Connect VPN UI.
+- **Web Portal** (`Rain/portal`): sign-in with a password and TOTP MFA, role-based dashboards (`ADMIN`, `STAFF`, `CUSTOMER`), and the Connect VPN UI.
 - **Control Plane API** (`Sobree/api`, port `:4000`): authentication, rotating JWT sessions, one-time connect tickets, and VPN address allocation (IPAM).
 - **Admin CRUD** (`Rain/admin`): management of users, devices, sessions, policies, audit logs, and agent versions.
 - **Client Agent** (`Sobree/agent-windows`): generates a Curve25519 keypair in memory and brings up the WireGuard tunnel on Windows (`wireguard.exe`) or Linux (`wg-quick`).
@@ -27,7 +27,7 @@
 
 **MANGO VPN** คือระบบจัดการสิทธิ์และนโยบายการเชื่อมต่อ WireGuard ระยะไกลตามบทบาท บนแนวคิด Zero-Trust ผู้ใช้ไม่ต้องจัดการไฟล์ `.conf` เอง:
 
-- **Web Portal** (`Rain/portal`): ล็อกอินด้วยรหัสผ่านและ TOTP MFA, แดชบอร์ดตามบทบาท (`ADMIN`, `STAFF`, `CLIENT`) และหน้า Connect VPN
+- **Web Portal** (`Rain/portal`): ล็อกอินด้วยรหัสผ่านและ TOTP MFA, แดชบอร์ดตามบทบาท (`ADMIN`, `STAFF`, `CUSTOMER`) และหน้า Connect VPN
 - **Control Plane API** (`Sobree/api`, พอร์ต `:4000`): การยืนยันตัวตน, JWT Session แบบหมุนเวียน, ตั๋วเชื่อมต่อแบบใช้ครั้งเดียว และการจัดสรร IP ของ VPN (IPAM)
 - **Admin CRUD** (`Rain/admin`): จัดการผู้ใช้, อุปกรณ์, เซสชัน, นโยบาย, Audit Logs และเวอร์ชันของ Agent
 - **Client Agent** (`Sobree/agent-windows`): สร้างคู่กุญแจ Curve25519 ในหน่วยความจำ และเปิดอุโมงค์ WireGuard บน Windows (`wireguard.exe`) หรือ Linux (`wg-quick`)

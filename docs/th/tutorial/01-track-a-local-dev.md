@@ -87,9 +87,9 @@ npm run db:seed
 unset SEED_ADMIN_PASSWORD
 ```
 
-คำสั่ง seed จะสร้างหรืออัปเดตบทบาท `ADMIN`, `STAFF` และ `CLIENT` พร้อมผู้ใช้ ADMIN เริ่มต้น หากต้องการใช้อีเมลสำหรับล็อกอินอื่น ให้ตั้งค่า `SEED_ADMIN_EMAIL` ในลักษณะเดียวกันก่อนรัน seed มิฉะนั้นอีเมลจะเป็น `admin@mangovpn.local`
+คำสั่ง seed จะสร้างหรืออัปเดตบทบาท `ADMIN`, `STAFF` และ `CUSTOMER` พร้อมผู้ใช้ ADMIN เริ่มต้น หากต้องการใช้อีเมลสำหรับล็อกอินอื่น ให้ตั้งค่า `SEED_ADMIN_EMAIL` ในลักษณะเดียวกันก่อนรัน seed มิฉะนั้นอีเมลจะเป็น `admin@mangovpn.local`
 
-**สิ่งที่ควรเห็น:** ข้อความคล้ายกับ `Seeded roles [ADMIN, STAFF, CLIENT] and ADMIN user "admin".` และ prompt กลับมาหลังจากลบตัวแปรรหัสผ่านแล้ว
+**สิ่งที่ควรเห็น:** ข้อความคล้ายกับ `Seeded roles [ADMIN, STAFF, CUSTOMER] and ADMIN user "admin".` และ prompt กลับมาหลังจากลบตัวแปรรหัสผ่านแล้ว
 
 ---
 
@@ -129,11 +129,11 @@ npm run dev:api
 npm run dev:portal
 ```
 
-**สิ่งที่ควรเห็น:** Vite แสดง `http://localhost:3000/` ให้เปิดที่อยู่นั้นในเบราว์เซอร์ ทุกบทบาท (`ADMIN`, `STAFF`, `CLIENT`) ล็อกอินผ่าน URL พอร์ทัลเดียวกันนี้
+**สิ่งที่ควรเห็น:** Vite แสดง `http://localhost:3000/` ให้เปิดที่อยู่นั้นในเบราว์เซอร์ ทุกบทบาท (`ADMIN`, `STAFF`, `CUSTOMER`) ล็อกอินผ่าน URL พอร์ทัลเดียวกันนี้
 
 ### ทางลัด: `npm run dev:demo`
 
-`npm run dev:demo` เริ่ม mock agent และพอร์ทัลแยกตามบทบาทอีกสามพอร์ต ได้แก่ Admin ที่ `:3000`, Staff ที่ `:3001` (`somchai_staff`) และ Client ที่ `:3002` (`wansob_test`) ส่วน `npm run dev:portal:all` เริ่มพอร์ทัลสามตัวเดียวกันโดยไม่มี agent ทั้งสองคำสั่งไม่ได้เริ่ม API หรือ Gateway daemon ให้รัน `npm run db:start`, `npm run mock:daemon` และ `npm run dev:api` ควบคู่กันไป
+`npm run dev:demo` เริ่ม mock agent และพอร์ทัลแยกตามบทบาทอีกสามพอร์ต ได้แก่ Admin ที่ `:3000`, Staff ที่ `:3001` (`somchai_staff`) และ Customer ที่ `:3002` (`wansob_test`) ส่วน `npm run dev:portal:all` เริ่มพอร์ทัลสามตัวเดียวกันโดยไม่มี agent ทั้งสองคำสั่งไม่ได้เริ่ม API หรือ Gateway daemon ให้รัน `npm run db:start`, `npm run mock:daemon` และ `npm run dev:api` ควบคู่กันไป
 
 ---
 

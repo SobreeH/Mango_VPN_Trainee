@@ -6,7 +6,7 @@
 
 # 🌩️ Track B: ห้องแล็บ GNS3 จำลองคลาวด์
 
-Track B พิสูจน์เส้นทาง Zero-Trust แบบครบวงจรด้วย WireGuard และ `nftables` ใน **โปรเจกต์ GNS3 เดียว** ชื่อ `Mango-VPN-TrackB` แล็บจำลอง ISP สองราย, Windows client desktop สามเครื่อง และคลาวด์หนึ่งแห่ง ใช้ของจริงในจุดที่สำคัญ: อุโมงค์ WireGuard จริง, นโยบาย `nftables` ตามบทบาทจริง และ Windows Agent ตัวจริงที่ติดตั้งแบบเดียวกับที่ผู้ใช้ติดตั้ง แล็บนี้เป็น proof of concept แบบเรียบง่าย ไม่มี vendor firewall simulator และไม่มี monitoring stack มี desktop สามเครื่องที่ครอบคลุมทุกบทบาท: ADMIN หนึ่ง, STAFF หนึ่ง และ CLIENT หนึ่ง ล้วนเป็น Windows
+Track B พิสูจน์เส้นทาง Zero-Trust แบบครบวงจรด้วย WireGuard และ `nftables` ใน **โปรเจกต์ GNS3 เดียว** ชื่อ `Mango-VPN-TrackB` แล็บจำลอง ISP สองราย, Windows client desktop สามเครื่อง และคลาวด์หนึ่งแห่ง ใช้ของจริงในจุดที่สำคัญ: อุโมงค์ WireGuard จริง, นโยบาย `nftables` ตามบทบาทจริง และ Windows Agent ตัวจริงที่ติดตั้งแบบเดียวกับที่ผู้ใช้ติดตั้ง แล็บนี้เป็น proof of concept แบบเรียบง่าย ไม่มี vendor firewall simulator และไม่มี monitoring stack มี desktop สามเครื่องที่ครอบคลุมทุกบทบาท: ADMIN หนึ่ง, STAFF หนึ่ง และ customer (บทบาท `CUSTOMER`) หนึ่ง ล้วนเป็น Windows
 
 คลาวด์คือ Linux VM แบบ EC2 เครื่องเดียวชื่อ `cloud-ec2-server` รัน control plane ทั้งหมดด้วย Docker Compose: Postgres, WireGuard gateway, API, portal และ Caddy
 
@@ -19,10 +19,10 @@ Track B พิสูจน์เส้นทาง Zero-Trust แบบครบ
 | ก่อนมี tunnel โซน private เข้าไม่ถึงจาก client desktop | ขั้นตอน 1.4 การแยกโซนก่อนต่อ VPN |
 | Windows client จาก ISP ใดก็ได้ สามารถติดตั้ง Agent, จับคู่จาก Portal และได้อุโมงค์ WireGuard จริง | ขั้นตอน 1.6 เชื่อมต่อจาก desktop ทั้งสามเครื่อง |
 | Gateway บังคับนโยบายตามบทบาทด้วย nftables แต่ละบทบาทจึงเข้าถึงเฉพาะโซนของตน | ขั้นตอน 1.7 ตาราง RBAC |
-| นโยบายเดียวกันยังคงถูกต้องสำหรับ desktop สองเครื่องที่ใช้ switch ISP ตัวเดียวกันและ NAT address เดียวกัน เพราะความน่าเชื่อถือมาจาก WireGuard peer key และบทบาทใน nftables ไม่ใช่ตำแหน่งบนเครือข่าย | ขั้นตอน 1.6 และ 1.7 ที่ `admin-win11` และ `client-win11` |
+| นโยบายเดียวกันยังคงถูกต้องสำหรับ desktop สองเครื่องที่ใช้ switch ISP ตัวเดียวกันและ NAT address เดียวกัน เพราะความน่าเชื่อถือมาจาก WireGuard peer key และบทบาทใน nftables ไม่ใช่ตำแหน่งบนเครือข่าย | ขั้นตอน 1.6 และ 1.7 ที่ `admin-win11` และ `customer-win11` |
 | control plane ทั้งหมดรันครบวงจรบน Linux server เครื่องเดียว | ขั้นตอน 1.3 ตรวจ cloud stack |
 
-> **ตำแหน่งบนเครือข่ายไม่ได้ให้ความน่าเชื่อถือ** `admin-win11` (ADMIN) และ `client-win11` (CLIENT) อยู่บน switch ISP-A ตัวเดียวกัน (`isp-a-sw`, `192.168.10.0/24`) และออกสู่แล็บผ่าน NAT address เดียวกันคือ `203.0.113.21` แล็บถือว่าทั้งคู่เป็น external endpoint ที่ไม่น่าเชื่อถือ สิ่งที่แยกสองเครื่องนี้ออกจากกันไม่ใช่ตำแหน่งบนเครือข่าย แต่เป็น WireGuard peer key ที่แต่ละเครื่องยื่นให้ และนโยบาย `nftables` ตามบทบาทที่ gateway ติดตั้งให้ peer นั้น `admin-win11` เป็น remote ADMIN desktop ซึ่งต่างจาก `target-admin` (เป้าหมายเว็บโซน admin ที่ `10.99.0.10`) และต่างจาก portal control plane ที่รันบน `cloud-ec2-server`
+> **ตำแหน่งบนเครือข่ายไม่ได้ให้ความน่าเชื่อถือ** `admin-win11` (ADMIN) และ `customer-win11` (CUSTOMER) อยู่บน switch ISP-A ตัวเดียวกัน (`isp-a-sw`, `192.168.10.0/24`) และออกสู่แล็บผ่าน NAT address เดียวกันคือ `203.0.113.21` แล็บถือว่าทั้งคู่เป็น external endpoint ที่ไม่น่าเชื่อถือ สิ่งที่แยกสองเครื่องนี้ออกจากกันไม่ใช่ตำแหน่งบนเครือข่าย แต่เป็น WireGuard peer key ที่แต่ละเครื่องยื่นให้ และนโยบาย `nftables` ตามบทบาทที่ gateway ติดตั้งให้ peer นั้น `admin-win11` เป็น remote ADMIN desktop ซึ่งต่างจาก `target-admin` (เป้าหมายเว็บโซน admin ที่ `10.99.0.10`) และต่างจาก portal control plane ที่รันบน `cloud-ec2-server`
 
 ## 2. ภาพรวมของแล็บในพริบตา
 
@@ -53,12 +53,12 @@ Track B พิสูจน์เส้นทาง Zero-Trust แบบครบ
 |---|---|---|---|---|---|---|
 | `admin` | Admin Infrastructure Console | `http://admin.internal.mango.lab/` | `10.99.0.10` | โทนชมพู Rose (`#fb7185`) บนพื้นหลังมืด | `ADMIN ONLY` | ADMIN เท่านั้น |
 | `staff` | Staff Internal Workspace | `http://staff.internal.mango.lab/` | `10.20.0.10` | โทนเหลืองอำพัน Amber (`#f59e0b`) พร้อมไฮไลต์ Sky (`#38bdf8`) | `ADMIN + STAFF` | ADMIN และ STAFF |
-| `client` | Client Shared Portal | `http://client.internal.mango.lab/` | `10.30.0.10` | โทนเขียวมรกต Emerald (`#34d399`) พร้อมไฮไลต์ Teal (`#2dd4bf`) | `ALL VPN ROLES` | ADMIN, STAFF และ CLIENT |
+| `customer` | Customer Shared Portal | `http://customer.internal.mango.lab/` | `10.30.0.10` | โทนเขียวมรกต Emerald (`#34d399`) พร้อมไฮไลต์ Teal (`#2dd4bf`) | `ALL VPN ROLES` | ADMIN, STAFF และ CUSTOMER |
 
 URL แบบ IP โดยตรง เช่น `http://10.99.0.10/` ให้ผลเหมือนกัน ทุกหน้ามีองค์ประกอบดังนี้:
 
 - แบนเนอร์ **Connected via Mango VPN** ในส่วน hero ข้อความคงที่คือ "WireGuard tunnel is active" แบนเนอร์นี้ไม่ได้แสดง IP
-- **ตัวสลับโซนข้ามโซน** บนแถบด้านบน มีปุ่ม Admin, Staff, Client พร้อม IP ของแต่ละโซน โซนปัจจุบันจะถูกไฮไลต์
+- **ตัวสลับโซนข้ามโซน** บนแถบด้านบน มีปุ่ม Admin, Staff, Customer พร้อม IP ของแต่ละโซน โซนปัจจุบันจะถูกไฮไลต์
 - การ์ด **Live VPN diagnostics** มีช่อง **Tunnel IP** แสดง client VPN IP ตามที่ target เห็น ซึ่งก็คือ WireGuard tunnel address ของคุณ (`10.13.13.x`) Nginx ใส่ค่านี้ลงใน HTML ตั้งแต่แรก และสคริปต์รีเฟรชจาก `/health.json` (`clientVpnIp`) ตอนโหลดหน้า และเมื่อคลิก **Refresh Status** การ์ดนี้ยังแสดง Scheme, Port และ Timestamp
 
 เบราว์เซอร์แสดงผลได้สามสถานะ:
@@ -148,7 +148,7 @@ CHR Free จำกัดความเร็วที่ 1 Mbps ต่อ inter
 
 ### 0.5 นำเข้า Windows 11 และ Windows 10 templates
 
-ใน **Edit → Preferences → QEMU VMs → New** สร้าง templates และเปิด linked clone ทั้งคู่ Provisioner จับคู่ `admin-win11` และ `client-win11` จากชื่อ QEMU template หรือ `hda_disk_image` ที่มี `tiny11`; ใช้ `--win11-template "<exact name>"` เมื่อต้องการระบุเอง ส่วน `staff-win10` ค้นชื่อที่มี `win10` หรือ `windows 10`; ใช้ `--win10-template "<exact name>"` หากจำเป็น
+ใน **Edit → Preferences → QEMU VMs → New** สร้าง templates และเปิด linked clone ทั้งคู่ Provisioner จับคู่ `admin-win11` และ `customer-win11` จากชื่อ QEMU template หรือ `hda_disk_image` ที่มี `tiny11`; ใช้ `--win11-template "<exact name>"` เมื่อต้องการระบุเอง ส่วน `staff-win10` ค้นชื่อที่มี `win10` หรือ `windows 10`; ใช้ `--win10-template "<exact name>"` หากจำเป็น
 
 - **Windows 11**: Name `tiny11-lite (Windows 11)`, Category `Guests`, RAM `4096 MB`, vCPU `4` (อย่างน้อย 2), Console `vnc`, disk `golden-tiny11-lite.qcow2` (VirtIO หรือ SATA ตามที่สร้าง), adapters `2` ชนิด `virtio-net-pci` (adapter 0 ต่อ `isp-a-sw`), options `-machine q35 -cpu host,hv_relaxed,hv_vapic,hv_spinlocks=0x1fff,hv_vpindex,hv_runtime,hv_synic,hv_stimer,hv_time -vga virtio`
 - **Windows 10**: Name `Windows 10 Edu/Pro (Ready VM)`, Category `Guests`, RAM `4096 MB`, vCPU `2`, Console `vnc`, disk `golden-win10-edu.qcow2` (q35 + UEFI + TPM, มี VirtIO guest tools), adapters `2` ชนิด `virtio-net-pci` (adapter 0 ต่อ `isp-b-sw`), options `-machine q35 -vga virtio`
@@ -214,7 +214,7 @@ flowchart LR
     internet_sw --- isp_a["isp-a-router: ether1 203.0.113.21, ether2 192.168.10.1/24"]
     isp_a --- isp_a_sw["isp-a-sw"]
     isp_a_sw --- admin["admin-win11"]
-    isp_a_sw --- client["client-win11"]
+    isp_a_sw --- client["customer-win11"]
     internet_sw --- isp_b["isp-b-router: ether1 203.0.113.22, ether2 192.168.20.1/24"]
     isp_b --- isp_b_sw["isp-b-sw"]
     isp_b_sw --- staff["staff-win10"]
@@ -224,7 +224,7 @@ flowchart LR
     server --- vpc_router["vpc-router: ether1 172.28.0.1/24, ether2 10.99.0.1/24, ether3 10.20.0.1/16, ether4 10.30.0.1/24"]
     vpc_router --- target_admin["target-admin: 10.99.0.10"]
     vpc_router --- target_staff["target-staff: 10.20.0.10"]
-    vpc_router --- target_client["target-client: 10.30.0.10"]
+    vpc_router --- target_client["target-customer: 10.30.0.10"]
 ```
 
 ### 1.1 Provision และเริ่มโปรเจกต์
@@ -267,7 +267,7 @@ Host status ควรแสดง ping `203.0.113.10`, `203.0.113.21`, `203.0.11
 
 ### 1.4 ตรวจการแยกโซนก่อนต่อ VPN
 
-เปิด VNC console ของ `client-win11` ใน GNS3 แล้วรัน PowerShell ก่อนเชื่อม Agent:
+เปิด VNC console ของ `customer-win11` ใน GNS3 แล้วรัน PowerShell ก่อนเชื่อม Agent:
 
 ```powershell
 Test-NetConnection 10.99.0.10 -Port 80
@@ -277,7 +277,7 @@ Test-NetConnection 10.30.0.10 -Port 80
 
 ทั้งสามรายการควรได้ `TcpTestSucceeded : False` เพราะ ISP routers ปิดกั้น private RFC1918 destinations ไปทาง WAN ก่อนมี tunnel
 
-จากนั้นเปิด URL ทั้งสามใน Microsoft Edge: `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/` และ `http://client.internal.mango.lab/` ก่อนมี tunnel แต่ละ URL ควรหมดเวลาพร้อม `ERR_CONNECTION_TIMED_OUT`
+จากนั้นเปิด URL ทั้งสามใน Microsoft Edge: `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/` และ `http://customer.internal.mango.lab/` ก่อนมี tunnel แต่ละ URL ควรหมดเวลาพร้อม `ERR_CONNECTION_TIMED_OUT`
 
 ### 1.5 Onboard `admin-win11`, enroll TOTP และสร้างผู้ใช้
 
@@ -293,18 +293,18 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 รัน installer GUI, ยอมรับ `C:\Program Files\MangoVPN`, ใส่ `https://vpn.mango.lab` ในหน้า **API URL** แล้วติดตั้งให้เสร็จ (ทางเลือก: `.\setup-windows.ps1 -InstallAgent` ติดตั้งแบบเงียบ `/S` โดยข้ามหน้า API URL และใช้ one-click `/pair` origin approval) ตรวจ tray เป็น `MANGO VPN v<version> - Disconnected` แล้วใน Portal → **VPN Connect** เลือก **Pair Agent (One Click)** → **Approve** → **Connect VPN** ควรเห็น `Connected: 10.13.13.2 (WireGuard)` และ tunnel `mango0`
 
-ในฐานข้อมูลให้สร้างผู้ใช้เพิ่มในแท็บ **Users** (seed สร้างเฉพาะ `admin`): `staff01` / `staff01@mangovpn.local` / `STAFF` และ `client01` / `client01@mangovpn.local` / `CLIENT` โดยกำหนดรหัสผ่านที่แข็งแรงอย่างน้อย 12 ตัวอักษร เก็บไว้เป็นความลับ
+ในฐานข้อมูลให้สร้างผู้ใช้เพิ่มในแท็บ **Users** (seed สร้างเฉพาะ `admin`): `staff01` / `staff01@mangovpn.local` / `STAFF` และ `customer01` / `customer01@mangovpn.local` / `CUSTOMER` (บทบาท customer) โดยกำหนดรหัสผ่านที่แข็งแรงอย่างน้อย 12 ตัวอักษร เก็บไว้เป็นความลับ
 
-### 1.6 Onboard `staff-win10` และ `client-win11`
+### 1.6 Onboard `staff-win10` และ `customer-win11`
 
 แต่ละ VM เป็น linked clone ที่มี OS disk แยกจากเครื่องอื่น ทำ onboarding ทั้งหมดกับทั้งสองเครื่อง:
 
 - **`staff-win10`** (ISP-B, `192.168.20.x`): PowerShell as Administrator รันคำสั่งติดตั้ง CA ด้านบน → Edge เปิด `https://vpn.mango.lab` → ลงชื่อเป็น `staff01` และ enroll TOTP → ติดตั้ง `mango-agent-setup-<version>.exe` โดยตั้ง API URL เป็น `https://vpn.mango.lab` → **Pair Agent (One Click)** → **Approve** → **Connect VPN**
-- **`client-win11`** (ISP-A, `192.168.10.x`): ติดตั้ง CA ด้วย PowerShell as Administrator → Edge เปิด `https://vpn.mango.lab` → ลงชื่อเป็น `client01` และ enroll TOTP → ติดตั้ง installer เดียวกันโดยตั้ง API URL เป็น `https://vpn.mango.lab` → **Pair Agent (One Click)** → **Approve** → **Connect VPN**
+- **`customer-win11`** (ISP-A, `192.168.10.x`): ติดตั้ง CA ด้วย PowerShell as Administrator → Edge เปิด `https://vpn.mango.lab` → ลงชื่อเป็น `customer01` และ enroll TOTP → ติดตั้ง installer เดียวกันโดยตั้ง API URL เป็น `https://vpn.mango.lab` → **Pair Agent (One Click)** → **Approve** → **Connect VPN**
 
 จุดตรวจสอบ: tray ของทั้งสามเดสก์ท็อปแสดง `Connected: 10.13.13.x`
 
-> **ทำไม `admin-win11` กับ `client-win11` จึงยังทำงานต่างกัน** ทั้งคู่อยู่บน `isp-a-sw` และใช้ NAT address `203.0.113.21` ร่วมกัน มองจากเครือข่ายจึงเหมือน external client เหมือนกันทุกประการ gateway ไม่ได้สนใจว่าอยู่ที่ใด แต่สนใจว่า desktop นี้ยื่น WireGuard peer key ตัวไหน `admin-win11` ถือบทบาท ADMIN และ `client-win11` ถือบทบาท CLIENT และ nftables ให้สิทธิ์โซนที่ต่างกันแก่แต่ละ peer ขั้นตอน 1.7 แสดงความต่างนั้น และอย่าลืมว่า `admin-win11` เป็น remote ADMIN desktop ไม่ใช่ admin zone target `target-admin` (`10.99.0.10`) และไม่ใช่ portal ที่รันบน `cloud-ec2-server`
+> **ทำไม `admin-win11` กับ `customer-win11` จึงยังทำงานต่างกัน** ทั้งคู่อยู่บน `isp-a-sw` และใช้ NAT address `203.0.113.21` ร่วมกัน มองจากเครือข่ายจึงเหมือน external client เหมือนกันทุกประการ gateway ไม่ได้สนใจว่าอยู่ที่ใด แต่สนใจว่า desktop นี้ยื่น WireGuard peer key ตัวไหน `admin-win11` ถือบทบาท ADMIN และ `customer-win11` ถือบทบาท CUSTOMER และ nftables ให้สิทธิ์โซนที่ต่างกันแก่แต่ละ peer ขั้นตอน 1.7 แสดงความต่างนั้น และอย่าลืมว่า `admin-win11` เป็น remote ADMIN desktop ไม่ใช่ admin zone target `target-admin` (`10.99.0.10`) และไม่ใช่ portal ที่รันบน `cloud-ec2-server`
 
 หากเบราว์เซอร์เปิด `https://vpn.mango.lab` ไม่ได้ ให้ตรวจ DNS override บน ISP router ของ desktop และตรวจว่า container `mango-gns3-caddy` ทำงานอยู่ หาก installer เข้า Portal ไม่ได้ ให้ยืนยันว่า CA จากสเต็ปแรกอยู่ใน **LocalMachine\Root**
 
@@ -316,7 +316,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 ssh -i deploy/gns3/.local/lab_ed25519 lab@203.0.113.10 'docker exec mango-gns3-vpn-gateway wg show'
 ```
 
-ควรมี 3 peers (`10.13.13.2/32`, `.3/32`, `.4/32`) พร้อม recent handshake: สอง peers จาก ISP-A มี endpoint `203.0.113.21:<port>` (`admin-win11`, `client-win11`) และหนึ่ง peer จาก ISP-B มี `203.0.113.22:<port>` (`staff-win10`) ตรวจ UDP จาก host:
+ควรมี 3 peers (`10.13.13.2/32`, `.3/32`, `.4/32`) พร้อม recent handshake: สอง peers จาก ISP-A มี endpoint `203.0.113.21:<port>` (`admin-win11`, `customer-win11`) และหนึ่ง peer จาก ISP-B มี `203.0.113.22:<port>` (`staff-win10`) ตรวจ UDP จาก host:
 
 ```bash
 sudo tcpdump -ni virbr-gns3 udp port 51820
@@ -326,7 +326,7 @@ sudo tcpdump -ni virbr-gns3 udp port 51820
 
 ทดสอบ RBAC ในแต่ละ VM โดยตรวจด้วยเบราว์เซอร์ก่อน แล้วตามด้วยการตรวจด้วย CLI แบบเลือกทำ ทั้งสองแบบอ้างอิงกับตารางด้านล่าง
 
-**การตรวจด้วยเบราว์เซอร์ใน Edge (วิธีหลัก):** เปิด URL เหล่านี้ใน Microsoft Edge ผ่าน HTTP บนแต่ละ VM: `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/` และ `http://client.internal.mango.lab/` โซนที่ได้สิทธิ์จะแสดงแอปเต็มรูปแบบ และการ์ด **Live VPN diagnostics** จะแสดง `Client VPN IP: 10.13.13.x` โซนที่ถูกปฏิเสธเมื่อพิมพ์ URL ใน address bar จะหมดเวลาพร้อม `ERR_CONNECTION_TIMED_OUT` ส่วนการคลิกจากตัวสลับโซนจะแสดง overlay **403 — Not Authorized** แทน URL แบบ IP โดยตรง (`http://10.99.0.10/`, `http://10.20.0.10/`, `http://10.30.0.10/`) หมดเวลาใน address bar เช่นเดียวกัน
+**การตรวจด้วยเบราว์เซอร์ใน Edge (วิธีหลัก):** เปิด URL เหล่านี้ใน Microsoft Edge ผ่าน HTTP บนแต่ละ VM: `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/` และ `http://customer.internal.mango.lab/` โซนที่ได้สิทธิ์จะแสดงแอปเต็มรูปแบบ และการ์ด **Live VPN diagnostics** จะแสดง `Client VPN IP: 10.13.13.x` โซนที่ถูกปฏิเสธเมื่อพิมพ์ URL ใน address bar จะหมดเวลาพร้อม `ERR_CONNECTION_TIMED_OUT` ส่วนการคลิกจากตัวสลับโซนจะแสดง overlay **403 — Not Authorized** แทน URL แบบ IP โดยตรง (`http://10.99.0.10/`, `http://10.20.0.10/`, `http://10.30.0.10/`) หมดเวลาใน address bar เช่นเดียวกัน
 
 ตารางด้านล่างระบุว่าโซนที่อนุญาตให้เข้าถึงได้นั้นเข้าถึงได้บน **HTTP และ HTTPS** นโยบาย nftables เปิดพอร์ต 80 และ 443 และทุก zone target ฟังทั้งสองพอร์ต การตรวจด้วยเบราว์เซอร์ใช้พอร์ต 80 (HTTP ธรรมดา) เพราะ lab CA ครอบคลุมเฉพาะ `vpn.mango.lab` ชื่อ `*.internal.mango.lab` จึงไม่มี certificate ที่เชื่อถือได้ คำว่า "Allowed (HTTP/HTTPS)" จึงหมายถึงนโยบายไฟร์วอลล์ ไม่ได้บังคับให้ต้องทำขั้นตอน HTTPS
 
@@ -339,13 +339,13 @@ foreach ($t in '10.99.0.10','10.20.0.10','10.30.0.10') {
 }
 ```
 
-| Windows VM (role) | `10.99.0.10` admin | `10.20.0.10` staff | `10.30.0.10` client |
+| Windows VM (role) | `10.99.0.10` admin | `10.20.0.10` staff | `10.30.0.10` customer (customer) |
 |---|---|---|---|
 | `admin-win11` (ADMIN) | Allowed | Allowed | Allowed |
 | `staff-win10` (STAFF) | Denied | Allowed (HTTP/HTTPS) | Allowed (HTTP/HTTPS) |
-| `client-win11` (CLIENT) | Denied | Denied | Allowed (HTTP/HTTPS) |
+| `customer-win11` (CUSTOMER) | Denied | Denied | Allowed (HTTP/HTTPS) |
 
-สังเกตแถวแรกกับแถวที่สาม: `admin-win11` และ `client-win11` ใช้เส้นทางเครือข่ายเดียวกัน แต่มีเพียง peer ของ ADMIN เท่านั้นที่เข้าโซน admin ได้
+สังเกตแถวแรกกับแถวที่สาม: `admin-win11` และ `customer-win11` ใช้เส้นทางเครือข่ายเดียวกัน แต่มีเพียง peer ของ ADMIN เท่านั้นที่เข้าโซน admin ได้
 
 ตรวจ policy ที่ใช้จริง:
 
@@ -355,7 +355,7 @@ ssh -i deploy/gns3/.local/lab_ed25519 lab@203.0.113.10 'docker exec mango-gns3-v
 
 ### 1.8 ทดสอบ Admin disconnect และ revoke
 
-บน `admin-win11` ไปที่ **Sessions** แล้วคลิก **Disconnect** ใน active session ของ `client01` จากนั้นตรวจ `wg show` อีกครั้งด้วยคำสั่ง 1.7: peer ของ `client01` ควรถูกลบจาก `wg0` ทันที และ `client-win11` เข้า `http://10.30.0.10/` ไม่ได้ ก่อน reconnect ให้คลิก **Disconnect VPN** ที่ tray หรือ Portal เพื่อ sync สถานะ Agent การกด **Devices → Revoke** จะระงับ `deviceFingerprint` ของ VM นั้นถาวร จนกว่าจะติดตั้งใหม่/reset agent identity ใน `C:\ProgramData\MangoVPN\config.json`
+บน `admin-win11` ไปที่ **Sessions** แล้วคลิก **Disconnect** ใน active session ของ `customer01` จากนั้นตรวจ `wg show` อีกครั้งด้วยคำสั่ง 1.7: peer ของ `customer01` ควรถูกลบจาก `wg0` ทันที และ `customer-win11` เข้า `http://10.30.0.10/` ไม่ได้ ก่อน reconnect ให้คลิก **Disconnect VPN** ที่ tray หรือ Portal เพื่อ sync สถานะ Agent การกด **Devices → Revoke** จะระงับ `deviceFingerprint` ของ VM นั้นถาวร จนกว่าจะติดตั้งใหม่/reset agent identity ใน `C:\ProgramData\MangoVPN\config.json`
 
 ตรวจ peer ที่ `cloud-ec2-server` หลัง disconnect:
 

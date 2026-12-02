@@ -175,7 +175,7 @@ docker compose -f deploy/cloud-vm/docker-compose.cloud.yml \
   --env-file .env.cloud exec api node Rain/admin/dist/seed-test-targets.js
 ```
 
-**สิ่งที่ควรเห็น:** `Seeded roles [ADMIN, STAFF, CLIENT] and ADMIN user "admin".` และเมื่อคุณ Seed นโยบายแล้ว `Seeded 12 Track B VPN policies.` ใช้รหัสผ่านยาวอย่างน้อย 12 ตัวอักษรและบันทึกไว้อย่างปลอดภัย
+**สิ่งที่ควรเห็น:** `Seeded roles [ADMIN, STAFF, CUSTOMER] and ADMIN user "admin".` และเมื่อคุณ Seed นโยบายแล้ว `Seeded 12 Track B VPN policies.` ใช้รหัสผ่านยาวอย่างน้อย 12 ตัวอักษรและบันทึกไว้อย่างปลอดภัย
 
 ## C1.5 ดาวน์โหลด ติดตั้ง และจับคู่ Windows Agent ผ่านอินเทอร์เน็ต
 
@@ -192,11 +192,11 @@ docker compose -f deploy/cloud-vm/docker-compose.cloud.yml --env-file .env.cloud
 
 **สิ่งที่ควรเห็น:** Peer `wg0` พร้อม Public Key ของ Client และ IP ที่จัดสรร (`10.13.13.2`) บน Windows ให้ตรวจอุโมงค์ `mango0` และ handshake ในแอป WireGuard for Windows หากคุณเปิดใช้ targets overlay ให้ทดสอบโซนขณะเชื่อมต่อ หากอุปกรณ์เดียวกันใช้หลายบัญชี ให้จัดการ fingerprint ตามขั้นตอนของระบบ ไม่ควรสมมติว่า Agent จะเพิ่ม suffix ต่อ username ให้อัตโนมัติ:
 
-| บทบาทที่เชื่อมต่อ | `10.99.0.10` (admin) | `10.20.0.10` (staff) | `10.30.0.10` (client) |
+| บทบาทที่เชื่อมต่อ | `10.99.0.10` (admin) | `10.20.0.10` (staff) | `10.30.0.10` (customer) |
 | --- | --- | --- | --- |
 | ADMIN | ALLOW | ALLOW | ALLOW |
 | STAFF | DENY | ALLOW | ALLOW |
-| CLIENT | DENY | DENY | ALLOW |
+| CUSTOMER | DENY | DENY | ALLOW |
 
 ## C1.6 การล้างข้อมูลของ C1
 

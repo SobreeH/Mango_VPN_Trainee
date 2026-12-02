@@ -85,9 +85,9 @@ npm run db:seed
 unset SEED_ADMIN_PASSWORD
 ```
 
-The seed creates or updates the roles `ADMIN`, `STAFF`, and `CLIENT`, plus the initial admin user. To use a different login email, set `SEED_ADMIN_EMAIL` the same way before the seed runs. Otherwise the email is `admin@mangovpn.local`.
+The seed creates or updates the roles `ADMIN`, `STAFF`, and `CUSTOMER`, plus the initial admin user. To use a different login email, set `SEED_ADMIN_EMAIL` the same way before the seed runs. Otherwise the email is `admin@mangovpn.local`.
 
-**What you should see:** A message similar to `Seeded roles [ADMIN, STAFF, CLIENT] and ADMIN user "admin".` The prompt returns after the password variable is removed.
+**What you should see:** A message similar to `Seeded roles [ADMIN, STAFF, CUSTOMER] and ADMIN user "admin".` The prompt returns after the password variable is removed.
 
 ---
 
@@ -127,7 +127,7 @@ npm run dev:api
 npm run dev:portal
 ```
 
-**What you should see:** Vite prints `http://localhost:3000/`. Open that address in your browser. All roles (`ADMIN`, `STAFF`, `CLIENT`) sign in through this single portal URL.
+**What you should see:** Vite prints `http://localhost:3000/`. Open that address in your browser. All roles (`ADMIN`, `STAFF`, `CUSTOMER`) sign in through this single portal URL.
 
 ### Optional: test the installer download and the update prompt
 
@@ -144,7 +144,7 @@ The mock does not install anything. It only shows the prompt and the rejection. 
 
 ### Shortcut: `npm run dev:demo`
 
-`npm run dev:demo` starts the mock agent and three role-specific portals: Admin on `:3000`, Staff on `:3001` (`somchai_staff`), and Client on `:3002` (`wansob_test`). `npm run dev:portal:all` starts the same three portals without the agent. Neither command starts the API or the gateway daemon. Run `npm run db:start`, `npm run mock:daemon`, and `npm run dev:api` alongside them.
+`npm run dev:demo` starts the mock agent and three role-specific portals: Admin on `:3000`, Staff on `:3001` (`somchai_staff`), and Customer on `:3002` (`wansob_test`). `npm run dev:portal:all` starts the same three portals without the agent. Neither command starts the API or the gateway daemon. Run `npm run db:start`, `npm run mock:daemon`, and `npm run dev:api` alongside them.
 
 ---
 

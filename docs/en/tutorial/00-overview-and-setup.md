@@ -96,7 +96,7 @@ The portal runs at one URL (`http://localhost:3000`) for all roles. In developme
 
 - The mock agent reports `supportsDevUserHint: true` from its `GET /health` response.
 - The portal's `AgentStatusCard` sends the `X-Mango-Dev-User` header **only** when the agent reports `supportsDevUserHint: true`. The Windows agent never sends the hint.
-- The mock agent then appends `-<username>` to the device fingerprint, so `admin`, `staff01`, and `client01` each have their own device identity.
+- The mock agent then appends `-<username>` to the device fingerprint, so `admin`, `staff01`, and `customer01` each have their own device identity.
 - The Windows agent's production CORS allow-list does not include `X-Mango-Dev-User`, and it does not add this suffix. A real Windows PC has one device identity per install.
 
 ### 1.4 Why HTTPS matters for remote portals
@@ -140,7 +140,7 @@ Left-click the tray icon to open the same menu.
 The full chooser table is on the [tutorial index](README.md#which-track-should-i-choose). In short:
 
 - **Track A** (chapter [01](01-track-a-local-dev.md)): Docker-free. Best for learning the portal and Admin CRUD.
-- **Track B** (chapter [02](02-track-b-gns3-mock-cloud.md)): one GNS3 lab project, `Mango-VPN-TrackB`. A single EC2-style Linux server (`cloud-ec2-server`) runs the control plane in Docker Compose, with two simulated ISPs, three Windows client desktops (one ADMIN, one STAFF, and one CLIENT, split across two ISPs), and three zone targets. The ADMIN and CLIENT desktops share one ISP switch and NAT address, so the lab proves that role access comes from the WireGuard peer key and the nftables role, not the network location.
+- **Track B** (chapter [02](02-track-b-gns3-mock-cloud.md)): one GNS3 lab project, `Mango-VPN-TrackB`. A single EC2-style Linux server (`cloud-ec2-server`) runs the control plane in Docker Compose, with two simulated ISPs, three Windows client desktops (one ADMIN, one STAFF, and one CUSTOMER, split across two ISPs), and three zone targets. The ADMIN and CUSTOMER desktops share one ISP switch and NAT address, so the lab proves that role access comes from the WireGuard peer key and the nftables role, not the network location.
 - **Track C** (chapter [03](03-track-c-cloud-deployment.md)): a single cloud VM (C1) or the managed AWS stack (C2).
 
 ## 3. Phase 1: Check your computer is ready

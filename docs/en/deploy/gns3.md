@@ -12,15 +12,15 @@ Track B is **one GNS3 project**, `Mango-VPN-TrackB` (15 nodes, 14 links). The pr
 
 | Scope | Items |
 |---|---|
-| **Inside the GNS3 project** | MikroTik CHR routers (`isp-a-router`, `isp-b-router`, `vpc-router`). Ethernet switches (`internet-sw`, `isp-a-sw`, `isp-b-sw`). Linked-clone Windows desktops (`admin-win11`, `client-win11`, `staff-win10`). Zone targets (`target-admin`, `target-staff`, `target-client`). The database (`mango-gns3-postgres`) and everything in it: users, TOTP enrollments, and policies. |
+| **Inside the GNS3 project** | MikroTik CHR routers (`isp-a-router`, `isp-b-router`, `vpc-router`). Ethernet switches (`internet-sw`, `isp-a-sw`, `isp-b-sw`). Linked-clone Windows desktops (`admin-win11`, `customer-win11`, `staff-win10`). Zone targets (`target-admin`, `target-staff`, `target-customer`). The database (`mango-gns3-postgres`) and everything in it: users, TOTP enrollments, and policies. |
 | **Shared on the Linux host** | The `virbr-gns3` bridge (`203.0.113.1/24`), the `mango-inet0` TAP, and the `mango_pseudo_isp` nftables NAT (`host-pseudo-isp.sh`). The `203.0.113.0/24` addresses, so `provision-gns3-lab.py` closes any other open `Mango-VPN-*` project before it provisions. Generated files in `deploy/gns3/.local/`. QEMU base images and the seed ISO in `~/GNS3/images/QEMU/`. |
 
 ## 2. Design
 
 - **Lean on purpose.** The lab has no monitoring stack, no vault, no git server, and no vendor firewall simulators such as FortiGate or Cisco images. Each node exists to prove one part of the MANGO VPN flow.
 - **Real components where it matters.** The WireGuard gateway runs real WireGuard (`wg`), real nftables, and the real `vpn-daemon` image. The desktops install the real Windows agent (`mango-agent-setup-<version>.exe`), which runs the `MangoVpnAgent` service and brings up a real tunnel with `wireguard.exe`. Routers are MikroTik CHR running RouterOS 7, configured from checked-in `.rsc` files, and they do real NAT and forwarding.
-- **Three Windows clients, one per role.** `admin-win11` (ADMIN), `staff-win10` (STAFF), and `client-win11` (CLIENT). Windows 11 desktops use the `tiny11-lite` image. The Windows 10 desktop uses the Windows 10 Edu/Pro image. Each client sits behind an ISP router.
-- **Trust follows the peer, not the cable.** `admin-win11` and `client-win11` share the ISP-A switch (`isp-a-sw`) and the NAT address `203.0.113.21`, and the lab still lets only the ADMIN peer reach the admin zone. The gateway decides by WireGuard peer key and nftables role, so two clients on the same network path get different access. `admin-win11` is a remote ADMIN-role desktop, distinct from the admin zone target `target-admin` (`10.99.0.10`) and from the portal control plane.
+- **Three Windows clients, one per role.** `admin-win11` (ADMIN), `staff-win10` (STAFF), and `customer-win11` (CUSTOMER / customer). Windows 11 desktops use the `tiny11-lite` image. The Windows 10 desktop uses the Windows 10 Edu/Pro image. Each client sits behind an ISP router.
+- **Trust follows the peer, not the cable.** `admin-win11` and `customer-win11` share the ISP-A switch (`isp-a-sw`) and the NAT address `203.0.113.21`, and the lab still lets only the ADMIN peer reach the admin zone. The gateway decides by WireGuard peer key and nftables role, so two clients on the same network path get different access. `admin-win11` is a remote ADMIN-role desktop, distinct from the admin zone target `target-admin` (`10.99.0.10`) and from the portal control plane.
 - **Pseudo-ISP outside the lab.** The host itself provides the public segment (`203.0.113.0/24`), so clients reach the lab over NAT the way they would reach a real cloud.
 
 ## 3. Topology and address plan
@@ -33,17 +33,17 @@ Track B is **one GNS3 project**, `Mango-VPN-TrackB` (15 nodes, 14 links). The pr
 | `internet-sw` | Ethernet switch | none | Public segment that `host-isp`, `isp-a-router`, `isp-b-router`, and the cloud node share. |
 | `oob-nat` | NAT | none | Out-of-band management for the cloud VM, through `virbr0`. |
 | `isp-a-router` | MikroTik CHR (`mikrotik/isp-a.rsc`) | WAN `203.0.113.21` (`ether1`), LAN `192.168.10.1/24` (`ether2`) | ISP-A home or office. RouterOS DHCP server (`192.168.10.50-150`, 12h), masquerade NAT, forward filter, and static DNS overrides for the lab names. |
-| `isp-a-sw` | Ethernet switch | none | ISP-A LAN segment for `admin-win11` and `client-win11`. |
+| `isp-a-sw` | Ethernet switch | none | ISP-A LAN segment for `admin-win11` and `customer-win11`. |
 | `isp-b-router` | MikroTik CHR (`mikrotik/isp-b.rsc`) | WAN `203.0.113.22` (`ether1`), LAN `192.168.20.1/24` (`ether2`) | ISP-B remote or cafe. RouterOS DHCP server (`192.168.20.50-150`, 12h), masquerade NAT, forward filter, and static DNS overrides for the lab names. |
 | `isp-b-sw` | Ethernet switch | none | ISP-B LAN segment for `staff-win10`. |
 | `admin-win11` | Windows 11 (`tiny11-lite`) | DHCP on `192.168.10.0/24` (ISP-A) | ADMIN role, remote external endpoint. |
-| `client-win11` | Windows 11 (`tiny11-lite`) | DHCP on `192.168.10.0/24` (ISP-A) | CLIENT role, remote external endpoint on the same switch and NAT as `admin-win11`. |
+| `customer-win11` | Windows 11 (`tiny11-lite`) | DHCP on `192.168.10.0/24` (ISP-A) | CUSTOMER role, remote external endpoint on the same switch and NAT as `admin-win11`. |
 | `staff-win10` | Windows 10 Edu/Pro | DHCP on `192.168.20.0/24` (ISP-B) | STAFF role. |
 | `cloud-ec2-server` (QEMU) | QEMU template `Mango Cloud EC2 Server` | public `203.0.113.10` (`eth0`), `172.28.0.2/24` (`eth1`), DHCP via `oob-nat` (`eth2`) | Runs the Docker Compose stack `docker-compose.gns3.yml` on the `172.29.0.0/24` network. Containers: `mango-gns3-postgres`, `mango-gns3-vpn-gateway` (`172.29.0.10`), `mango-gns3-api`, `mango-gns3-portal`, and `mango-gns3-caddy`. |
 | `vpc-router` | MikroTik CHR (`mikrotik/vpc.rsc`) | `172.28.0.1/24` (`ether1`), `10.99.0.1/24` (`ether2`), `10.20.0.1/16` (`ether3`), `10.30.0.1/24` (`ether4`) | Routes the three private zones. Returns `10.13.13.0/24` (VPN clients) through `172.28.0.2`. |
 | `target-admin` | Docker guest | `10.99.0.10/24` | Admin zone web target (`ZONE=admin`). |
 | `target-staff` | Docker guest | `10.20.0.10/16` | Staff zone web target (`ZONE=staff`). |
-| `target-client` | Docker guest | `10.30.0.10/24` | Client zone web target (`ZONE=client`). |
+| `target-customer` | Docker guest | `10.30.0.10/24` | Customer zone web target (`ZONE=customer`). |
 
 ### Static names
 
@@ -54,7 +54,7 @@ Both ISP routers resolve these names for the client desktops:
 | `vpn.mango.lab` | `203.0.113.10` |
 | `admin.internal.mango.lab` | `10.99.0.10` |
 | `staff.internal.mango.lab` | `10.20.0.10` |
-| `client.internal.mango.lab` | `10.30.0.10` |
+| `customer.internal.mango.lab` | `10.30.0.10` |
 
 ### Zone web apps
 
@@ -66,9 +66,9 @@ The gateway's nftables rules allow an allowed role to reach a target on **both**
 |---|---|---|---|---|---|---|
 | `admin` | Admin Infrastructure Console | `http://admin.internal.mango.lab/` | `10.99.0.10` | Rose (`#fb7185`) | `ADMIN ONLY` | ADMIN |
 | `staff` | Staff Internal Workspace | `http://staff.internal.mango.lab/` | `10.20.0.10` | Amber (`#f59e0b`) with sky (`#38bdf8`) highlights | `ADMIN + STAFF` | ADMIN, STAFF |
-| `client` | Client Shared Portal | `http://client.internal.mango.lab/` | `10.30.0.10` | Emerald (`#34d399`) with teal (`#2dd4bf`) highlights | `ALL VPN ROLES` | ADMIN, STAFF, CLIENT |
+| `customer` | Customer Shared Portal | `http://customer.internal.mango.lab/` | `10.30.0.10` | Emerald (`#34d399`) with teal (`#2dd4bf`) highlights | `ALL VPN ROLES` | ADMIN, STAFF, CUSTOMER |
 
-Every page has a static **Connected via Mango VPN** banner in the hero (text "WireGuard tunnel is active", no IP), a cross-zone switcher in the top bar (Admin, Staff, Client), and a **Live VPN diagnostics** card. The card's **Tunnel IP** value is the client VPN IP the target sees. Nginx writes it into the HTML, and the script refreshes it from `/health.json` (`clientVpnIp`) on load and on **Refresh Status**. The same JSON also reports `zone`, `title`, `targetIp`, `port`, `scheme`, and `timestamp`.
+Every page has a static **Connected via Mango VPN** banner in the hero (text "WireGuard tunnel is active", no IP), a cross-zone switcher in the top bar (Admin, Staff, Customer), and a **Live VPN diagnostics** card. The card's **Tunnel IP** value is the client VPN IP the target sees. Nginx writes it into the HTML, and the script refreshes it from `/health.json` (`clientVpnIp`) on load and on **Refresh Status**. The same JSON also reports `zone`, `title`, `targetIp`, `port`, `scheme`, and `timestamp`.
 
 A denied zone behaves differently by entry point:
 - **Typed in the address bar:** nftables drops the packets, and the browser shows `ERR_CONNECTION_TIMED_OUT`.
@@ -79,7 +79,7 @@ A denied zone behaves differently by entry point:
 | Template | Used by | Discovery rule | Override flag | Key settings |
 |---|---|---|---|---|
 | MikroTik CHR | `isp-a-router`, `isp-b-router`, `vpc-router` | Name contains `mikrotik` or `chr` | `--mikrotik-template` | RAM 256 MB, 1 vCPU, telnet console, 4 `virtio-net-pci` adapters, linked clone. |
-| Windows 11 (`tiny11-lite`) | `admin-win11`, `client-win11` | Name or `hda_disk_image` contains `tiny11` | `--win11-template` | RAM 4096 MB, 4 vCPUs (min 2), VNC console, 2 adapters, q35 with Hyper-V enlightenments. |
+| Windows 11 (`tiny11-lite`) | `admin-win11`, `customer-win11` | Name or `hda_disk_image` contains `tiny11` | `--win11-template` | RAM 4096 MB, 4 vCPUs (min 2), VNC console, 2 adapters, q35 with Hyper-V enlightenments. |
 | Windows 10 Edu/Pro | `staff-win10` | Name contains `win10` or `windows 10` | `--win10-template` | RAM 4096 MB, 2 vCPUs, VNC console, 2 adapters, q35 with VirtIO. |
 | `Mango Cloud EC2 Server` | `cloud-ec2-server` | QEMU template built on `mango-ubuntu-24.04-25g.qcow2` | none | Ubuntu 24.04 seed VM, resized to 25G, booting with `cloud-ec2-seed.iso`. |
 | Docker guests | `target-*` | `:local` image built by `build-images.sh` | none | The one image `mango-gns3-target:local`, listed in section 7. |
@@ -151,7 +151,7 @@ If you pass neither `--start-core` nor `--start-clients`, the script stops the c
 |---|---|
 | `docker-compose.gns3.yml` | Compose stack on `cloud-ec2-server`. |
 | `Caddyfile.gns3` | Caddy config: TLS on `vpn.mango.lab`, `/api/*` and `/health` to the API, everything else to the portal, and `/downloads` and `/lab-setup` from the lab bundle. |
-| `setup-target-node.sh` | Configures a zone target (`ZONE=admin`, `staff`, or `client`) with its page and `/health.json`. |
+| `setup-target-node.sh` | Configures a zone target (`ZONE=admin`, `staff`, or `customer`) with its page and `/health.json`. |
 | `mikrotik/*.rsc` | RouterOS 7 configs for the CHR routers: `isp-a.rsc`, `isp-b.rsc`, and `vpc.rsc`. `provision-gns3-lab.py` pushes them over the telnet console. |
 | `images/target/` | Zone target image. |
 | `host-pseudo-isp.sh`, `build-*.sh`, `sync-lab.sh`, `vpc-internet.sh`, `provision-gns3-lab.py` | Host and provisioning scripts listed in section 5. |
