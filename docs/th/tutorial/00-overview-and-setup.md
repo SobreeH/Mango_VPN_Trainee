@@ -42,7 +42,7 @@ flowchart LR
 | Control Plane API | `http://localhost:4000` | ยืนยันตัวตนด้วยรหัสผ่าน/TOTP, ออกตั๋วเชื่อมต่ออายุสั้น, จัดสรร IP และประสานงานกับ Gateway |
 | PostgreSQL 16 | `localhost:15432` (พอร์ตในคอนเทนเนอร์ `5432`) | เก็บข้อมูลผู้ใช้ เซสชัน นโยบาย อุปกรณ์ และประวัติการตรวจสอบ Track A รันแบบฝังตัวด้วย `npm run db:start` (ข้อมูลอยู่ที่ `.local/postgres`) ส่วน Track B และ C รัน PostgreSQL ใน Docker |
 | Windows client agent | `http://127.0.0.1:47821` | Windows installer ของ `Sobree/agent-windows` สำหรับผู้ใช้ทุกบทบาท; `scripts/mock-agent.js` ใช้เฉพาะการพัฒนา/ทดสอบใน Track A |
-| Gateway Daemon | `http://127.0.0.1:50051` (HTTP); `51820/udp` (WireGuard) | ตั้งค่า `wg0` และกฎ `nftables` ตามบทบาท Track A จำลองด้วย `npm run mock:daemon` (สำหรับการพัฒนาเท่านั้น ไม่มีการบังคับใช้ `wg` หรือ `nftables`) Track B และ C รันคอนเทนเนอร์ `vpn-daemon` จริง (`mango-b1-vpn-gateway` / `mango-b2-vpn-gateway` ใน Track B; `vpn-gateway` / `mango-vpn-daemon` ใน Track C) |
+| Gateway Daemon | `http://127.0.0.1:50051` (HTTP); `51820/udp` (WireGuard) | ตั้งค่า `wg0` และกฎ `nftables` ตามบทบาท Track A จำลองด้วย `npm run mock:daemon` (สำหรับการพัฒนาเท่านั้น ไม่มีการบังคับใช้ `wg` หรือ `nftables`) Track B มีสองโปรเจกต์ GNS3 แยกกัน: B1 (`Mango-VPN-TrackB1-SingleEC2`) ใช้ `mango-b1-vpn-gateway`; B2 (`Mango-VPN-TrackB2-AWS-VPC`) ใช้ `mango-b2-vpn-gateway` ทั้งสองโปรเจกต์มี Windows VMs, routers, targets และฐานข้อมูลของตัวเอง และรันทีละโปรเจกต์บน host bridge ส่วน Track C รัน `vpn-gateway` / `mango-vpn-daemon` จริง |
 
 ### 1.2 วงจรชีวิตการเชื่อมต่อ v2
 
@@ -101,14 +101,14 @@ sequenceDiagram
 
 ### 1.4 ทำไม HTTPS จึงสำคัญสำหรับพอร์ทัลระยะไกล
 
-เบราว์เซอร์ใช้กฎ **Private Network Access (PNA)** หน้าเว็บที่โหลดจาก Origin สาธารณะหรือระยะไกลจะไม่สามารถเรียก `127.0.0.1` ได้โดยไม่ผ่านขั้นตอนการขออนุญาต Agent ตอบคำขอ PNA preflight ได้ แต่หน้า `http://` ที่ให้บริการจากชื่อโฮสต์ระยะไกลยังถูกบล็อกไม่ให้เข้าถึง Agent แบบ Loopback นี่คือเหตุผลที่งานในเครื่องใช้ `http://localhost:3000` (ซึ่งเบราว์เซอร์ถือว่าเป็นในเครื่อง) [บทที่ 02](02-track-b-gns3-mock-cloud.md) ใช้ Lab Root CA ในเครื่องที่นำกลับมาใช้ซ้ำได้ (`https://vpn.mango.lab`, ติดตั้งผ่าน `/lab-setup/`) และ[บทที่ 03](03-track-c-cloud-deployment.md) อธิบายการใช้ HTTPS ผ่าน `<IP>.sslip.io`, โดเมนกำหนดเอง, ACM หรือการ Port-forward ผ่าน SSH/SSM
+เบราว์เซอร์ใช้กฎ **Private Network Access (PNA)** หน้าเว็บที่โหลดจาก Origin สาธารณะหรือระยะไกลจะไม่สามารถเรียก `127.0.0.1` ได้โดยไม่ผ่านขั้นตอนการขออนุญาต Agent ตอบคำขอ PNA preflight ได้ แต่หน้า `http://` ที่ให้บริการจากชื่อโฮสต์ระยะไกลยังถูกบล็อกไม่ให้เข้าถึง Agent แบบ Loopback นี่คือเหตุผลที่งานในเครื่องใช้ `http://localhost:3000` (ซึ่งเบราว์เซอร์ถือว่าเป็นในเครื่อง) [บทที่ 02](02-track-b-gns3-mock-cloud.md) มีสองโปรเจกต์ GNS3 แยกกัน (`Mango-VPN-TrackB1-SingleEC2` และ `Mango-VPN-TrackB2-AWS-VPC`) แต่ละโปรเจกต์มี Windows VMs, routers, targets และฐานข้อมูลของตัวเอง และรันได้ทีละโปรเจกต์บน host bridge; ทั้งสองใช้ Lab Root CA (`https://vpn.mango.lab`, ติดตั้งผ่าน `/lab-setup/`) ส่วน[บทที่ 03](03-track-c-cloud-deployment.md) อธิบายการใช้ HTTPS ผ่าน `<IP>.sslip.io`, โดเมนกำหนดเอง, ACM หรือการ Port-forward ผ่าน SSH/SSM
 
 ## 2. ควรเลือก Track ไหนดี?
 
 ตารางเลือก Track ฉบับเต็มอยู่ที่ [สารบัญคู่มือ](README.md#เลือก-track-ไหนดี) โดยสรุปคือ:
 
 - **Track A** (บท [01](01-track-a-local-dev.md)): ไม่ใช้ Docker เหมาะที่สุดสำหรับการเรียนรู้พอร์ทัลและ Admin CRUD
-- **Track B** (บท [02](02-track-b-gns3-mock-cloud.md)): ห้องแล็บ PoC ใน GNS3 แบบกระชับ 2 แบบ (Single-EC2 และ AWS Split-VPC) ด้วย WireGuard จริงผ่าน ISP จำลอง และ Windows Client VM สามเครื่อง: `admin-win11`, `client-win11` และ `staff-win10`
+- **Track B** (บท [02](02-track-b-gns3-mock-cloud.md)): สองโปรเจกต์ GNS3 แยกกัน คือ `Mango-VPN-TrackB1-SingleEC2` และ `Mango-VPN-TrackB2-AWS-VPC`; แต่ละโปรเจกต์มี Windows VMs (`admin-win11`, `client-win11`, `staff-win10`), routers, targets และฐานข้อมูลของตัวเอง จึงรันได้ทีละโปรเจกต์บน host bridge
 - **Track C** (บท [03](03-track-c-cloud-deployment.md)): VM คลาวด์เครื่องเดียว (C1) หรือสแต็ก AWS แบบ Managed (C2)
 
 ## 3. ระยะที่ 1: ตรวจสอบว่าคอมพิวเตอร์พร้อมใช้งาน
@@ -121,7 +121,7 @@ sequenceDiagram
 | npm `>=9` | จำเป็น | จำเป็น | ติดตั้ง Workspace ของ Monorepo มาพร้อมกับ Node.js |
 | Git `>=2.30` | จำเป็น | จำเป็น | ดาวน์โหลดและจัดการไฟล์โปรเจกต์ |
 | Docker Desktop (Windows) หรือ Docker Engine + Compose v2 (Linux) | ไม่จำเป็น | จำเป็น | รัน PostgreSQL และ Gateway บน Linux |
-| Go `>=1.26` (`Sobree/agent-windows`); Go `1.22` (`Sobree/vpn-daemon`) | ไม่จำเป็นสำหรับ Mock agent | จำเป็นบนเครื่อง Build/จัดเตรียมที่คอมไพล์ Go | ผู้ใช้ปลายทางติดตั้ง Windows `.exe` ไม่ต้องใช้ Go |
+| Go `>=1.26` (`Sobree/agent-windows`); Go `1.22` (`Sobree/vpn-daemon`) | ไม่จำเป็นสำหรับ Mock agent | Track B ต้องมี Go `>=1.26` บน Linux GNS3 host เพื่อ `build-lab-assets.sh` สร้าง Windows installer; เครื่อง client Windows ติดตั้ง `.exe` ไม่ต้องใช้ Go; Go `1.22` ใช้ build daemon | ผู้ใช้ปลายทางติดตั้ง Windows `.exe` ไม่ต้องใช้ Go |
 | WireGuard for Windows (`wireguard.exe`) | ไม่จำเป็นสำหรับ Mock ใน Track A | ติดตั้งให้โดย Windows installer | เป็นส่วนที่ Agent Windows ใช้เปิดอุโมงค์จริง |
 
 เฉพาะการพัฒนา/ทดสอบ Go agent แบบ Linux ใน Track A เท่านั้น: ตัวอย่างการติดตั้งแพ็กเกจบน Linux (Debian/Ubuntu; ใช้เทียบเท่าของ Distribution ที่คุณใช้):
@@ -167,7 +167,7 @@ npm run check:env -- --role Rain
 
 **สิ่งที่ควรเห็น:** ตารางแสดงสถานะและเวอร์ชันของเครื่องมือ ตามด้วยสรุปความพร้อมเมื่อ Node.js, npm และ Git พร้อมใช้งาน การตรวจ `wg`, `wg-quick`, `ip` และ `nft` เกี่ยวข้องเฉพาะการพัฒนา/ทดสอบ Linux ใน Track A; ผู้ใช้ Windows ติดตั้ง Agent ผ่าน installer จาก Portal ซึ่งจัดการ WireGuard for Windows ให้
 
-หากคุณกำลังพัฒนา/ทดสอบ Go agent ใน Track A ให้ตรวจ Go แยกต่างหาก (ผู้ใช้ Track B/C ไม่ต้องติดตั้ง Go):
+หากคุณกำลังพัฒนา/ทดสอบ Go agent ใน Track A ให้ตรวจ Go แยกต่างหาก สำหรับ Track B ตรวจ Go `>=1.26` บน Linux GNS3 host ที่ build installer; Windows client ไม่ต้องติดตั้ง Go:
 
 ```bash
 go version

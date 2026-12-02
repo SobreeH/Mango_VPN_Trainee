@@ -4,7 +4,7 @@
 
 # 🧪 ภาคผนวก: การทดสอบ Docker ในเครื่อง (เครื่องเดียว)
 
-ภาคผนวกนี้เป็นการทดสอบ/พัฒนา **Track A แบบเครื่องเดียว** ที่ไม่ต้องใช้ GNS3 หรือ VM บน cloud ใช้พิสูจน์ว่า API, Portal, ฐานข้อมูล และ Gateway ทำงานร่วมกัน สำหรับผู้ใช้จริงทุกบทบาท ให้ใช้ Windows Agent installer จาก `/downloads/` และจับคู่ด้วยคลิกเดียว; `mock-agent.js` หรือ Agent แบบ Linux/`wg-quick` ในหน้านี้ใช้เฉพาะทดสอบ UI/พัฒนา Track A เท่านั้น สำหรับห้องปฏิบัติการ Windows clients ดู [Track B: GNS3 Mock Cloud](02-track-b-gns3-mock-cloud.md) และ [Track C: การ Deploy บน Cloud](03-track-c-cloud-deployment.md)
+ภาคผนวกนี้เป็นการทดสอบ/พัฒนา **Track A แบบเครื่องเดียว** ที่ไม่ต้องใช้ GNS3 หรือ VM บน cloud ใช้พิสูจน์ว่า API, Portal, ฐานข้อมูล และ Gateway ทำงานร่วมกัน สำหรับผู้ใช้จริงทุกบทบาท ให้ใช้ Windows Agent installer จาก `/downloads/` และจับคู่ด้วยคลิกเดียว; `mock-agent.js` หรือ Agent แบบ Linux/`wg-quick` ในหน้านี้ใช้เฉพาะทดสอบ UI/พัฒนา Track A เท่านั้น สำหรับห้องแล็บ Windows clients ดู [Track B: ห้องแล็บ GNS3 จำลองคลาวด์ (B1 และ B2)](02-track-b-gns3-mock-cloud.md) ซึ่งเป็นสองโปรเจกต์แยกกัน และ [Track C: การ Deploy บน Cloud](03-track-c-cloud-deployment.md)
 
 มีสองทางเลือก เลือก**หนึ่ง**ทาง
 

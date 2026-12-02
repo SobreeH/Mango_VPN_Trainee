@@ -1,6 +1,6 @@
 > 🌐 **Language / ภาษา**: **English** | [🇹🇭 ภาษาไทย](../../th/tutorial/03-track-c-cloud-deployment.md)
 
-← Previous: [Track B: GNS3 Mock Cloud](02-track-b-gns3-mock-cloud.md) | 📚 [Tutorial Index](README.md) | Next: [Testing Playbook](04-testing-playbook.md) →
+← Previous: [Track B: GNS3 Mock Cloud Labs (B1 & B2)](02-track-b-gns3-mock-cloud.md) | 📚 [Tutorial Index](README.md) | Next: [Testing Playbook](04-testing-playbook.md) →
 
 # ☁️ Track C: Live Cloud Deployment Demo
 
@@ -191,7 +191,7 @@ docker compose -f deploy/cloud-vm/docker-compose.cloud.yml \
 
 The overlay routes `10.99.0.0/24`, `10.20.0.0/16`, and `10.30.0.0/24` through
 the gateway's private target network, so once a client connects you can repeat
-the same access matrix used in Track B.
+the same access matrix used in Track B (the RBAC checks in [Part B1, step B1.7](02-track-b-gns3-mock-cloud.md#part-b1-single-ec2-lab-mango-vpn-trackb1-singleec2) and [Part B2, step B2.7](02-track-b-gns3-mock-cloud.md#part-b2-aws-split-vpc-lab-mango-vpn-trackb2-aws-vpc)).
 
 ## C1.4 Seed the ADMIN and (optional) target policies inside the `api` container
 
