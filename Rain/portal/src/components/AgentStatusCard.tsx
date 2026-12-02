@@ -439,6 +439,12 @@ export function AgentStatusCard({
 
   const activeProvider = view.kind === 'paired' ? view.status.providerType : undefined;
   const activeProviderName = providerLabel(activeProvider);
+  const tunnelProtocolLabel =
+    activeProvider === VpnProviderType.FORTINET
+      ? 'Fortinet SSL-VPN (TLS / OpenConnect)'
+      : activeProvider === VpnProviderType.CISCO
+        ? 'Cisco AnyConnect (TLS / OpenConnect)'
+        : 'WireGuard (Curve25519 / X25519)';
   const windowsInstallers = getWindowsInstallers(agentVersions);
   const visibleInstallers = windowsInstallers.length > 0 ? windowsInstallers : agentVersions.filter((version) => version.isActive);
   const updateTarget = updateEval.latest ?? updateEval.requiredVersion ?? windowsInstallers[0] ?? null;
@@ -940,9 +946,12 @@ export function AgentStatusCard({
                 <span className="text-xs font-mono text-emerald-500">Zero-Trust Active</span>
               </div>
 
-              {/* Live Traffic Meter Bars */}
+              {/* Session cumulative transfer counters (no synthetic progress bars) */}
               {view.status.state === 'connected' && (
                 <div className={`p-3.5 rounded-2xl border space-y-2.5 ${t.subCard}`}>
+                  <div className={`text-[11px] font-medium ${t.muted}`}>
+                    {lang === 'th' ? 'ยอดรับ-ส่งสะสมในเซสชัน' : 'Session Cumulative Transfer'}
+                  </div>
                   <div className="flex items-center justify-between text-xs">
                     <span className={`flex items-center gap-1.5 font-medium ${t.muted}`}>
                       <ArrowDown className="h-3.5 w-3.5 text-emerald-500" />
@@ -951,14 +960,6 @@ export function AgentStatusCard({
                     <span className="font-mono text-emerald-500 font-bold">
                       {formatBytes(view.status.bytesReceived)}
                     </span>
-                  </div>
-                  <div className={`w-full h-1.5 rounded-full overflow-hidden ${isDark ? 'bg-stone-800' : 'bg-stone-200'}`}>
-                    <div
-                      className="h-full bg-emerald-500 rounded-full transition-all duration-500"
-                      style={{
-                        width: `${Math.min(100, Math.max(8, ((view.status.bytesReceived || 0) % 1048576) / 10485.76))}%`,
-                      }}
-                    />
                   </div>
 
                   <div className="flex items-center justify-between text-xs pt-1">
@@ -969,14 +970,6 @@ export function AgentStatusCard({
                     <span className="font-mono text-blue-500 font-bold">
                       {formatBytes(view.status.bytesSent)}
                     </span>
-                  </div>
-                  <div className={`w-full h-1.5 rounded-full overflow-hidden ${isDark ? 'bg-stone-800' : 'bg-stone-200'}`}>
-                    <div
-                      className="h-full bg-blue-500 rounded-full transition-all duration-500"
-                      style={{
-                        width: `${Math.min(100, Math.max(8, ((view.status.bytesSent || 0) % 524288) / 5242.88))}%`,
-                      }}
-                    />
                   </div>
                 </div>
               )}
@@ -999,11 +992,19 @@ export function AgentStatusCard({
                   </span>
                 </div>
                 <div className={`flex items-center gap-2.5 ${t.text}`}>
-                  <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                  {view.status.state === 'connected' ? (
+                    <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                  ) : (
+                    <ShieldCheck className={`h-4 w-4 shrink-0 ${t.muted}`} />
+                  )}
                   <span>
-                    {lang === 'th'
-                      ? 'อุโมงค์เข้ารหัส Curve25519 X25519 แข็งแกร่ง'
-                      : 'Strong Curve25519 X25519 Encrypted Tunnel'}
+                    {view.status.state === 'connected'
+                      ? (lang === 'th'
+                          ? `อุโมงค์เข้ารหัสทำงาน · ${tunnelProtocolLabel}`
+                          : `Encrypted tunnel active · ${tunnelProtocolLabel}`)
+                      : (lang === 'th'
+                          ? `โปรโตคอลพร้อมใช้งาน (ยังไม่เชื่อมต่อ) · ${tunnelProtocolLabel}`
+                          : `Protocol on standby (not connected) · ${tunnelProtocolLabel}`)}
                   </span>
                 </div>
               </div>

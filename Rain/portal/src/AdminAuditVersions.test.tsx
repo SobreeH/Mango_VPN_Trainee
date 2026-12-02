@@ -326,4 +326,41 @@ describe('Portal Admin Audit Logs & Agent Versions (fetch seam)', () => {
     expect(screen.queryByText('1.2.0')).not.toBeInTheDocument();
     expect(screen.getByText('2.0.0')).toBeInTheDocument();
   });
+
+  it('passes From/To date filters as from/to query parameters to /api/audit-logs', async () => {
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/audit-logs')) {
+        return new Response(
+          JSON.stringify({ items: [], total: 0, page: 1, pageSize: 20, totalPages: 1 }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response(JSON.stringify({ message: 'Not found' }), { status: 404 });
+    });
+
+    renderWithQuery(
+      <App
+        initialSession={{
+          accessToken: 'admin-token',
+          user: {
+            id: 'u-admin',
+            username: 'admin.test',
+            email: 'admin@mango.local',
+            role: RoleName.ADMIN,
+          },
+        }}
+      />,
+    );
+
+    await screen.findByRole('button', { name: /Toggle Auto-Refresh/i });
+    fireEvent.change(screen.getByLabelText('From date'), { target: { value: '2026-11-01' } });
+    fireEvent.change(screen.getByLabelText('To date'), { target: { value: '2026-11-30' } });
+
+    await waitFor(() => {
+      const auditUrls = fetchMock.mock.calls.map(([input]) => String(input)).filter((u) => u.includes('/api/audit-logs'));
+      expect(auditUrls.some((u) => u.includes('from=2026-11-01T00%3A00%3A00.000Z'))).toBe(true);
+      expect(auditUrls.some((u) => u.includes('to=2026-11-30T23%3A59%3A59.999Z'))).toBe(true);
+    });
+  });
 });

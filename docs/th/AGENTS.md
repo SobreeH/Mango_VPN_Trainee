@@ -1,4 +1,4 @@
-# 🤖 MANGO VPN — คู่มือการพัฒนาด้วย AI และการกำหนดขอบเขตโปรเจกต์ (`AGENTS.th.md`)
+# 🤖 MANGO VPN — คู่มือการพัฒนาด้วย AI และการกำหนดขอบเขตโปรเจกต์ (`docs/th/AGENTS.md`)
 
 > **เอกสารบังคับอ่านสำหรับ AI Coding Assistant ทุกตัว (Antigravity, Cursor, Claude Code, Copilot, OpenCode ฯลฯ)**  
 > เอกสารฉบับนี้เป็น **คู่มือการกำกับดูแลมาตรฐานหลัก (Authoritative Governance Guide)** สำหรับ AI ที่เข้ามาช่วยงาน **Rain** และ **Sobree** ในคลังโค้ดแบบ Monorepo ของ MANGO VPN เอกสารนี้ใช้แทนที่กฎเดิมในอดีต (ที่เคยห้ามแตะต้องโฟลเดอร์ของอีกฝ่ายอย่างเด็ดขาด)

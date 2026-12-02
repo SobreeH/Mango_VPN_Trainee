@@ -4,7 +4,7 @@
 
 > A Zero-Trust Role-Based WireGuard Remote Access & Policy Management System.
 
-MANGO VPN removes manual `.conf` file handling for corporate VPN users. Users sign in to a web portal with a password and an authenticator-app (TOTP) code. The control plane API issues a one-time connect ticket, and a local client agent (`Sobree/agent-windows`, which runs on Windows or Linux) generates a Curve25519 keypair in memory, registers it with the API, and brings up the WireGuard tunnel (`wireguard.exe` on Windows, `wg-quick` on Linux). A Linux gateway daemon programs WireGuard peers and role-based `nftables` policies. Admins manage users, devices, sessions, policies, audit logs, and agent versions from the portal.
+MANGO VPN removes manual `.conf` file handling for corporate VPN users. Users sign in to a web portal with a password and an authenticator-app (TOTP) code. The control plane API issues a one-time connect ticket, and a local client agent (`Sobree/agent-windows`) generates a Curve25519 keypair in memory, registers it with the API, and brings up the WireGuard tunnel (`wireguard.exe` on Windows, `wg-quick` on Linux). The packaged end-user installer (`mango-agent-setup-<version>.exe`) is Windows-only (Windows-first); Linux support is for developers running the Go agent from source for development/testing, and no end-user Linux installer package is distributed. A Linux gateway daemon programs WireGuard peers and role-based `nftables` policies. Admins manage users, devices, sessions, policies, audit logs, and agent versions from the portal.
 
 ---
 
@@ -23,7 +23,7 @@ MANGO VPN removes manual `.conf` file handling for corporate VPN users. Users si
 | Web portal (`@mango/portal` 0.2.0) | React 18.3, Vite 5, Tailwind CSS 3, TanStack Query 5, Zod 4 |
 | Control plane API (`@mango/api` 0.2.0) | Node.js >= 18, Fastify 4, Prisma 5, bcryptjs, jsonwebtoken |
 | Database | PostgreSQL 16 (`postgres:16-alpine` in Docker Compose, or embedded via `npm run db:start` for Docker-free Rain) |
-| Client Agent (`Sobree/agent-windows`) | Go 1.26 (`Sobree/agent-windows/go.mod`). Windows Service via `golang.org/x/sys/windows/svc` on Windows; `wg-quick` on Linux |
+| Client Agent (`Sobree/agent-windows`) | Go 1.26 (`Sobree/agent-windows/go.mod`). The packaged end-user installer (`mango-agent-setup-<version>.exe`) is Windows-only; Linux (`wg-quick`) is supported from Go source for developer/testing workflows only, with no distributed end-user Linux installer. |
 | VPN gateway daemon | Go 1.22 (`Sobree/vpn-daemon/go.mod`), `wg` and `nft` commands |
 | Shared contracts | `@mango/shared` (`packages/shared/src/contracts.ts`) |
 
@@ -99,7 +99,9 @@ Mango_VPN_Trainee/
 │   └── check-environment.ps1          # Windows PowerShell wrapper that delegates to check-environment.mjs
 │
 ├── docs/agents/                      # Agent skill configuration (issue tracker, triage labels, domain docs)
-├── docs/en/tutorial/                    # Chapter-based tutorial handbook (00–06); English and ภาษาไทย (th/)
+├── docs/en/tutorial/                    # English chapter-based tutorial handbook (00–06)
+├── docs/en/deploy/                      # English deployment guides and assets
+├── docs/th/                             # Thai README, AGENTS guide, and tutorial handbook
 ├── deploy/                           # Track B and C assets: gns3/, cloud-vm/, aws-managed/ (CloudFormation template)
 ├── .github/                           # CI workflow (ci.yml) and CODEOWNERS
 ├── docker-compose.yml                 # postgres, vpn-gateway, api, portal
@@ -150,7 +152,7 @@ npm run db:seed                      # needs SEED_ADMIN_USERNAME / SEED_ADMIN_PA
 # 3. Dev-only gateway daemon simulator on 127.0.0.1:50051 (terminal 2). No wg/nftables enforcement.
 npm run mock:daemon
 
-# 4. Local client agent simulator (terminal 3). It prints its PairingToken at startup.
+# 4. Local client agent simulator (terminal 3). It prints a PairingToken for the collapsed advanced manual-pairing form.
 npm run mock:agent
 
 # 5. Management API (terminal 4)
@@ -170,7 +172,7 @@ npm run dev:portal:client            # Client UI on :3002
 - **Portal UI**: Vite is configured in `Rain/portal/vite.config.ts` to run on `http://localhost:3000`, matching `CORS_ORIGIN` and `AGENT_ALLOWED_ORIGINS`. In dev, `Sobree/api` allows `http://localhost:3000`–`http://localhost:3002` (and the `127.0.0.1` equivalents) so the Staff and Client portals can call the API without extra CORS configuration.
 - **Single-link & per-user isolation**: You can test all roles (`ADMIN`, `STAFF`, `CLIENT`) on the single `http://localhost:3000` portal—the portal sends `X-Mango-Dev-User`, and `scripts/mock-agent.js` isolates agent session state and device fingerprints per username (`mock-<hash>-<username>`). When using `dev:portal:all` without a user hint, it falls back to `-<port>`.
 - **Root `.env` auto-loading**: `npm run dev:api` and `npm run db:seed` automatically load `.env` from the monorepo root when present (without overriding shell environment variables).
-- **Agent pairing**: Paste the mock agent's PairingToken into the portal's "Paste X-Mango-Agent-Token" field.
+- **Agent pairing**: **Pair Agent (One Click)** is the portal's primary method. The mock agent's `PairingToken` is for the collapsed **Advanced: Enter pairing token manually** form.
 - **Admin CRUD**: Edit the modules in `Rain/admin/src/` (`index.ts` mounts them).
 - **Seed the database**: Run `npm run db:seed`. It needs `SEED_ADMIN_USERNAME` and `SEED_ADMIN_PASSWORD` (at least 12 characters) in the environment (or root `.env`).
 
@@ -437,7 +439,7 @@ npm test
       ```
 - **In the browser (`http://localhost:3000`)**:
   1. **Password Login & TOTP Enrollment**: Sign in with the seeded `ADMIN` user -> scan the QR code (`MFA_SETUP_REQUIRED` -> `otpauthUri`) into an authenticator app -> submit the 6-digit code (`POST /api/auth/verify-otp`).
-  2. **Pair Local Agent**: Paste the `PairingToken` into the Portal's agent token field (`X-Mango-Agent-Token`).
+  2. **Pair Local Agent**: Use **Pair Agent (One Click)** as the primary method. For the mock-agent fallback/troubleshooting path, enter its `PairingToken` in the collapsed **Advanced: Enter pairing token manually** form.
   3. **Connect VPN**: Click **Connect VPN** -> Portal requests a 60s single-use ticket (`POST /api/vpn/ticket`) -> agent generates an in-memory Curve25519 keypair and calls `POST /api/vpn/connect` -> API allocates `10.13.13.x` and registers the peer + role policies in `vpn-gateway` *(requires `vpn-gateway` reachable at `VPN_DAEMON_URL`, otherwise API returns `502`)* -> agent activates `mango0`.
   4. **Admin CRUD, Staff Help & Real-Time Revocation**: Manage **Users**, **Devices**, **Sessions** (including **Terminate All Active**), **Policies**, **Gateways**, **Audit Logs**, and **Agent Versions**. Revoking a device, disconnecting a session, or deactivating a user tears down the VPN peer on `vpn-gateway` first before committing the DB update. Non-admin `STAFF` users see **Connection**, **Profile & Security**, and **Help** (which fetches active agent installers from `GET /api/vpn/agent-versions`); `CLIENT` users see a focused VPN-only portal.
 

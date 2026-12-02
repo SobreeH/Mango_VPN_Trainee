@@ -52,12 +52,9 @@ export function NetworkTopology({
   const t = getThemeClasses(isDark);
   const [selectedNode, setSelectedNode] = useState<TopologyNodeId | null>(null);
 
-  const primarySubnet =
-    allowedIps?.[0] ?? (userRole === 'STAFF' ? '10.20.0.0/16' : '10.30.1.0/24');
-  const displaySubnets =
-    allowedIps && allowedIps.length > 0
-      ? allowedIps
-      : ['10.13.13.0/24', userRole === 'STAFF' ? '10.20.0.0/16' : '10.30.1.0/24'];
+  const primarySubnet = allowedIps && allowedIps.length > 0 ? allowedIps[0] : null;
+  const displaySubnets = allowedIps && allowedIps.length > 0 ? allowedIps : [];
+  const notConnectedLabel = lang === 'th' ? 'ยังไม่เชื่อมต่อ' : 'Not connected';
 
   const toggleNode = (id: TopologyNodeId) => {
     setSelectedNode((prev) => (prev === id ? null : id));
@@ -122,7 +119,7 @@ export function NetworkTopology({
             </span>
           </div>
           <span className={`font-mono font-bold text-sm block ${t.heading}`}>
-            {assignedIp ? `IP: ${assignedIp}` : '10.13.13.2'}
+            {assignedIp ? `IP: ${assignedIp}` : (lang === 'th' ? 'ยังไม่ได้รับ IP' : 'Unassigned')}
           </span>
         </button>
 
@@ -160,7 +157,7 @@ export function NetworkTopology({
             </span>
           </div>
           <span className={`font-mono font-bold text-xs block ${t.text}`}>
-            {serverEndpoint ?? '127.0.0.1:51820'}
+            {serverEndpoint ?? notConnectedLabel}
           </span>
         </button>
 
@@ -198,7 +195,7 @@ export function NetworkTopology({
             </span>
           </div>
           <span className={`font-mono font-bold text-xs block ${t.text}`}>
-            {`Subnet: ${primarySubnet}`}
+            {primarySubnet ? `Subnet: ${primarySubnet}` : notConnectedLabel}
           </span>
         </button>
       </div>
@@ -267,13 +264,15 @@ export function NetworkTopology({
               <div>
                 <span className={`block text-[11px] ${t.muted}`}>Gateway Endpoint</span>
                 <span className={`font-mono font-semibold ${t.heading}`}>
-                  {serverEndpoint ?? '127.0.0.1:51820'}
+                  {serverEndpoint ?? notConnectedLabel}
                 </span>
               </div>
               <div>
                 <span className={`block text-[11px] ${t.muted}`}>Cipher / Key</span>
                 <span className={`font-mono ${t.text}`}>
-                  {publicKey ? `X25519 (${publicKey.slice(0, 10)}...)` : 'Curve25519'}
+                  {publicKey
+                    ? `X25519 (${publicKey.slice(0, 10)}...)`
+                    : (isConnected ? activeProviderName : notConnectedLabel)}
                 </span>
               </div>
               <div>
@@ -287,6 +286,13 @@ export function NetworkTopology({
 
           {selectedNode === 'network' && (
             <div className="space-y-2">
+              {displaySubnets.length === 0 && (
+                <p className={`text-[11px] ${t.muted}`}>
+                  {lang === 'th'
+                    ? 'เชื่อมต่อ VPN เพื่อดูเครือข่ายที่ได้รับอนุญาต'
+                    : 'Connect to VPN to view permitted subnets'}
+                </p>
+              )}
               <div className="flex flex-wrap gap-2">
                 {displaySubnets.map((cidr) => (
                   <span

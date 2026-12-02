@@ -21,7 +21,7 @@ The client agent comes in two forms:
 - **`Sobree/agent-windows`** (Go): the real agent, shipped to users as the installer `mango-agent-setup-<version>.exe`. It runs as the `MangoVpnAgent` Windows service and brings up the tunnel with `wireguard.exe`. A tray app (`mango-agent-tray.exe`) shows its status. See [section 1.5](#15-the-windows-agent-and-tray).
 - **`scripts/mock-agent.js`** (Node.js): a simulator of the same loopback contract for UI work. It does **not** install a tunnel. It is a developer tool only.
 
-There is no end-user client for Linux. Developers who want to run the agent from source can find the notes in [chapter 05](05-troubleshooting-and-reference.md#environment-variable-reference).
+There is no packaged end-user installer for Linux (Windows `.exe` only); developers who want to run the Go agent from source on Linux (`wg-quick`) can find the notes in [chapter 05](05-troubleshooting-and-reference.md#environment-variable-reference).
 
 ### 1.1 Components
 

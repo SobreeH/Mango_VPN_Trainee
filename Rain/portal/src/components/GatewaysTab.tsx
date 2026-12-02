@@ -16,6 +16,7 @@ import {
 } from '../lib/adminApi';
 import { getThemeClasses, type UiLang } from '../lib/theme';
 import { ConfirmModal } from './ConfirmModal';
+import { useToast } from './Toast';
 
 interface GatewaysTabProps {
   apiBaseUrl: string;
@@ -40,6 +41,7 @@ const DEFAULT_SUBNET_BY_PROVIDER: Record<VpnProviderType, string> = {
 export function GatewaysTab({ apiBaseUrl, accessToken, auth, lang = 'th', isDark = true }: GatewaysTabProps) {
   const t = getThemeClasses(isDark);
   const queryClient = useQueryClient();
+  const { showToast } = useToast();
   const [name, setName] = useState('');
   const [providerType, setProviderType] = useState<VpnProviderType>(VpnProviderType.WIREGUARD);
   const [endpoint, setEndpoint] = useState('');
@@ -77,19 +79,43 @@ export function GatewaysTab({ apiBaseUrl, accessToken, auth, lang = 'th', isDark
         },
         auth,
       ),
-    onSuccess: () => {
+    onSuccess: (gateway) => {
+      showToast({
+        type: 'success',
+        title: 'Gateway Registered',
+        message: `Gateway ${gateway.name} (${gateway.providerType}) was registered successfully.`,
+      });
       setName('');
       setEndpoint('');
       setIsDefault(false);
       void queryClient.invalidateQueries({ queryKey: ['gateways', apiBaseUrl] });
+    },
+    onError: (err) => {
+      showToast({
+        type: 'error',
+        title: 'Registration Failed',
+        message: err instanceof Error ? err.message : 'Failed to register gateway',
+      });
     },
   });
 
   const toggleMutation = useMutation({
     mutationFn: (gw: VpnGatewayDto) =>
       updateGateway(apiBaseUrl, accessToken, gw.id, { isEnabled: !gw.isEnabled }, auth),
-    onSuccess: () => {
+    onSuccess: (gateway) => {
+      showToast({
+        type: gateway.isEnabled ? 'success' : 'warning',
+        title: 'Gateway Status Updated',
+        message: `Gateway ${gateway.name} is now ${gateway.isEnabled ? 'Enabled' : 'Disabled'}.`,
+      });
       void queryClient.invalidateQueries({ queryKey: ['gateways', apiBaseUrl] });
+    },
+    onError: (err) => {
+      showToast({
+        type: 'error',
+        title: 'Status Update Failed',
+        message: err instanceof Error ? err.message : 'Failed to update gateway status',
+      });
     },
   });
 
@@ -97,7 +123,20 @@ export function GatewaysTab({ apiBaseUrl, accessToken, auth, lang = 'th', isDark
     mutationFn: (id: string) => deleteGateway(apiBaseUrl, accessToken, id, auth),
     onSuccess: () => {
       setPendingDelete(null);
+      showToast({
+        type: 'success',
+        title: 'Gateway Deleted',
+        message: 'The VPN gateway was removed successfully.',
+      });
       void queryClient.invalidateQueries({ queryKey: ['gateways', apiBaseUrl] });
+    },
+    onError: (err) => {
+      setPendingDelete(null);
+      showToast({
+        type: 'error',
+        title: 'Deletion Failed',
+        message: err instanceof Error ? err.message : 'Failed to delete gateway',
+      });
     },
   });
 

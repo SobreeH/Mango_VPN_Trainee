@@ -110,12 +110,13 @@ npm run dev:portal   # เทอร์มินัล B
 
 Portal เรียก `127.0.0.1:47821` ดังนั้น Agent ต้องรันบนเครื่อง client ไม่ใช่ใน Docker เลือกแนวทางทดสอบ:
 
-- **ทดสอบ UI ด้วย mock (ไม่มีอุโมงค์จริง):** `npm run mock:agent` พิมพ์กล่องเริ่มต้นพร้อม `PairingToken:` คัดลอกโทเคนและใช้ปุ่ม **Pair Agent** ใน Track A เท่านั้น
-- **ทดสอบ Agent จริงบน Windows:** วาง installer `.exe` ไว้ใน `Rain/portal/public/downloads/` แล้วเปิด URL `/downloads/<ชื่อไฟล์>.exe` จาก Portal เพื่อติดตั้ง; กลับมาคลิก **Pair Agent (One Click)** (ภาษาไทย **จับคู่ Agent อัตโนมัติ**)
+- วิธีหลักในการจับคู่บน Portal คือคลิก **จับคู่ Agent อัตโนมัติ (Pair Agent (One Click))**; ผู้ใช้จริงติดตั้ง Windows installer `.exe` จาก `/downloads/` ก่อน
+- **ทดสอบ UI ด้วย mock (ไม่มีอุโมงค์จริง):** `npm run mock:agent` พิมพ์ `PairingToken:` ซึ่งใช้ได้ในฟอร์มที่ยุบอยู่ **ขั้นสูง: กรอก Pairing Token ด้วยตนเอง** เท่านั้น หากจำเป็นต้องจับคู่แบบ manual
+- **ทดสอบ Agent จริงบน Windows:** วาง installer `.exe` ไว้ใน `Rain/portal/public/downloads/` แล้วเปิด URL `/downloads/<ชื่อไฟล์>.exe` จาก Portal เพื่อติดตั้ง; กลับมาใช้วิธีจับคู่หลักข้างต้น
 
 การทดสอบ Agent แบบ Linux/`wg-quick` หากจำเป็นเป็นงานพัฒนา Track A เท่านั้น ไม่ใช่ขั้นตอนสำหรับผู้ใช้
 
-**สิ่งที่ควรเห็น:** mock แสดง `PairingToken:` สำหรับการทดสอบ UI หรือ Portal แสดง Agent ว่าพร้อมจับคู่หลังติดตั้ง Windows installer
+**สิ่งที่ควรเห็น:** mock แสดง `PairingToken:` สำหรับฟอร์มขั้นสูงในการทดสอบ UI หรือ Portal แสดง Agent ว่าพร้อมจับคู่หลังติดตั้ง Windows installer และใช้ **จับคู่ Agent อัตโนมัติ (Pair Agent (One Click))**
 
 ### 1.4 ทางเลือกเสริม - พิสูจน์การบังคับใช้ตามบทบาทด้วย target harness ในเครื่อง
 

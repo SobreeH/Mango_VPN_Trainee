@@ -1143,9 +1143,14 @@ function AppPortal({ initialSession = null, apiBaseUrl = DEFAULT_API_URL }: AppP
                                   type="button"
                                   aria-label={`Copy SHA-256 for ${ver.version}`}
                                   onClick={() => {
-                                    void navigator.clipboard?.writeText(ver.sha256Checksum);
-                                    setCopiedChecksumId(ver.id);
-                                    setTimeout(() => setCopiedChecksumId((prev) => (prev === ver.id ? null : prev)), 2000);
+                                    if (!navigator.clipboard?.writeText) return;
+                                    void navigator.clipboard
+                                      .writeText(ver.sha256Checksum)
+                                      .then(() => {
+                                        setCopiedChecksumId(ver.id);
+                                        setTimeout(() => setCopiedChecksumId((prev) => (prev === ver.id ? null : prev)), 2000);
+                                      })
+                                      .catch(() => {});
                                   }}
                                   className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 border text-[10px] transition-colors ${
                                     isDark
