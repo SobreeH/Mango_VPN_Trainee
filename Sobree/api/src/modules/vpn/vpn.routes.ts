@@ -68,9 +68,9 @@ function toSharedRole(role: PrismaRoleName): RoleName {
       return RoleName.ADMIN;
     case PrismaRoleName.STAFF:
       return RoleName.STAFF;
-    case PrismaRoleName.CLIENT:
+    case PrismaRoleName.CUSTOMER:
     default:
-      return RoleName.CLIENT;
+      return RoleName.CUSTOMER;
   }
 }
 

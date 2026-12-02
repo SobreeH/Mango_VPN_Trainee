@@ -84,7 +84,7 @@ export function registerUserRoutes(
       return reply.status(400).send({
         statusCode: 400,
         error: 'Bad Request',
-        message: 'role must be ADMIN, STAFF, or CLIENT',
+        message: 'role must be ADMIN, STAFF, or CUSTOMER',
       });
     }
 

@@ -29,9 +29,9 @@ function toSharedRole(role: PrismaRoleName): RoleName {
       return RoleName.ADMIN;
     case PrismaRoleName.STAFF:
       return RoleName.STAFF;
-    case PrismaRoleName.CLIENT:
+    case PrismaRoleName.CUSTOMER:
     default:
-      return RoleName.CLIENT;
+      return RoleName.CUSTOMER;
   }
 }
 
@@ -192,7 +192,7 @@ export function registerPolicyRoutes(
       return reply.status(400).send({
         statusCode: 400,
         error: 'Bad Request',
-        message: 'role must be ADMIN, STAFF, or CLIENT',
+        message: 'role must be ADMIN, STAFF, or CUSTOMER',
       });
     }
     if (!name) {

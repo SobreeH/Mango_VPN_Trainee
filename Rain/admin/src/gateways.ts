@@ -101,7 +101,7 @@ export function registerGatewayRoutes(app: FastifyInstance, prisma: PrismaClient
       ? body.dns.map((d) => String(d).trim()).filter(Boolean)
       : ['1.1.1.1'];
     const allowedRoles = body.allowedRoles === undefined
-      ? [RoleName.ADMIN, RoleName.STAFF, RoleName.CLIENT]
+      ? [RoleName.ADMIN, RoleName.STAFF, RoleName.CUSTOMER]
       : parseAllowedRoles(body.allowedRoles);
     const isDefault = Boolean(body.isDefault ?? false);
     const isEnabled = body.isEnabled ?? true;
@@ -145,7 +145,7 @@ export function registerGatewayRoutes(app: FastifyInstance, prisma: PrismaClient
       return reply.status(400).send({
         statusCode: 400,
         error: 'Bad Request',
-        message: 'allowedRoles must be a non-empty list of ADMIN, STAFF, or CLIENT',
+        message: 'allowedRoles must be a non-empty list of ADMIN, STAFF, or CUSTOMER',
       });
     }
 
@@ -290,7 +290,7 @@ export function registerGatewayRoutes(app: FastifyInstance, prisma: PrismaClient
           return reply.status(400).send({
             statusCode: 400,
             error: 'Bad Request',
-            message: 'allowedRoles must be a non-empty list of ADMIN, STAFF, or CLIENT',
+            message: 'allowedRoles must be a non-empty list of ADMIN, STAFF, or CUSTOMER',
           });
         }
         data.allowedRoles = parsedRoles as PrismaRoleName[];

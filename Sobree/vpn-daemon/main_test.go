@@ -314,7 +314,7 @@ func validTestPubKeyN(seed byte) string {
 	return base64.StdEncoding.EncodeToString(b)
 }
 
-func TestSyncPoliciesForAdminStaffAndClientRoles(t *testing.T) {
+func TestSyncPoliciesForAdminStaffAndCustomerRoles(t *testing.T) {
 	runner := &fakeCommandRunner{}
 	secret := "super-secret-daemon-token-32-chars"
 	mux := NewMux(DaemonConfig{
@@ -345,7 +345,7 @@ func TestSyncPoliciesForAdminStaffAndClientRoles(t *testing.T) {
 			{
 				"publicKey":  validTestPubKeyN(3),
 				"assignedIp": "10.13.13.4",
-				"role":       "CLIENT",
+				"role":       "CUSTOMER",
 				"policies":   []map[string]any{},
 			},
 		},
@@ -374,7 +374,7 @@ func TestSyncPoliciesForAdminStaffAndClientRoles(t *testing.T) {
 		{name: "nft", args: []string{"add", "rule", "inet", "mango_vpn", "forward", "iifname", "wg0", "ip", "saddr", "10.13.13.3", "ip", "daddr", "10.10.0.0/16", "udp", "dport", "5000-5010", "accept"}},
 		{name: "nft", args: []string{"add", "rule", "inet", "mango_vpn", "forward", "iifname", "wg0", "ip", "saddr", "10.13.13.3", "ip", "daddr", "10.20.0.0/16", "ip", "protocol", "icmp", "drop"}},
 		{name: "nft", args: []string{"add", "rule", "inet", "mango_vpn", "forward", "iifname", "wg0", "ip", "saddr", "10.13.13.3", "drop"}},
-		// CLIENT peer 10.13.13.4 (no ALLOW rules -> deny-by-default)
+		// CUSTOMER peer 10.13.13.4 (no ALLOW rules -> deny-by-default)
 		{name: "nft", args: []string{"add", "rule", "inet", "mango_vpn", "forward", "iifname", "wg0", "ip", "saddr", "10.13.13.4", "drop"}},
 	}
 
@@ -553,7 +553,7 @@ func TestFortinetAndCiscoDriversProvisionSyncAndRemovePeers(t *testing.T) {
 		"gatewayId":       "gw-cs-1",
 		"peerIdentity":    "cisco-bob-456",
 		"assignedIp":      "10.50.0.12",
-		"role":            "CLIENT",
+		"role":            "CUSTOMER",
 		"username":        "bob",
 		"ephemeralSecret": "cisco-ephemeral-token-xyz",
 		"policies":        []map[string]any{},
@@ -901,7 +901,7 @@ func TestApplianceDriversFailLoudlyWhenUnconfigured(t *testing.T) {
 				"providerType": "WIREGUARD",
 				"publicKey":    validTestPubKey(),
 				"assignedIp":   "10.13.13.5",
-				"role":         "CLIENT",
+				"role":         "CUSTOMER",
 				"policies":     []map[string]any{},
 			},
 		},

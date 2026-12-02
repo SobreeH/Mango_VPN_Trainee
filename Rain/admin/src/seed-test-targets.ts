@@ -23,21 +23,21 @@ type PolicySeed = { role: RoleName; name: string; targetCidr: string; protocol: 
 const policies: PolicySeed[] = [
   { role: RoleName.ADMIN, name: 'Track B: Admin Zone (HTTP/HTTPS)', targetCidr: '10.99.0.0/24', protocol: PolicyProtocol.ANY, portRange: null, action: PolicyAction.ALLOW, priority: 10 },
   { role: RoleName.ADMIN, name: 'Track B: Staff Zone (HTTP/HTTPS)', targetCidr: '10.20.0.0/16', protocol: PolicyProtocol.ANY, portRange: null, action: PolicyAction.ALLOW, priority: 20 },
-  { role: RoleName.ADMIN, name: 'Track B: Client Zone (HTTP/HTTPS)', targetCidr: '10.30.0.0/24', protocol: PolicyProtocol.ANY, portRange: null, action: PolicyAction.ALLOW, priority: 30 },
+  { role: RoleName.ADMIN, name: 'Track B: Customer Zone (HTTP/HTTPS)', targetCidr: '10.30.0.0/24', protocol: PolicyProtocol.ANY, portRange: null, action: PolicyAction.ALLOW, priority: 30 },
   { role: RoleName.STAFF, name: 'Track B: Deny Admin Zone', targetCidr: '10.99.0.0/24', protocol: PolicyProtocol.ANY, portRange: null, action: PolicyAction.DENY, priority: 50 },
   { role: RoleName.STAFF, name: 'Track B: Allow Staff Web (HTTP)', targetCidr: '10.20.0.0/16', protocol: PolicyProtocol.TCP, portRange: '80', action: PolicyAction.ALLOW, priority: 100 },
   { role: RoleName.STAFF, name: 'Allow Internal Web', targetCidr: '10.20.0.0/16', protocol: PolicyProtocol.TCP, portRange: '443', action: PolicyAction.ALLOW, priority: 101 },
-  { role: RoleName.STAFF, name: 'Track B: Allow Client Zone (HTTP)', targetCidr: '10.30.0.0/24', protocol: PolicyProtocol.TCP, portRange: '80', action: PolicyAction.ALLOW, priority: 110 },
-  { role: RoleName.STAFF, name: 'Track B: Allow Client Zone (HTTPS)', targetCidr: '10.30.0.0/24', protocol: PolicyProtocol.TCP, portRange: '443', action: PolicyAction.ALLOW, priority: 111 },
-  { role: RoleName.CLIENT, name: 'Block Admin Subnet', targetCidr: '10.99.0.0/24', protocol: PolicyProtocol.ANY, portRange: null, action: PolicyAction.DENY, priority: 50 },
-  { role: RoleName.CLIENT, name: 'Track B: Deny Staff Zone', targetCidr: '10.20.0.0/16', protocol: PolicyProtocol.ANY, portRange: null, action: PolicyAction.DENY, priority: 60 },
-  { role: RoleName.CLIENT, name: 'Track B: Allow Client Zone (HTTP)', targetCidr: '10.30.0.0/24', protocol: PolicyProtocol.TCP, portRange: '80', action: PolicyAction.ALLOW, priority: 100 },
-  { role: RoleName.CLIENT, name: 'Track B: Allow Client Zone (HTTPS)', targetCidr: '10.30.0.0/24', protocol: PolicyProtocol.TCP, portRange: '443', action: PolicyAction.ALLOW, priority: 101 },
+  { role: RoleName.STAFF, name: 'Track B: Allow Customer Zone (HTTP)', targetCidr: '10.30.0.0/24', protocol: PolicyProtocol.TCP, portRange: '80', action: PolicyAction.ALLOW, priority: 110 },
+  { role: RoleName.STAFF, name: 'Track B: Allow Customer Zone (HTTPS)', targetCidr: '10.30.0.0/24', protocol: PolicyProtocol.TCP, portRange: '443', action: PolicyAction.ALLOW, priority: 111 },
+  { role: RoleName.CUSTOMER, name: 'Block Admin Subnet', targetCidr: '10.99.0.0/24', protocol: PolicyProtocol.ANY, portRange: null, action: PolicyAction.DENY, priority: 50 },
+  { role: RoleName.CUSTOMER, name: 'Track B: Deny Staff Zone', targetCidr: '10.20.0.0/16', protocol: PolicyProtocol.ANY, portRange: null, action: PolicyAction.DENY, priority: 60 },
+  { role: RoleName.CUSTOMER, name: 'Track B: Allow Customer Zone (HTTP)', targetCidr: '10.30.0.0/24', protocol: PolicyProtocol.TCP, portRange: '80', action: PolicyAction.ALLOW, priority: 100 },
+  { role: RoleName.CUSTOMER, name: 'Track B: Allow Customer Zone (HTTPS)', targetCidr: '10.30.0.0/24', protocol: PolicyProtocol.TCP, portRange: '443', action: PolicyAction.ALLOW, priority: 101 },
 ];
 
 export async function seedTestTargetPolicies(prisma: PrismaClient): Promise<void> {
   const roles = new Map<RoleName, { id: string }>();
-  for (const name of [RoleName.ADMIN, RoleName.STAFF, RoleName.CLIENT]) {
+  for (const name of [RoleName.ADMIN, RoleName.STAFF, RoleName.CUSTOMER]) {
     const role = await prisma.role.findFirst({ where: { name } });
     if (!role) throw new Error(`Missing ${name} role. Run npm run db:seed first.`);
     roles.set(name, role);

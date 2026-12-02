@@ -57,7 +57,7 @@ describe('VPN Connect Ticket HTTP Seam (app.inject against PostgreSQL)', () => {
   });
 
   async function seedUser(options: { username: string; isActive?: boolean; role?: RoleName }) {
-    const roleName = options.role ?? RoleName.CLIENT;
+    const roleName = options.role ?? RoleName.CUSTOMER;
     const role = await prisma.role.upsert({
       where: { name: roleName },
       update: {},
@@ -419,7 +419,7 @@ describe('VPN Connect & Disconnect HTTP Seam (app.inject against PostgreSQL)', (
 
   it('scopes identical device fingerprints per user while keeping both sessions active', async () => {
     const userA = await seedUserAndTicket({ username: 'same-fingerprint-staff', role: RoleName.STAFF });
-    const userB = await seedUserAndTicket({ username: 'same-fingerprint-client', role: RoleName.CLIENT });
+    const userB = await seedUserAndTicket({ username: 'same-fingerprint-client', role: RoleName.CUSTOMER });
     const deviceFingerprint = 'fp-shared-between-users';
 
     const firstRes = await app.inject({
@@ -472,7 +472,7 @@ describe('VPN Connect & Disconnect HTTP Seam (app.inject against PostgreSQL)', (
 
   it('revokes an identical fingerprint only for its owning user', async () => {
     const userA = await seedUserAndTicket({ username: 'revoked-shared-staff', role: RoleName.STAFF });
-    const userB = await seedUserAndTicket({ username: 'revoked-shared-client', role: RoleName.CLIENT });
+    const userB = await seedUserAndTicket({ username: 'revoked-shared-client', role: RoleName.CUSTOMER });
     const deviceFingerprint = 'fp-revoked-for-one-user';
 
     const firstRes = await app.inject({

@@ -106,9 +106,9 @@ describe('Admin Policies & Daemon Sync HTTP Seam (app.inject against PostgreSQL)
     return { user, role, token };
   }
 
-  it('rejects unauthenticated (401) and non-ADMIN STAFF/CLIENT tokens (403) on policy endpoints', async () => {
+  it('rejects unauthenticated (401) and non-ADMIN STAFF/CUSTOMER tokens (403) on policy endpoints', async () => {
     const { token: staffToken } = await seedUser('staff.pol', RoleName.STAFF);
-    const { token: clientToken } = await seedUser('client.pol', RoleName.CLIENT);
+    const { token: clientToken } = await seedUser('client.pol', RoleName.CUSTOMER);
 
     const unauth = await app.inject({ method: 'GET', url: '/api/policies' });
     expect(unauth.statusCode).toBe(401);
