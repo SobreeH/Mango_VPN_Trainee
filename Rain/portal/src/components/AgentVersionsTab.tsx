@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, CheckCircle2, Download, Package, Search, Shield, UploadCloud, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Download, Package, Pencil, Search, Shield, UploadCloud, X } from 'lucide-react';
 import type { AgentVersionDto, UpdateAgentVersionRequest } from '@mango/shared';
 import type { AuthRefreshContext } from '../api/auth';
 import {
@@ -9,6 +9,7 @@ import {
   updateAgentVersion,
 } from '../lib/adminApi';
 import { getThemeClasses, type UiLang } from '../lib/theme';
+import { useToast } from './Toast';
 
 interface AgentVersionsTabProps {
   apiBaseUrl: string;
@@ -21,6 +22,7 @@ interface AgentVersionsTabProps {
 export function AgentVersionsTab({ apiBaseUrl, accessToken, auth, lang = 'th', isDark = true }: AgentVersionsTabProps) {
   const t = getThemeClasses(isDark);
   const queryClient = useQueryClient();
+  const { showToast } = useToast();
   const [version, setVersion] = useState('');
   const [platform, setPlatform] = useState('windows-x64');
   const [downloadUrl, setDownloadUrl] = useState('');
@@ -28,6 +30,9 @@ export function AgentVersionsTab({ apiBaseUrl, accessToken, auth, lang = 'th', i
   const [isRequired, setIsRequired] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [platformFilter, setPlatformFilter] = useState<'ALL' | 'windows-x64' | 'linux-x64'>('ALL');
+  const [editingItem, setEditingItem] = useState<AgentVersionDto | null>(null);
+  const [editDownloadUrl, setEditDownloadUrl] = useState('');
+  const [editChecksum, setEditChecksum] = useState('');
 
   const listQuery = useQuery({
     queryKey: ['agent-versions', apiBaseUrl],
@@ -62,11 +67,45 @@ export function AgentVersionsTab({ apiBaseUrl, accessToken, auth, lang = 'th', i
   const updateMutation = useMutation({
     mutationFn: ({ id, patch }: { id: string; patch: UpdateAgentVersionRequest }) =>
       updateAgentVersion(apiBaseUrl, accessToken, id, patch, auth),
-    onSuccess: () => {
+    onSuccess: (updated) => {
+      setEditingItem(null);
+      showToast({
+        type: 'success',
+        title: lang === 'th' ? 'อัปเดตเวอร์ชัน Agent แล้ว' : 'Agent Version Updated',
+        message:
+          lang === 'th'
+            ? `บันทึกการเปลี่ยนแปลงของ v${updated.version} เรียบร้อย`
+            : `Saved changes for agent v${updated.version}.`,
+      });
       void queryClient.invalidateQueries({ queryKey: ['agent-versions', apiBaseUrl] });
       void queryClient.invalidateQueries({ queryKey: ['vpn-agent-versions', apiBaseUrl] });
     },
+    onError: (err) => {
+      showToast({
+        type: 'error',
+        title: lang === 'th' ? 'อัปเดตไม่สำเร็จ' : 'Update Failed',
+        message: err instanceof Error ? err.message : 'Failed to update agent version',
+      });
+    },
   });
+
+  const openEditModal = (item: AgentVersionDto) => {
+    setEditingItem(item);
+    setEditDownloadUrl(item.downloadUrl);
+    setEditChecksum(item.sha256Checksum);
+  };
+
+  const handleEditSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!editingItem) return;
+    updateMutation.mutate({
+      id: editingItem.id,
+      patch: {
+        downloadUrl: editDownloadUrl.trim(),
+        sha256Checksum: editChecksum.trim(),
+      },
+    });
+  };
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -169,6 +208,11 @@ export function AgentVersionsTab({ apiBaseUrl, accessToken, auth, lang = 'th', i
               placeholder="https://vpn.example.com/downloads/mango-agent-setup-2.0.0.exe"
               className={`w-full h-10 rounded-xl border px-3.5 text-xs focus:outline-none transition-colors ${t.input}`}
             />
+            <p className={`text-[11px] ${t.muted}`}>
+              {lang === 'th'
+                ? 'สำหรับทดสอบในเครื่อง: วางไฟล์ใน Rain/portal/public/downloads/ แล้วใช้ http://localhost:3000/downloads/<ชื่อไฟล์>.exe'
+                : 'Local Track A: place installer in Rain/portal/public/downloads/ and use http://localhost:3000/downloads/<file>.exe'}
+            </p>
           </div>
 
           <div className="space-y-1.5">
@@ -314,18 +358,28 @@ export function AgentVersionsTab({ apiBaseUrl, accessToken, auth, lang = 'th', i
                 {filteredVersions.map((item) => (
                   <tr key={item.id} className={`transition-colors ${t.tableRow}`}>
                     <td className="px-5 py-4">
-                      <div className="flex items-center gap-2">
-                        <span className={`font-mono font-bold text-sm ${t.heading}`}>{item.version}</span>
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className={`font-mono font-bold text-sm ${t.heading}`}>{item.version}</span>
+                          {item.downloadUrl && (
+                            <a
+                              href={item.downloadUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={item.downloadUrl}
+                              className={`${t.muted} hover:text-emerald-400`}
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                            </a>
+                          )}
+                        </div>
                         {item.downloadUrl && (
-                          <a
-                            href={item.downloadUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title="Download Link"
-                            className={`${t.muted} hover:text-emerald-400`}
+                          <p
+                            className={`text-[11px] font-mono truncate max-w-[220px] sm:max-w-xs ${t.muted}`}
+                            title={item.downloadUrl}
                           >
-                            <Download className="h-3.5 w-3.5" />
-                          </a>
+                            {item.downloadUrl}
+                          </p>
                         )}
                       </div>
                     </td>
@@ -361,6 +415,15 @@ export function AgentVersionsTab({ apiBaseUrl, accessToken, auth, lang = 'th', i
                     </td>
                     <td className="px-5 py-4 text-right">
                       <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          aria-label={`Edit ${item.version}`}
+                          onClick={() => openEditModal(item)}
+                          className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold border transition-colors hover:border-emerald-500/40 hover:text-emerald-400 ${t.secondaryBtn}`}
+                        >
+                          <Pencil className="h-3 w-3" />
+                          <span>{lang === 'th' ? 'แก้ไข' : 'Edit'}</span>
+                        </button>
                         <button
                           type="button"
                           aria-label={item.isActive ? 'Deactivate' : 'Activate'}
@@ -405,6 +468,89 @@ export function AgentVersionsTab({ apiBaseUrl, accessToken, auth, lang = 'th', i
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Download URL & SHA-256 Modal */}
+      {editingItem && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Edit Agent Version"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+        >
+          <div className={`w-full max-w-lg rounded-3xl border p-6 space-y-5 shadow-2xl ${t.modal}`}>
+            <div className={`flex items-center justify-between border-b pb-3 ${t.border}`}>
+              <div>
+                <h3 className={`text-sm font-bold ${t.heading}`}>
+                  {lang === 'th'
+                    ? `แก้ไขลิงก์ดาวน์โหลด v${editingItem.version}`
+                    : `Edit Agent Version v${editingItem.version}`}
+                </h3>
+                <p className={`text-[11px] font-mono ${t.muted}`}>{editingItem.platform}</p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close edit modal"
+                onClick={() => setEditingItem(null)}
+                className={`p-1.5 rounded-xl transition-colors ${t.muted} hover:text-rose-400`}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleEditSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <label htmlFor="edit-agent-download-url" className={`block text-xs font-medium ${t.muted}`}>
+                  {lang === 'th' ? 'ลิงก์ดาวน์โหลด (Download URL)' : 'Download URL'}
+                </label>
+                <input
+                  id="edit-agent-download-url"
+                  aria-label="Edit Download URL"
+                  type="url"
+                  required
+                  value={editDownloadUrl}
+                  onChange={(e) => setEditDownloadUrl(e.target.value)}
+                  className={`w-full h-10 rounded-xl border px-3.5 text-xs focus:outline-none transition-colors ${t.input}`}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="edit-agent-checksum" className={`block text-xs font-medium ${t.muted}`}>
+                  SHA-256 Checksum
+                </label>
+                <input
+                  id="edit-agent-checksum"
+                  aria-label="Edit SHA-256 Checksum"
+                  type="text"
+                  required
+                  value={editChecksum}
+                  onChange={(e) => setEditChecksum(e.target.value)}
+                  className={`w-full h-10 rounded-xl border px-3.5 text-xs font-mono focus:outline-none transition-colors ${t.input}`}
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingItem(null)}
+                  className={`rounded-xl border px-4 py-2 text-xs font-semibold transition-colors ${t.secondaryBtn}`}
+                >
+                  {lang === 'th' ? 'ยกเลิก' : 'Cancel'}
+                </button>
+                <button
+                  type="submit"
+                  aria-label="Save Changes"
+                  disabled={updateMutation.isPending}
+                  className="rounded-xl bg-[#059669] hover:bg-[#047857] px-5 py-2 text-xs font-bold text-white shadow-sm disabled:opacity-50 transition-colors"
+                >
+                  {updateMutation.isPending
+                    ? (lang === 'th' ? 'กำลังบันทึก...' : 'Saving...')
+                    : (lang === 'th' ? 'บันทึกการเปลี่ยนแปลง' : 'Save Changes')}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

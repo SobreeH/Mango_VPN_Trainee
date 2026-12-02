@@ -363,4 +363,82 @@ describe('Portal Admin Audit Logs & Agent Versions (fetch seam)', () => {
       expect(auditUrls.some((u) => u.includes('to=2026-11-30T23%3A59%3A59.999Z'))).toBe(true);
     });
   });
+
+  it('allows ADMIN to edit an existing Agent Version download URL and SHA-256 checksum', async () => {
+    const versionItem = {
+      id: 'ver-edit-1',
+      version: '2.1.0',
+      platform: 'windows-x64',
+      downloadUrl: 'https://downloads.mango.local/agent-2.1.0.msi',
+      sha256Checksum: 'a'.repeat(64),
+      isActive: true,
+      isRequired: false,
+      releasedAt: '2026-12-01T00:00:00.000Z',
+    };
+
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      if (url.includes('/api/audit-logs')) {
+        return new Response(
+          JSON.stringify({ items: [], total: 0, page: 1, pageSize: 20, totalPages: 1 }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.endsWith('/api/agent-versions') && method === 'GET') {
+        return new Response(JSON.stringify({ items: [versionItem] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.endsWith('/api/agent-versions/ver-edit-1') && method === 'PATCH') {
+        const body = JSON.parse(String(init?.body));
+        Object.assign(versionItem, body);
+        return new Response(JSON.stringify(versionItem), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ message: 'Not found' }), { status: 404 });
+    });
+
+    renderWithQuery(
+      <App
+        initialSession={{
+          accessToken: 'admin-token',
+          user: {
+            id: 'u-admin',
+            username: 'admin.test',
+            email: 'admin@mango.local',
+            role: RoleName.ADMIN,
+          },
+        }}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: /Agent Versions/i }));
+    expect(await screen.findByText('2.1.0')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Edit 2\.1\.0/i }));
+    fireEvent.change(screen.getByLabelText(/Edit Download URL/i), {
+      target: { value: 'http://localhost:3000/downloads/mango-agent-2.1.0.exe' },
+    });
+    fireEvent.change(screen.getByLabelText(/Edit SHA-256 Checksum/i), {
+      target: { value: 'd'.repeat(64) },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/api/agent-versions/ver-edit-1'),
+        expect.objectContaining({
+          method: 'PATCH',
+          body: JSON.stringify({
+            downloadUrl: 'http://localhost:3000/downloads/mango-agent-2.1.0.exe',
+            sha256Checksum: 'd'.repeat(64),
+          }),
+        }),
+      );
+    });
+  });
 });
