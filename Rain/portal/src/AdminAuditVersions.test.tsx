@@ -94,9 +94,11 @@ describe('Portal Admin Audit Logs & Agent Versions (fetch seam)', () => {
       />,
     );
 
-    expect(screen.getByRole('tab', { name: /Audit Logs/i })).toBeInTheDocument();
+    const auditTab = screen.getByRole('tab', { name: /Audit Logs/i });
+    expect(auditTab).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Agent Versions/i })).toBeInTheDocument();
 
+    fireEvent.click(auditTab);
     expect(await screen.findByText('auth.verify_otp')).toBeInTheDocument();
     expect(screen.getAllByText('admin.test').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('10.0.0.5')).toBeInTheDocument();
@@ -145,6 +147,7 @@ describe('Portal Admin Audit Logs & Agent Versions (fetch seam)', () => {
       />,
     );
 
+    fireEvent.click(screen.getByRole('tab', { name: /Audit Logs/i }));
     expect(await screen.findByText(/No audit logs found/i)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/Action filter/i), {
@@ -313,6 +316,7 @@ describe('Portal Admin Audit Logs & Agent Versions (fetch seam)', () => {
       />,
     );
 
+    fireEvent.click(screen.getByRole('tab', { name: /Audit Logs/i }));
     const autoBtn = await screen.findByRole('button', { name: /Toggle Auto-Refresh/i });
     expect(autoBtn).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(autoBtn);
@@ -353,6 +357,7 @@ describe('Portal Admin Audit Logs & Agent Versions (fetch seam)', () => {
       />,
     );
 
+    fireEvent.click(screen.getByRole('tab', { name: /Audit Logs/i }));
     await screen.findByRole('button', { name: /Toggle Auto-Refresh/i });
     fireEvent.change(screen.getByLabelText('From date'), { target: { value: '2026-11-01' } });
     fireEvent.change(screen.getByLabelText('To date'), { target: { value: '2026-11-30' } });

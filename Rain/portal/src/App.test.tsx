@@ -294,6 +294,8 @@ describe('Portal Auth + TOTP Flow (fetch seam)', () => {
       apiBaseUrl: 'http://localhost:4000',
     });
 
+    fireEvent.click(screen.getByRole('tab', { name: /Audit Logs/i }));
+
     await waitFor(() => {
       expect(screen.getByText('auth.login')).toBeInTheDocument();
     });
@@ -355,6 +357,8 @@ describe('Portal Auth + TOTP Flow (fetch seam)', () => {
       },
       apiBaseUrl: 'http://localhost:4000',
     });
+
+    fireEvent.click(screen.getByRole('tab', { name: /Audit Logs/i }));
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument();
