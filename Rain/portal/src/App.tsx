@@ -124,7 +124,7 @@ function AppPortal({ initialSession = null, apiBaseUrl = DEFAULT_API_URL }: AppP
     }
     return { kind: 'login' };
   });
-  const [activeTab, setActiveTab] = useState<AdminTab>('audit-logs');
+  const [activeTab, setActiveTab] = useState<AdminTab>('vpn-connect');
   const [clientTab, setClientTab] = useState<'connection' | 'profile' | 'help'>('connection');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
