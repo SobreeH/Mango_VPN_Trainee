@@ -1,7 +1,7 @@
 export enum RoleName {
   ADMIN = 'ADMIN',
   STAFF = 'STAFF',
-  CLIENT = 'CLIENT',
+  CUSTOMER = 'CUSTOMER',
 }
 
 export enum DeviceStatus {
