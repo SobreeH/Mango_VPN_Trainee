@@ -54,25 +54,34 @@ The complete technical reference, including every address, script flag, and cont
 
 ## 3. The three internal web apps you verify
 
-Each zone target is an Nginx container that serves a styled internal web app. Verify the labs visually in **Microsoft Edge over HTTP**, using the internal DNS names. Each app also answers `/health.json` for the optional CLI check.
+Each zone target is an Nginx container that serves a styled internal web app and a `/health.json` endpoint. Verify the labs visually in **Microsoft Edge over HTTP**, using the internal DNS names. `/health.json` serves the optional CLI check and the page's live diagnostics.
 
-| Internal URL | Address | App (badge) | Accent | Allowed roles |
-|---|---|---|---|---|
-| `http://admin.internal.mango.lab/` | `10.99.0.10` | Admin Restricted Console (`ADMIN ZONE`) | Rose on a dark background | ADMIN only |
-| `http://staff.internal.mango.lab/` | `10.20.0.10` | Staff Internal Web (`STAFF ZONE`) | Amber on a dark background | ADMIN and STAFF |
-| `http://client.internal.mango.lab/` | `10.30.0.10` | Client Shared Portal (`CLIENT ZONE`) | Emerald on a dark background | ADMIN, STAFF, and CLIENT |
+| Zone | Page title | Internal URL | Address | Accent | Badge | Allowed roles |
+|---|---|---|---|---|---|---|
+| `admin` | Admin Infrastructure Console | `http://admin.internal.mango.lab/` | `10.99.0.10` | Rose (`#fb7185`) on a dark background | `ADMIN ONLY` | ADMIN only |
+| `staff` | Staff Internal Workspace | `http://staff.internal.mango.lab/` | `10.20.0.10` | Amber (`#f59e0b`) with sky (`#38bdf8`) highlights | `ADMIN + STAFF` | ADMIN and STAFF |
+| `client` | Client Shared Portal | `http://client.internal.mango.lab/` | `10.30.0.10` | Emerald (`#34d399`) with teal (`#2dd4bf`) highlights | `ALL VPN ROLES` | ADMIN, STAFF, and CLIENT |
 
-The direct IP URLs, such as `http://10.99.0.10/`, are equivalent. Each page has a **Live request diagnostics** card. It shows the client VPN IP that the target sees, which is your WireGuard tunnel address (`10.13.13.x`).
+The direct IP URLs, such as `http://10.99.0.10/`, are equivalent. Every page has these elements:
+
+- **Connected via Mango VPN** banner in the hero, with the static text "WireGuard tunnel is active". The banner does not show an IP address.
+- **Cross-zone switcher** in the top bar, with Admin, Staff, and Client buttons and each zone's IP. The current zone is highlighted.
+- **Live VPN diagnostics** card with a **Tunnel IP** field. Nginx writes the client VPN IP that the target sees into the page, and the script refreshes it from `/health.json` (`clientVpnIp`) on load and when you click **Refresh Status**. For you, that value is your WireGuard tunnel address (`10.13.13.x`). The card also shows Scheme, Port, and Timestamp.
 
 The browser shows three states:
 
 | State | What Edge shows | Why |
 |---|---|---|
 | Before the VPN connects | Every zone URL times out (`ERR_CONNECTION_TIMED_OUT`). | The private zones are unreachable without the tunnel. |
-| After the VPN connects, allowed zone | The styled app renders. **Live request diagnostics** shows `Client VPN IP: 10.13.13.x`. | The tunnel is up and nftables allows the role. |
-| After the VPN connects, restricted zone | The page times out (`ERR_CONNECTION_TIMED_OUT`). | The gateway's nftables policy drops the packets silently, so there is no refusal page. |
+| After the VPN connects, allowed zone | The styled app renders. **Live VPN diagnostics** shows `Client VPN IP: 10.13.13.x`. | The tunnel is up and nftables allows the role. |
+| After the VPN connects, restricted zone, typed in the address bar | The page times out (`ERR_CONNECTION_TIMED_OUT`). | The gateway's nftables policy drops the packets silently (stealth drop), so there is no refusal page. |
+| After the VPN connects, restricted zone, clicked in the cross-zone switcher | The styled **403 — Not Authorized** overlay. | The switcher probes the target's `/health.json` for up to 2.2 seconds. The probe is blocked, so the page shows the overlay instead of navigating. |
 
-> **Current build note:** The target pages do not yet include a "Connected via Mango VPN" banner, a cross-zone switcher, or a "Not Authorized" screen. A restricted zone therefore times out. It never shows a styled refusal page. Show the client VPN IP in **Live request diagnostics** as your connection proof.
+> **403 overlay.** The overlay is a dark modal with the label `MANGO VPN / ZERO-TRUST POLICY` and the heading **403 — Not Authorized**. It names the zone you clicked:
+> - Clicking **Admin** says the zone is restricted to **ADMIN only**.
+> - Clicking **Staff** says the zone is restricted to **ADMIN and STAFF only**.
+>
+> Both messages say "Access was blocked by Mango VPN's zero-trust WireGuard firewall." The buttons are **Return to <current zone>** and **Open URL directly anyway**. The second button opens the URL in the same tab, and that navigation times out as in the address-bar case. The overlay only explains the block in the browser. The enforcement is the nftables drop.
 
 ---
 
@@ -438,7 +447,7 @@ sudo tcpdump -ni virbr-gns3 udp port 51820
 
 **RBAC matrix.** Test each desktop against the three zones. Use the visual check first, and the optional CLI check second. Both are read against the matrix table below.
 
-**Visual check in Edge (primary).** On each desktop, open these URLs in Microsoft Edge over HTTP: `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/`, and `http://client.internal.mango.lab/`. An allowed zone renders its styled app, and **Live request diagnostics** shows your `Client VPN IP: 10.13.13.x`. A denied zone times out with `ERR_CONNECTION_TIMED_OUT`. The direct IP URLs (`http://10.99.0.10/`, `http://10.20.0.10/`, `http://10.30.0.10/`) behave the same way.
+**Visual check in Edge (primary).** On each desktop, open these URLs in Microsoft Edge over HTTP: `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/`, and `http://client.internal.mango.lab/`. An allowed zone renders its styled app, and **Live VPN diagnostics** shows your `Client VPN IP: 10.13.13.x`. Typing a denied URL into the address bar times out with `ERR_CONNECTION_TIMED_OUT`. Clicking a denied zone in the switcher shows the **403 — Not Authorized** overlay instead. The direct IP URLs (`http://10.99.0.10/`, `http://10.20.0.10/`, `http://10.30.0.10/`) time out in the address bar the same way.
 
 **Optional CLI check.** This PowerShell loop is an automated alternative to the browser check, not the main test. Run it on each desktop:
 
@@ -663,7 +672,7 @@ sudo tcpdump -ni virbr-gns3 udp port 51820
 
 **RBAC matrix.** Test each desktop against the three zones. Use the visual check first, and the optional CLI check second. Both are read against the matrix table below.
 
-**Visual check in Edge (primary).** On each Lab 2 desktop, open these URLs in Microsoft Edge over HTTP: `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/`, and `http://client.internal.mango.lab/`. An allowed zone renders its styled app, and **Live request diagnostics** shows your `Client VPN IP: 10.13.13.x`. A denied zone times out with `ERR_CONNECTION_TIMED_OUT`. The direct IP URLs (`http://10.99.0.10/`, `http://10.20.0.10/`, `http://10.30.0.10/`) behave the same way.
+**Visual check in Edge (primary).** On each Lab 2 desktop, open these URLs in Microsoft Edge over HTTP: `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/`, and `http://client.internal.mango.lab/`. An allowed zone renders its styled app, and **Live VPN diagnostics** shows your `Client VPN IP: 10.13.13.x`. Typing a denied URL into the address bar times out with `ERR_CONNECTION_TIMED_OUT`. Clicking a denied zone in the switcher shows the **403 — Not Authorized** overlay instead. The direct IP URLs (`http://10.99.0.10/`, `http://10.20.0.10/`, `http://10.30.0.10/`) time out in the address bar the same way.
 
 **Optional CLI check.** This PowerShell loop is an automated alternative to the browser check, not the main test. Run it on each Lab 2 desktop:
 
