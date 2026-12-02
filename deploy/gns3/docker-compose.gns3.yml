@@ -1,6 +1,6 @@
 services:
   postgres:
-    container_name: mango-b1-postgres
+    container_name: mango-gns3-postgres
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
@@ -20,7 +20,7 @@ services:
       - mango-gns3-net
 
   vpn-gateway:
-    container_name: mango-b1-vpn-gateway
+    container_name: mango-gns3-vpn-gateway
     build:
       context: ../..
       dockerfile: Sobree/vpn-daemon/Dockerfile
@@ -50,7 +50,7 @@ services:
         ipv4_address: 172.29.0.10
 
   api:
-    container_name: mango-b1-api
+    container_name: mango-gns3-api
     build:
       context: ../..
       dockerfile: Sobree/api/Dockerfile
@@ -90,7 +90,7 @@ services:
       - mango-gns3-net
 
   portal:
-    container_name: mango-b1-portal
+    container_name: mango-gns3-portal
     build:
       context: ../..
       dockerfile: Rain/portal/Dockerfile
@@ -105,7 +105,7 @@ services:
       - mango-gns3-net
 
   caddy:
-    container_name: mango-b1-caddy
+    container_name: mango-gns3-caddy
     image: caddy:2.8-alpine
     restart: unless-stopped
     ports:
