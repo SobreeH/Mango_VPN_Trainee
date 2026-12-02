@@ -247,7 +247,24 @@ def discover_qemu_template(
     )
 
 
+def sync_gns3_images(api: GNS3) -> None:
+    try:
+        job = api.post("/images/sync", {})
+    except RuntimeError:
+        return
+    job_id = (job or {}).get("job_id")
+    if not job_id:
+        return
+    deadline = time.time() + 60
+    while time.time() < deadline:
+        state = api.get(f"/images/sync/jobs/{job_id}") or {}
+        if state.get("status") not in ("pending", "running", "queued", "in_progress"):
+            return
+        time.sleep(0.5)
+
+
 def ensure_lab_templates(api: GNS3, all_templates: list[dict]) -> dict[str, str]:
+    sync_gns3_images(api)
     api.get("/images?image_type=qemu")
     existing = {t["name"]: t for t in all_templates}
     ids = {t["name"]: t["template_id"] for t in all_templates}
