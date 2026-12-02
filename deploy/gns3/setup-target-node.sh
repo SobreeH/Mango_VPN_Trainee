@@ -5,8 +5,8 @@ grep -qE '^\s*nameserver\s+' /etc/resolv.conf 2>/dev/null || printf 'nameserver 
 ZONE=${ZONE:-${1:-}}
 IFACE=${IFACE:-eth0}
 case "$ZONE" in
-  admin) TARGET_IP=10.99.0.10; PREFIX=24; GATEWAY=10.99.0.1; TITLE="Admin Restricted Console" ;;
-  staff) TARGET_IP=10.20.0.10; PREFIX=16; GATEWAY=10.20.0.1; TITLE="Staff Internal Web" ;;
+  admin) TARGET_IP=10.99.0.10; PREFIX=24; GATEWAY=10.99.0.1; TITLE="Admin Infrastructure Console" ;;
+  staff) TARGET_IP=10.20.0.10; PREFIX=16; GATEWAY=10.20.0.1; TITLE="Staff Internal Workspace" ;;
   client) TARGET_IP=10.30.0.10; PREFIX=24; GATEWAY=10.30.0.1; TITLE="Client Shared Portal" ;;
   *) echo "usage: ZONE=admin|staff|client $0" >&2; exit 2 ;;
 esac
@@ -46,6 +46,12 @@ server {
   server_name _;
   ssl_certificate /etc/nginx/certs/server.crt;
   ssl_certificate_key /etc/nginx/certs/server.key;
+  gzip off;
+  sub_filter_once off;
+  sub_filter '__CLIENT_VPN_IP__' '\$remote_addr';
+  sub_filter '__SERVER_PORT__' '\$server_port';
+  sub_filter '__SCHEME__' '\$scheme';
+  sub_filter '__TIMESTAMP__' '\$time_iso8601';
   location = /health.json {
     if (\$request_method = OPTIONS) {
       add_header Access-Control-Allow-Origin "*" always;
@@ -60,7 +66,7 @@ server {
     add_header Access-Control-Allow-Private-Network "true" always;
     add_header Cache-Control "no-store" always;
     default_type application/json;
-    return 200 '{"ok":true,"zone":"$ZONE","targetIp":"$TARGET_IP","clientVpnIp":"\$remote_addr"}';
+    return 200 '{"ok":true,"zone":"$ZONE","title":"$TITLE","targetIp":"$TARGET_IP","clientVpnIp":"\$remote_addr","port":"\$server_port","scheme":"\$scheme","timestamp":"\$time_iso8601"}';
   }
   location / { root /usr/share/nginx/html; index index.html; try_files \$uri \$uri/ /index.html; }
 }
