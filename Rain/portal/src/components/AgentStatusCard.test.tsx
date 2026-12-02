@@ -675,7 +675,7 @@ describe('AgentStatusCard (fetch seam)', () => {
     render(
       <AgentStatusCard
         accessToken="jwt-token"
-        userRole={RoleName.CLIENT}
+        userRole={RoleName.CUSTOMER}
         lang="en"
         isDark={false}
       />,
@@ -801,7 +801,7 @@ describe('AgentStatusCard (fetch seam)', () => {
         ),
       );
 
-    render(<AgentStatusCard accessToken="jwt-token" userRole={RoleName.CLIENT} lang="en" apiBaseUrl="https://vpn.mango.lab" />);
+    render(<AgentStatusCard accessToken="jwt-token" userRole={RoleName.CUSTOMER} lang="en" apiBaseUrl="https://vpn.mango.lab" />);
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /pair agent \(one click\)/i })).toBeInTheDocument();
@@ -881,7 +881,7 @@ describe('AgentStatusCard (fetch seam)', () => {
     render(
       <AgentStatusCard
         accessToken="jwt-token"
-        userRole={RoleName.CLIENT}
+        userRole={RoleName.CUSTOMER}
         gateways={[]}
         lang="en"
       />,
@@ -937,7 +937,7 @@ describe('AgentStatusCard (fetch seam)', () => {
     render(
       <AgentStatusCard
         accessToken="jwt-token"
-        userRole={RoleName.CLIENT}
+        userRole={RoleName.CUSTOMER}
         gateways={[]}
         lang="en"
       />,

@@ -59,7 +59,7 @@ Mango_VPN_Trainee/
 │       ├── src/agent-versions.ts      # /agent-versions
 │       ├── src/audit.ts               # Audit log writer helpers
 │       ├── src/revocation.ts          # Removes peers from the VPN daemon before revoke/disconnect is saved
-│       ├── src/seed.ts                # Seeds ADMIN/STAFF/CLIENT roles and an initial ADMIN user
+│       ├── src/seed.ts                # Seeds ADMIN/STAFF/CUSTOMER roles and an initial ADMIN user
 │       └── src/seed-test-targets.ts   # Opt-in Track B role policy seeder (npm run db:seed:test-targets)
 │
 ├── Sobree/                            # ⚡ [Sobree] Control plane, Windows Agent, and gateway daemon
@@ -91,7 +91,7 @@ Mango_VPN_Trainee/
 │   ├── init-env.mjs                   # Cross-platform .env + X25519 WireGuard keypair generator (npm run env:init)
 │   ├── mock-agent.js                  # 🧪 Node loopback simulator of the client agent (127.0.0.1:47821); in dev it suffixes device fingerprints per origin port
 │   ├── mock-daemon.js                 # 🧪 Dev-only simulator of the VPN gateway daemon API (127.0.0.1:50051, no wg/nftables enforcement)
-│   ├── start-all-portals.mjs          # Launches Admin :3000, Staff :3001, and Client :3002 Vite dev servers together (npm run dev:portal:all)
+│   ├── start-all-portals.mjs          # Launches Admin :3000, Staff :3001, and Customer :3002 Vite dev servers together (npm run dev:portal:all)
 │   ├── dev-demo.mjs                   # Launches mock-agent.js + all three role portals together in one terminal (npm run dev:demo)
 │   ├── dev-db.mjs                     # Docker-free embedded PostgreSQL 16 runner (npm run db:start / db:reset-local; data in .local/postgres)
 │   ├── check-guardrails.mjs           # Scanner for hardcoded secret fallbacks, MOCK_* data, wildcard agent CORS, SYS_MODULE
@@ -112,7 +112,7 @@ Mango_VPN_Trainee/
 └── tsconfig.base.json                 # Root TypeScript compiler options
 ```
 
-> **Optional Track B role-enforcement tests:** `docker-compose.test-targets.yml` and `test-targets/` add three VPN-isolated static target sites (`10.99.0.10`, `10.20.0.10`, `10.30.0.10`) and a localhost role harness at `http://localhost:3090`. Use them to check role-based `nftables` enforcement across `ADMIN`, `STAFF`, and `CLIENT`. See [`docs/en/tutorial/06-appendix-local-docker-smoke-test.md`](tutorial/06-appendix-local-docker-smoke-test.md).
+> **Optional Track B role-enforcement tests:** `docker-compose.test-targets.yml` and `test-targets/` add three VPN-isolated static target sites (`10.99.0.10`, `10.20.0.10`, `10.30.0.10`) and a localhost role harness at `http://localhost:3090`. Use them to check role-based `nftables` enforcement across `ADMIN`, `STAFF`, and `CUSTOMER`. See [`docs/en/tutorial/06-appendix-local-docker-smoke-test.md`](tutorial/06-appendix-local-docker-smoke-test.md).
 
 ---
 
@@ -163,14 +163,14 @@ npm run dev:portal                   # Admin UI on http://localhost:3000 (defaul
 npm run dev:portal:all               # All three role portals at once (see below)
 npm run dev:portal:admin             # Admin UI on :3000
 npm run dev:portal:staff             # Staff UI on :3001
-npm run dev:portal:client            # Client UI on :3002
+npm run dev:portal:customer            # Customer UI on :3002
 ```
 
 - **Cross-platform `.env` setup**: `npm run env:init` (`scripts/init-env.mjs`) generates `POSTGRES_PASSWORD`, `DATABASE_URL`, `JWT_SECRET`, `REFRESH_SECRET`, `DAEMON_SHARED_SECRET`, `TOTP_ENCRYPTION_KEY`, and an X25519 `WG_PRIVATE_KEY` / `WG_SERVER_PUBLIC_KEY` pair. It runs identically on Windows, Linux, and macOS, writes UTF-8 without a BOM, and leaves an existing populated `.env` unchanged unless you pass `-- --force` (or `-- --wg-only` to refresh just the WireGuard keys). The manual `copy`/`cp` + `openssl` path still works.
 - **Docker is not required** for this workflow. `npm run mock:daemon` avoids `502 Bad Gateway` on connect, policy, and revocation calls without Docker, but it does not program WireGuard or `nftables`. Use Docker Compose only for the full stack (Sobree / Track B and C).
-- **Multi-role portal dev**: `npm run dev:portal:all` (`scripts/start-all-portals.mjs`) starts the Admin portal on `:3000`, the Staff portal on `:3001`, and the Client portal on `:3002` at the same time with color-coded prefixed logs. `npm run dev:portal:admin`, `npm run dev:portal:staff`, and `npm run dev:portal:client` start a single role on its port. `npm run dev:portal` keeps the default Admin `:3000`.
-- **Portal UI**: Vite is configured in `Rain/portal/vite.config.ts` to run on `http://localhost:3000`, matching `CORS_ORIGIN` and `AGENT_ALLOWED_ORIGINS`. In dev, `Sobree/api` allows `http://localhost:3000`–`http://localhost:3002` (and the `127.0.0.1` equivalents) so the Staff and Client portals can call the API without extra CORS configuration.
-- **Single-link & per-user isolation**: You can test all roles (`ADMIN`, `STAFF`, `CLIENT`) on the single `http://localhost:3000` portal—the portal sends `X-Mango-Dev-User`, and `scripts/mock-agent.js` isolates agent session state and device fingerprints per username (`mock-<hash>-<username>`). When using `dev:portal:all` without a user hint, it falls back to `-<port>`.
+- **Multi-role portal dev**: `npm run dev:portal:all` (`scripts/start-all-portals.mjs`) starts the Admin portal on `:3000`, the Staff portal on `:3001`, and the Customer portal on `:3002` at the same time with color-coded prefixed logs. `npm run dev:portal:admin`, `npm run dev:portal:staff`, and `npm run dev:portal:customer` start a single role on its port. `npm run dev:portal` keeps the default Admin `:3000`.
+- **Portal UI**: Vite is configured in `Rain/portal/vite.config.ts` to run on `http://localhost:3000`, matching `CORS_ORIGIN` and `AGENT_ALLOWED_ORIGINS`. In dev, `Sobree/api` allows `http://localhost:3000`–`http://localhost:3002` (and the `127.0.0.1` equivalents) so the Staff and Customer portals can call the API without extra CORS configuration.
+- **Single-link & per-user isolation**: You can test all roles (`ADMIN`, `STAFF`, `CUSTOMER`) on the single `http://localhost:3000` portal—the portal sends `X-Mango-Dev-User`, and `scripts/mock-agent.js` isolates agent session state and device fingerprints per username (`mock-<hash>-<username>`). When using `dev:portal:all` without a user hint, it falls back to `-<port>`.
 - **Root `.env` auto-loading**: `npm run dev:api` and `npm run db:seed` automatically load `.env` from the monorepo root when present (without overriding shell environment variables).
 - **Agent pairing**: **Pair Agent (One Click)** is the portal's primary method. The mock agent's `PairingToken` is for the collapsed **Advanced: Enter pairing token manually** form.
 - **Admin CRUD**: Edit the modules in `Rain/admin/src/` (`index.ts` mounts them).
@@ -266,9 +266,9 @@ Run `go vet ./...` and `go test ./...` in each Go module before you push.
 | `npm run dev:portal` | Starts the Vite dev server for `@mango/portal` (Admin UI on `:3000`) |
 | `npm run dev:portal:admin` | Starts the Admin portal Vite dev server on `:3000` |
 | `npm run dev:portal:staff` | Starts the Staff portal Vite dev server on `:3001` |
-| `npm run dev:portal:client` | Starts the Client portal Vite dev server on `:3002` |
-| `npm run dev:portal:all` | Runs `scripts/start-all-portals.mjs`: launches Admin `:3000`, Staff `:3001`, and Client `:3002` together with prefixed logs |
-| `npm run dev:demo` | Runs `scripts/dev-demo.mjs`: launches `mock-agent.js` + Admin `:3000`, Staff `:3001`, and Client `:3002` together |
+| `npm run dev:portal:customer` | Starts the Customer portal Vite dev server on `:3002` |
+| `npm run dev:portal:all` | Runs `scripts/start-all-portals.mjs`: launches Admin `:3000`, Staff `:3001`, and Customer `:3002` together with prefixed logs |
+| `npm run dev:demo` | Runs `scripts/dev-demo.mjs`: launches `mock-agent.js` + Admin `:3000`, Staff `:3001`, and Customer `:3002` together |
 | `npm run dev:api` | Starts the Fastify API in watch mode (`@mango/api`, which mounts `@mango/rain-admin`) |
 | `npm run mock:agent` | Runs the zero-dependency client agent simulator (mirrors `Sobree/agent-windows`) on `http://127.0.0.1:47821` |
 | `npm run mock:daemon` | Runs the dev-only gateway daemon simulator (`scripts/mock-daemon.js`) on `http://127.0.0.1:50051`. Prints `[DEV MOCK DAEMON – no wg/nftables enforcement]`; it does not program WireGuard or `nftables` |
@@ -277,7 +277,7 @@ Run `go vet ./...` and `go test ./...` in each Go module before you push.
 | `npm run db:generate` | Generates `@prisma/client` from `Sobree/api/prisma/schema.prisma` |
 | `npm run db:migrate` | Runs `prisma migrate dev` |
 | `npm run db:seed` | Runs `Rain/admin/src/seed.ts` |
-| `npm run db:seed:test-targets` | Runs `Rain/admin/src/seed-test-targets.ts`: upserts 12 opt-in Track B role policies (ADMIN, STAFF, CLIENT). Run `npm run db:seed` first; it does not create users |
+| `npm run db:seed:test-targets` | Runs `Rain/admin/src/seed-test-targets.ts`: upserts 12 opt-in Track B role policies (ADMIN, STAFF, CUSTOMER). Run `npm run db:seed` first; it does not create users |
 | `npm run docker:test-targets:up` | Builds and starts the optional Track B test stack (`docker-compose.test-targets.yml` layered on `docker-compose.yml`): `postgres`, `vpn-gateway`, three static targets, `target-routes`, and the localhost role harness at `http://localhost:3090` |
 | `npm run docker:test-targets:down` | Stops and removes the Track B test stack using both Compose files (named volumes are kept) |
 | `npm run check:env` | Runs `scripts/check-environment.mjs` (Linux, macOS, and Windows; `--role All` is the default) |
@@ -349,7 +349,7 @@ The guardrail scanner is not an npm script. Run it with `node scripts/check-guar
    # If upgrading from a stale v1 DB:
    # npx prisma migrate reset --force --schema=Sobree/api/prisma/schema.prisma
    ```
-3. Seed roles (`ADMIN`, `STAFF`, `CLIENT`) and the initial admin user:
+3. Seed roles (`ADMIN`, `STAFF`, `CUSTOMER`) and the initial admin user:
    ```powershell
    $env:SEED_ADMIN_USERNAME="admin"
    $env:SEED_ADMIN_PASSWORD="<at-least-12-characters>"
@@ -441,7 +441,7 @@ npm test
   1. **Password Login & TOTP Enrollment**: Sign in with the seeded `ADMIN` user -> scan the QR code (`MFA_SETUP_REQUIRED` -> `otpauthUri`) into an authenticator app -> submit the 6-digit code (`POST /api/auth/verify-otp`).
   2. **Pair Local Agent**: Use **Pair Agent (One Click)** as the primary method. For the mock-agent fallback/troubleshooting path, enter its `PairingToken` in the collapsed **Advanced: Enter pairing token manually** form.
   3. **Connect VPN**: Click **Connect VPN** -> Portal requests a 60s single-use ticket (`POST /api/vpn/ticket`) -> agent generates an in-memory Curve25519 keypair and calls `POST /api/vpn/connect` -> API allocates `10.13.13.x` and registers the peer + role policies in `vpn-gateway` *(requires `vpn-gateway` reachable at `VPN_DAEMON_URL`, otherwise API returns `502`)* -> agent activates `mango0`.
-  4. **Admin CRUD, Staff Help & Real-Time Revocation**: Manage **Users**, **Devices**, **Sessions** (including **Terminate All Active**), **Policies**, **Gateways**, **Audit Logs**, and **Agent Versions**. Revoking a device, disconnecting a session, or deactivating a user tears down the VPN peer on `vpn-gateway` first before committing the DB update. Non-admin `STAFF` users see **Connection**, **Profile & Security**, and **Help** (which fetches active agent installers from `GET /api/vpn/agent-versions`); `CLIENT` users see a focused VPN-only portal.
+  4. **Admin CRUD, Staff Help & Real-Time Revocation**: Manage **Users**, **Devices**, **Sessions** (including **Terminate All Active**), **Policies**, **Gateways**, **Audit Logs**, and **Agent Versions**. Revoking a device, disconnecting a session, or deactivating a user tears down the VPN peer on `vpn-gateway` first before committing the DB update. Non-admin `STAFF` users see **Connection**, **Profile & Security**, and **Help** (which fetches active agent installers from `GET /api/vpn/agent-versions`); `CUSTOMER` users see a focused VPN-only portal.
 
 ---
 
@@ -451,7 +451,7 @@ npm test
 | :--- | :--- | :--- |
 | **API fails immediately on startup** | `Sobree/api/src/config.ts` validates required env vars at boot | Ensure `DATABASE_URL` is set, `JWT_SECRET`, `REFRESH_SECRET`, and `DAEMON_SHARED_SECRET` are `>= 32` chars, and `TOTP_ENCRYPTION_KEY` is `64` hex chars. |
 | **Prisma errors (`type "public.RoleName" does not exist` or `table "public.connect_tickets" does not exist`)** | Target database still has legacy v1 tables/migrations | Run `npx prisma migrate reset --force --schema=Sobree/api/prisma/schema.prisma` and `npm run db:seed`. |
-| **`403 FORBIDDEN_ORIGIN` from Windows Agent / mock-agent** | Portal origin is outside `AGENT_ALLOWED_ORIGINS` (default `http://localhost:3000`–`http://localhost:3002`) | Run `npm run dev:portal` (Admin `:3000`) or `npm run dev:portal:all` (Admin `:3000`, Staff `:3001`, Client `:3002`), or add the origin to `AGENT_ALLOWED_ORIGINS` and `CORS_ORIGIN`. |
+| **`403 FORBIDDEN_ORIGIN` from Windows Agent / mock-agent** | Portal origin is outside `AGENT_ALLOWED_ORIGINS` (default `http://localhost:3000`–`http://localhost:3002`) | Run `npm run dev:portal` (Admin `:3000`) or `npm run dev:portal:all` (Admin `:3000`, Staff `:3001`, Customer `:3002`), or add the origin to `AGENT_ALLOWED_ORIGINS` and `CORS_ORIGIN`. |
 | **`401 Unauthorized` from `/status`, `/connect`, `/disconnect`** | Missing or mismatched `X-Mango-Agent-Token` header | Copy the `PairingToken` printed by `npm run mock:agent`, or set `$env:AGENT_PAIRING_TOKEN` (PowerShell) / `export AGENT_PAIRING_TOKEN=...` (Bash) explicitly before starting `Sobree/agent-windows`. |
 | **`426` (`AGENT_VERSION_OUTDATED` / `AGENT_VERSION_INACTIVE`)** | `agent_versions` table blocks or requires a newer version for the agent's platform | Check or activate version `2.0.0` for the platform the running agent reports: `windows-x64` on Windows or `linux-x64` on Linux (see `AGENT_PLATFORM`) in the Portal's **Agent Versions** tab. |
 | **`502 Bad Gateway` on Connect, Policy Sync, or Revocation** | `Sobree/api` cannot reach the gateway daemon at `VPN_DAEMON_URL`, or `DAEMON_SHARED_SECRET` mismatches | Docker-free: confirm `npm run mock:daemon` is running on `http://127.0.0.1:50051`. Docker: verify `vpn-gateway` is healthy (`docker compose ps vpn-gateway`), reachable at `http://vpn-gateway:50051` (inside Docker) or `http://127.0.0.1:50051` (host). In both cases `DAEMON_SHARED_SECRET` must match. |

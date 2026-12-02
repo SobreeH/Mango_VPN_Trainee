@@ -57,10 +57,10 @@ Audit Logs is active by default. Work through the tabs in the order below so you
 ### 1. Users
 
 1. Click **Users**. Under **Create User**, enter username `staff01`, email `staff01@mangovpn.local`, password `StaffTestPass#2026`, and role `STAFF`. Click **Create User**.
-2. Create another user: username `client01`, email `client01@mangovpn.local`, password `ClientTestPass#2026`, role `CLIENT`. Click **Create User**.
-3. Find `client01` in the list. Click **Disable**, wait for the status to change to `Disabled`, then click **Enable**.
+2. Create another user: username `customer01`, email `customer01@mangovpn.local`, password `CustomerTestPass#2026`, role `CUSTOMER`. Click **Create User**.
+3. Find `customer01` in the list. Click **Disable**, wait for the status to change to `Disabled`, then click **Enable**.
 
-**What you should see:** Both users appear with their selected roles. `client01` changes from `Active` to `Disabled` and back to `Active`. Admin-created passwords must be at least 12 characters.
+**What you should see:** Both users appear with their selected roles. `customer01` changes from `Active` to `Disabled` and back to `Active`. Admin-created passwords must be at least 12 characters.
 
 ### 2. Policies
 
@@ -83,7 +83,7 @@ Audit Logs is active by default. Work through the tabs in the order below so you
    | Field | Value |
    |---|---|
    | Policy Name | `Block Admin Subnet` |
-   | Role | `CLIENT` |
+   | Role | `CUSTOMER` |
    | Target CIDR | `10.99.0.0/24` |
    | Protocol | `ANY` |
    | Port Range (TCP/UDP) | Leave blank |
@@ -167,11 +167,11 @@ You can test every role on the single portal URL (`http://localhost:3000`) by si
 
    **What you should see:** A new mock startup box. Click **Pair Agent (One Click)** in the portal and approve. If you revoked `mock-device-02` earlier, choose another unused fingerprint. Clear the variable afterwards with `Remove-Item Env:AGENT_DEVICE_FINGERPRINT` (PowerShell) or `unset AGENT_DEVICE_FINGERPRINT` (Bash).
 
-   **Per-user fingerprint isolation (mock agent):** `scripts/mock-agent.js` builds the fingerprint from the base value (`AGENT_DEVICE_FINGERPRINT`, or a hash of the hostname) and **appends `-<username>`** when the portal sends `X-Mango-Dev-User`. Each of `admin`, `staff01`, and `client01` therefore gets its own agent state and device identity. The Windows agent does **not** add this suffix. On real PCs, each install has its own identity, so use one PC or VM per user.
+   **Per-user fingerprint isolation (mock agent):** `scripts/mock-agent.js` builds the fingerprint from the base value (`AGENT_DEVICE_FINGERPRINT`, or a hash of the hostname) and **appends `-<username>`** when the portal sends `X-Mango-Dev-User`. Each of `admin`, `staff01`, and `customer01` therefore gets its own agent state and device identity. The Windows agent does **not** add this suffix. On real PCs, each install has its own identity, so use one PC or VM per user.
 
 3. Before switching users, disconnect the local agent if it still shows connected. Click **Log Out**, then sign in as `staff01` with `StaffTestPass#2026`. The first sign-in for `staff01` enrolls its own TOTP: scan its QR code (or enter its Base32 key), type the current **6-Digit Code**, and click **Verify**.
 
-   **What you should see:** The Staff sidebar dashboard showing `staff01 · STAFF`, with three tabs: **Connection**, **Profile & Security**, and **Help**. Staff users do not see the **Admin Governance** tabs. Click **Help** to confirm the **Download MANGO Agent Installer** card loads active releases from `GET /api/vpn/agent-versions`, including the `2.0.0` release from Mission 3, with its SHA-256 copy button and download link. If you sign in as `client01`, you see a focused **CLIENT PORTAL** with only the VPN connection card.
+   **What you should see:** The Staff sidebar dashboard showing `staff01 · STAFF`, with three tabs: **Connection**, **Profile & Security**, and **Help**. Staff users do not see the **Admin Governance** tabs. Click **Help** to confirm the **Download MANGO Agent Installer** card loads active releases from `GET /api/vpn/agent-versions`, including the `2.0.0` release from Mission 3, with its SHA-256 copy button and download link. If you sign in as `customer01`, you see a focused **CUSTOMER PORTAL** with only the VPN connection card.
 
 4. With the **mock agent**, `staff01` already gets its own fingerprint suffix (`-staff01`). You may only need to click **Connect VPN**, or click **Pair Agent (One Click)** again if you restarted the mock. To test with an explicit fingerprint instead, set `AGENT_DEVICE_FINGERPRINT` before restarting the mock:
 

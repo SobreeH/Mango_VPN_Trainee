@@ -61,10 +61,10 @@ Audit Logs ถูกเลือกไว้เป็นค่าเริ่ม
 ### 1. Users
 
 1. คลิก **Users** ภายใต้ **Create User** กรอกชื่อผู้ใช้ `staff01`, อีเมล `staff01@mangovpn.local`, รหัสผ่าน `StaffTestPass#2026` และบทบาท `STAFF` จากนั้นคลิก **Create User**
-2. สร้างผู้ใช้อีกคน: ชื่อผู้ใช้ `client01`, อีเมล `client01@mangovpn.local`, รหัสผ่าน `ClientTestPass#2026`, บทบาท `CLIENT` แล้วคลิก **Create User**
-3. ค้นหา `client01` ในรายการ คลิก **Disable** รอจนสถานะเปลี่ยนเป็น `Disabled` จากนั้นคลิก **Enable**
+2. สร้างผู้ใช้อีกคน: ชื่อผู้ใช้ `customer01`, อีเมล `customer01@mangovpn.local`, รหัสผ่าน `CustomerTestPass#2026`, บทบาท `CUSTOMER` แล้วคลิก **Create User**
+3. ค้นหา `customer01` ในรายการ คลิก **Disable** รอจนสถานะเปลี่ยนเป็น `Disabled` จากนั้นคลิก **Enable**
 
-**สิ่งที่ควรเห็น:** ผู้ใช้ทั้งสองปรากฏพร้อมบทบาทที่เลือก `client01` เปลี่ยนจาก `Active` เป็น `Disabled` แล้วกลับเป็น `Active` รหัสผ่านที่แอดมินสร้างต้องมีความยาวอย่างน้อย 12 ตัวอักษร
+**สิ่งที่ควรเห็น:** ผู้ใช้ทั้งสองปรากฏพร้อมบทบาทที่เลือก `customer01` เปลี่ยนจาก `Active` เป็น `Disabled` แล้วกลับเป็น `Active` รหัสผ่านที่แอดมินสร้างต้องมีความยาวอย่างน้อย 12 ตัวอักษร
 
 ### 2. Policies
 
@@ -87,7 +87,7 @@ Audit Logs ถูกเลือกไว้เป็นค่าเริ่ม
    | ฟิลด์ | ค่า |
    |---|---|
    | Policy Name | `Block Admin Subnet` |
-   | Role | `CLIENT` |
+   | Role | `CUSTOMER` |
    | Target CIDR | `10.99.0.0/24` |
    | Protocol | `ANY` |
    | Port Range (TCP/UDP) | เว้นว่างไว้ |
@@ -175,7 +175,7 @@ Audit Logs ถูกเลือกไว้เป็นค่าเริ่ม
 
 3. ก่อนสลับผู้ใช้ ให้ตัดการเชื่อมต่อ Agent ในเครื่องหากยังแสดงว่าเชื่อมต่ออยู่ จากนั้นคลิก **Log Out** แล้วล็อกอินเป็น `staff01` ด้วยรหัส `StaffTestPass#2026` การล็อกอินครั้งแรกของ `staff01` จะลงทะเบียน TOTP ของตัวเอง ให้สแกน QR code (หรือกรอกคีย์ Base32) พิมพ์ **6-Digit Code** ปัจจุบันแล้วคลิก **Verify**
 
-   **สิ่งที่ควรเห็น:** แดชบอร์ดของ Staff แสดง `staff01 · STAFF` พร้อมสามแท็บ ได้แก่ **Connection**, **Profile & Security** และ **Help** ผู้ใช้ Staff จะไม่เห็นแท็บ **Admin Governance** คลิก **Help** เพื่อยืนยันว่าการ์ด **Download MANGO Agent Installer** โหลดรายการเวอร์ชัน Agent ที่ใช้งานอยู่จาก `GET /api/vpn/agent-versions` รวมถึงเวอร์ชัน `2.0.0` จากภารกิจที่ 3 พร้อมปุ่มคัดลอก SHA-256 และลิงก์ดาวน์โหลด หากคุณล็อกอินเป็น `client01` จะเห็น **CLIENT PORTAL** ที่เน้นเฉพาะการ์ดการเชื่อมต่อ VPN
+   **สิ่งที่ควรเห็น:** แดชบอร์ดของ Staff แสดง `staff01 · STAFF` พร้อมสามแท็บ ได้แก่ **Connection**, **Profile & Security** และ **Help** ผู้ใช้ Staff จะไม่เห็นแท็บ **Admin Governance** คลิก **Help** เพื่อยืนยันว่าการ์ด **Download MANGO Agent Installer** โหลดรายการเวอร์ชัน Agent ที่ใช้งานอยู่จาก `GET /api/vpn/agent-versions` รวมถึงเวอร์ชัน `2.0.0` จากภารกิจที่ 3 พร้อมปุ่มคัดลอก SHA-256 และลิงก์ดาวน์โหลด หากคุณล็อกอินเป็น `customer01` จะเห็น **CUSTOMER PORTAL** ที่เน้นเฉพาะการ์ดการเชื่อมต่อ VPN
 
 4. ขั้นตอน fingerprint นี้ใช้กับ **mock agent ใน Track A** เท่านั้น ผู้ใช้ `staff01` จะได้ suffix ของตัวเอง (`-staff01`) และโทเคนจับคู่จะถูกเก็บไว้ใน `localStorage` คุณอาจต้องคลิก **Connect VPN** เท่านั้น หรือจับคู่ใหม่หากรีสตาร์ต mock หากต้องการทดสอบด้วย fingerprint ที่กำหนดเอง ให้ตั้ง `AGENT_DEVICE_FINGERPRINT` ก่อนรีสตาร์ต mock:
 

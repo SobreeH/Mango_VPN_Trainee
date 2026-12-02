@@ -49,7 +49,7 @@ describe('Database Seeder (Rain/admin/src/seed.ts)', () => {
     ).rejects.toThrow(/SEED_ADMIN_PASSWORD/i);
   });
 
-  it('provisions ADMIN, STAFF, CLIENT roles and an initial ADMIN user with hashed password', async () => {
+  it('provisions ADMIN, STAFF, CUSTOMER roles and an initial ADMIN user with hashed password', async () => {
     const result = await seedDatabase(prisma, {
       SEED_ADMIN_USERNAME: 'rootadmin',
       SEED_ADMIN_PASSWORD: 'StrongAdminPassword!99',
@@ -57,7 +57,7 @@ describe('Database Seeder (Rain/admin/src/seed.ts)', () => {
     });
 
     expect(result.roles).toEqual(
-      expect.arrayContaining([RoleName.ADMIN, RoleName.STAFF, RoleName.CLIENT]),
+      expect.arrayContaining([RoleName.ADMIN, RoleName.STAFF, RoleName.CUSTOMER]),
     );
     expect(result.adminUsername).toBe('rootadmin');
 

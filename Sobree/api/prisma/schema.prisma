@@ -10,7 +10,7 @@ datasource db {
 enum RoleName {
   ADMIN
   STAFF
-  CLIENT
+  CUSTOMER
 }
 
 enum DeviceStatus {
@@ -56,7 +56,7 @@ model VpnGateway {
   subnetCidr   String          @default("10.13.13.0/24") @map("subnet_cidr")
   ipamMode     GatewayIpamMode @default(API_MANAGED) @map("ipam_mode")
   dns          String[]        @default(["1.1.1.1"])
-  allowedRoles RoleName[]      @default([ADMIN, STAFF, CLIENT]) @map("allowed_roles")
+  allowedRoles RoleName[]      @default([ADMIN, STAFF, CUSTOMER]) @map("allowed_roles")
   isDefault    Boolean         @default(false) @map("is_default")
   isEnabled    Boolean         @default(true) @map("is_enabled")
   createdAt    DateTime        @default(now()) @map("created_at")

@@ -214,7 +214,7 @@ docker compose -f deploy/cloud-vm/docker-compose.cloud.yml \
   --env-file .env.cloud exec api node Rain/admin/dist/seed-test-targets.js
 ```
 
-**What you should see:** `Seeded roles [ADMIN, STAFF, CLIENT] and ADMIN user
+**What you should see:** `Seeded roles [ADMIN, STAFF, CUSTOMER] and ADMIN user
 "admin".` and, when you seeded policies, `Seeded 12 Track B VPN policies.` Use a
 password of at least 12 characters and record it safely.
 
@@ -267,11 +267,11 @@ three roles, install the agent on three machines or VMs, each signed in as a
 different user. If you enabled the targets overlay, probe the zones while
 connected:
 
-| Connected role | `10.99.0.10` (admin) | `10.20.0.10` (staff) | `10.30.0.10` (client) |
+| Connected role | `10.99.0.10` (admin) | `10.20.0.10` (staff) | `10.30.0.10` (customer) |
 | --- | --- | --- | --- |
 | ADMIN | ALLOW | ALLOW | ALLOW |
 | STAFF | DENY | ALLOW | ALLOW |
-| CLIENT | DENY | DENY | ALLOW |
+| CUSTOMER | DENY | DENY | ALLOW |
 
 ## C1.6 C1 cleanup
 

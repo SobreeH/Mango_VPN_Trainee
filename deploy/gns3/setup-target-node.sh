@@ -7,8 +7,8 @@ IFACE=${IFACE:-eth0}
 case "$ZONE" in
   admin) TARGET_IP=10.99.0.10; PREFIX=24; GATEWAY=10.99.0.1; TITLE="Admin Infrastructure Console" ;;
   staff) TARGET_IP=10.20.0.10; PREFIX=16; GATEWAY=10.20.0.1; TITLE="Staff Internal Workspace" ;;
-  client) TARGET_IP=10.30.0.10; PREFIX=24; GATEWAY=10.30.0.1; TITLE="Client Shared Portal" ;;
-  *) echo "usage: ZONE=admin|staff|client $0" >&2; exit 2 ;;
+  customer) TARGET_IP=10.30.0.10; PREFIX=24; GATEWAY=10.30.0.1; TITLE="Customer Shared Portal" ;;
+  *) echo "usage: ZONE=admin|staff|customer $0" >&2; exit 2 ;;
 esac
 
 if command -v apk >/dev/null 2>&1; then

@@ -38,7 +38,7 @@ services:
       TARGET_IP: 10.99.0.10
       TARGET_CIDR: 10.99.0.0/24
       ALLOWED_ROLES: ADMIN
-      DENIED_ROLES: STAFF, CLIENT
+      DENIED_ROLES: STAFF, CUSTOMER
       GATEWAY_TRANSIT_IP: 172.28.0.2
       VPN_SUBNET: 10.13.13.0/24
     networks:
@@ -58,7 +58,7 @@ services:
       TARGET_IP: 10.20.0.10
       TARGET_CIDR: 10.20.0.0/16
       ALLOWED_ROLES: ADMIN, STAFF
-      DENIED_ROLES: CLIENT
+      DENIED_ROLES: CUSTOMER
       GATEWAY_TRANSIT_IP: 172.28.0.2
       VPN_SUBNET: 10.13.13.0/24
     networks:
@@ -67,17 +67,17 @@ services:
     volumes:
       - ../../test-targets/sites/staff:/usr/share/nginx/html:ro
 
-  target-client:
+  target-customer:
     build:
       context: ../../test-targets
       dockerfile: Dockerfile.target
     restart: unless-stopped
     environment:
-      ZONE_ID: client
-      ZONE_TITLE: Client Shared Portal
+      ZONE_ID: customer
+      ZONE_TITLE: Customer Shared Portal
       TARGET_IP: 10.30.0.10
       TARGET_CIDR: 10.30.0.0/24
-      ALLOWED_ROLES: ADMIN, STAFF, CLIENT
+      ALLOWED_ROLES: ADMIN, STAFF, CUSTOMER
       DENIED_ROLES: None (VPN required)
       GATEWAY_TRANSIT_IP: 172.28.0.2
       VPN_SUBNET: 10.13.13.0/24
@@ -85,7 +85,7 @@ services:
       mango-targets-net:
         ipv4_address: 172.28.0.30
     volumes:
-      - ../../test-targets/sites/client:/usr/share/nginx/html:ro
+      - ../../test-targets/sites/customer:/usr/share/nginx/html:ro
 
 networks:
   mango-targets-net:

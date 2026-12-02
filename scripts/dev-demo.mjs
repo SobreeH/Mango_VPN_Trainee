@@ -24,7 +24,7 @@ console.log(`${BOLD}============================================================
 console.log(`  This script starts: mock:agent (127.0.0.1:47821) + 3 role portals`);
 console.log(`  🛡️  ${YELLOW}Admin Portal  : http://localhost:3000${RESET} (Account: admin)`);
 console.log(`  💼  ${CYAN}Staff Portal  : http://localhost:3001${RESET} (Account: somchai_staff)`);
-console.log(`  🌐  ${GREEN}Client Portal : http://localhost:3002${RESET} (Account: wansob_test)`);
+console.log(`  🌐  ${GREEN}Customer Portal : http://localhost:3002${RESET} (Account: wansob_test)`);
 console.log(`  🔌  ${MAGENTA}Windows Agent : http://127.0.0.1:47821${RESET} (mock:agent)`);
 console.log(`${BOLD}------------------------------------------------------------${RESET}`);
 console.log(`  ⚠️  Must still run in SEPARATE terminals (not started by this script):`);
@@ -55,7 +55,7 @@ agentProc.stdout.on('data', (data) => {
 const portalInstances = [
   { role: 'Admin', port: 3000, color: YELLOW },
   { role: 'Staff', port: 3001, color: CYAN },
-  { role: 'Client', port: 3002, color: GREEN },
+  { role: 'Customer', port: 3002, color: GREEN },
 ];
 
 for (const { role, port, color } of portalInstances) {

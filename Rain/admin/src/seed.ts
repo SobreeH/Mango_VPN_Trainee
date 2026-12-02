@@ -32,7 +32,7 @@ const BCRYPT_ROUNDS = 10;
 const DEFAULT_ROLES: Array<{ name: RoleName; description: string }> = [
   { name: RoleName.ADMIN, description: 'Full administrative access to MANGO VPN' },
   { name: RoleName.STAFF, description: 'Staff VPN access to internal resources' },
-  { name: RoleName.CLIENT, description: 'Restricted client VPN access' },
+  { name: RoleName.CUSTOMER, description: 'Restricted customer VPN access' },
 ];
 
 export interface SeedResult {
@@ -41,7 +41,7 @@ export interface SeedResult {
 }
 
 /**
- * Seeds the baseline RBAC roles (ADMIN, STAFF, CLIENT) and an initial ADMIN user
+ * Seeds the baseline RBAC roles (ADMIN, STAFF, CUSTOMER) and an initial ADMIN user
  * using credentials supplied via environment variables.
  */
 export async function seedDatabase(
@@ -112,7 +112,7 @@ export async function seedDatabase(
         .split(',')
         .map((d) => d.trim())
         .filter(Boolean),
-      allowedRoles: [RoleName.ADMIN, RoleName.STAFF, RoleName.CLIENT],
+      allowedRoles: [RoleName.ADMIN, RoleName.STAFF, RoleName.CUSTOMER],
       isDefault: true,
       isEnabled: true,
     },

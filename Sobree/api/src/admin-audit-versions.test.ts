@@ -62,7 +62,7 @@ describe('Admin Audit Logs & Agent Versions (app.inject against PostgreSQL)', ()
 
     const adminRole = await prisma.role.create({ data: { name: RoleName.ADMIN, description: 'Admin' } });
     const staffRole = await prisma.role.create({ data: { name: RoleName.STAFF, description: 'Staff' } });
-    const clientRole = await prisma.role.create({ data: { name: RoleName.CLIENT, description: 'Client' } });
+    const clientRole = await prisma.role.create({ data: { name: RoleName.CUSTOMER, description: 'Customer' } });
 
     const adminUser = await prisma.user.create({
       data: {
@@ -100,7 +100,7 @@ describe('Admin Audit Logs & Agent Versions (app.inject against PostgreSQL)', ()
 
     adminToken = signAccessToken({ id: adminUser.id, username: adminUser.username, role: RoleName.ADMIN, tokenVersion: 0 });
     staffToken = signAccessToken({ id: staffUser.id, username: staffUser.username, role: RoleName.STAFF, tokenVersion: 0 });
-    clientToken = signAccessToken({ id: clientUser.id, username: clientUser.username, role: RoleName.CLIENT, tokenVersion: 0 });
+    clientToken = signAccessToken({ id: clientUser.id, username: clientUser.username, role: RoleName.CUSTOMER, tokenVersion: 0 });
   });
 
   afterAll(async () => {
@@ -110,7 +110,7 @@ describe('Admin Audit Logs & Agent Versions (app.inject against PostgreSQL)', ()
   });
 
   describe('RBAC Guard & Audit Logs (GET /api/audit-logs)', () => {
-    it('returns 401 when unauthenticated and 403 for STAFF and CLIENT tokens', async () => {
+    it('returns 401 when unauthenticated and 403 for STAFF and CUSTOMER tokens', async () => {
       const unauth = await app.inject({ method: 'GET', url: '/api/audit-logs' });
       expect(unauth.statusCode).toBe(401);
 

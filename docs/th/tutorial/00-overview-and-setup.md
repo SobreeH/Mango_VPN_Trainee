@@ -8,7 +8,7 @@
 
 ยินดีต้อนรับ! บทนี้อธิบายว่า MANGO VPN ทำงานอย่างไร การเชื่อมต่อผ่านระบบแต่ละส่วนอย่างไร และเตรียมคอมพิวเตอร์ของคุณให้พร้อม ทุกบทต่อไปจะสมมติว่าคุณทำสองระยะในบทนี้เสร็จแล้ว
 
-> **แนวทาง Windows-first:** เครื่องปลายทางของผู้ใช้ทุกบทบาท (`ADMIN`, `STAFF`, `CLIENT`) ใช้ Windows และติดตั้ง Agent ด้วย Windows installer ที่ดาวน์โหลดจาก `/downloads/` บน Portal จากนั้นจับคู่ผ่านปุ่มคลิกเดียว ขั้นตอน Linux, `wg-quick` และ `mock-agent.js` ในคู่มือนี้จำกัดไว้สำหรับการพัฒนา/ทดสอบใน Track A เท่านั้น ส่วนเครื่อง Host ที่ใช้ GNS3 หรือ Cloud ยังคงเป็น Linux ตามข้อกำหนดของ Lab/ผู้ให้บริการ
+> **แนวทาง Windows-first:** เครื่องปลายทางของผู้ใช้ทุกบทบาท (`ADMIN`, `STAFF`, `CUSTOMER`) ใช้ Windows และติดตั้ง Agent ด้วย Windows installer ที่ดาวน์โหลดจาก `/downloads/` บน Portal จากนั้นจับคู่ผ่านปุ่มคลิกเดียว ขั้นตอน Linux, `wg-quick` และ `mock-agent.js` ในคู่มือนี้จำกัดไว้สำหรับการพัฒนา/ทดสอบใน Track A เท่านั้น ส่วนเครื่อง Host ที่ใช้ GNS3 หรือ Cloud ยังคงเป็น Linux ตามข้อกำหนดของ Lab/ผู้ให้บริการ
 
 > **วิธีอ่านคำสั่ง:** ใช้บล็อก **Windows (PowerShell)** สำหรับเครื่อง Windows client หากขั้นตอนบน Host ต้องใช้ Linux จะระบุชัดเจนไว้ คำสั่งที่ไม่มีป้ายระบุแพลตฟอร์ม (เช่น `npm run ...`) ใช้ได้เหมือนกันทั้งสองระบบ
 
@@ -96,7 +96,7 @@ sequenceDiagram
 
 - Mock agent จะส่ง `supportsDevUserHint: true` ในผลลัพธ์ของ `GET /health`
 - คอมโพเนนต์ `AgentStatusCard` ของพอร์ทัลจะส่งเฮดเดอร์ `X-Mango-Dev-User` **เฉพาะเมื่อ** Agent รายงาน `supportsDevUserHint: true` สำหรับ Go agent จริงจะไม่มีการส่งเฮดเดอร์นี้เลย
-- Mock agent จะต่อท้าย `-<username>` ไปที่ device fingerprint ทำให้ `admin`, `staff01` และ `client01` มีตัวตนอุปกรณ์เป็นของตัวเอง
+- Mock agent จะต่อท้าย `-<username>` ไปที่ device fingerprint ทำให้ `admin`, `staff01` และ `customer01` มีตัวตนอุปกรณ์เป็นของตัวเอง
 - Allow-list ของ CORS ใน Go agent สำหรับการใช้งานจริงไม่มี `X-Mango-Dev-User` และ Go agent จะไม่เพิ่ม suffix นี้ หากต้องการทดสอบหลายผู้ใช้กับ Go agent ให้ตั้ง `AGENT_DEVICE_FINGERPRINT` ต่างกันสำหรับแต่ละผู้ใช้
 
 ### 1.4 ทำไม HTTPS จึงสำคัญสำหรับพอร์ทัลระยะไกล
@@ -108,7 +108,7 @@ sequenceDiagram
 ตารางเลือก Track ฉบับเต็มอยู่ที่ [สารบัญคู่มือ](README.md#เลือก-track-ไหนดี) โดยสรุปคือ:
 
 - **Track A** (บท [01](01-track-a-local-dev.md)): ไม่ใช้ Docker เหมาะที่สุดสำหรับการเรียนรู้พอร์ทัลและ Admin CRUD
-- **Track B** (บท [02](02-track-b-gns3-mock-cloud.md)): โปรเจกต์ GNS3 เดียว `Mango-VPN-TrackB` บน EC2-style Linux server เครื่องเดียว (`cloud-ec2-server`) ที่รัน control plane ด้วย Docker Compose พร้อม ISP จำลองสองราย, Windows VMs (`admin-win11`, `client-win11`, `staff-win10`) และ zone targets สามโซน; `admin-win11` กับ `client-win11` ใช้ switch ISP และ NAT address เดียวกัน จึงพิสูจน์ว่าสิทธิ์ตามบทบาทมาจาก WireGuard peer key และ nftables ไม่ใช่ตำแหน่งบนเครือข่าย
+- **Track B** (บท [02](02-track-b-gns3-mock-cloud.md)): โปรเจกต์ GNS3 เดียว `Mango-VPN-TrackB` บน EC2-style Linux server เครื่องเดียว (`cloud-ec2-server`) ที่รัน control plane ด้วย Docker Compose พร้อม ISP จำลองสองราย, Windows VMs (`admin-win11`, `customer-win11`, `staff-win10`) และ zone targets สามโซน; `admin-win11` กับ `customer-win11` ใช้ switch ISP และ NAT address เดียวกัน จึงพิสูจน์ว่าสิทธิ์ตามบทบาทมาจาก WireGuard peer key และ nftables ไม่ใช่ตำแหน่งบนเครือข่าย
 - **Track C** (บท [03](03-track-c-cloud-deployment.md)): VM คลาวด์เครื่องเดียว (C1) หรือสแต็ก AWS แบบ Managed (C2)
 
 ## 3. ระยะที่ 1: ตรวจสอบว่าคอมพิวเตอร์พร้อมใช้งาน

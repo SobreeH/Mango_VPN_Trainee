@@ -38,7 +38,7 @@ export function UsersTab({ apiBaseUrl, accessToken, auth, lang = 'th', isDark = 
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<RoleName>(RoleName.CLIENT);
+  const [role, setRole] = useState<RoleName>(RoleName.CUSTOMER);
 
   // Search & Role Filter state
   const [searchTerm, setSearchTerm] = useState('');
@@ -74,7 +74,7 @@ export function UsersTab({ apiBaseUrl, accessToken, auth, lang = 'th', isDark = 
       setUsername('');
       setEmail('');
       setPassword('');
-      setRole(RoleName.CLIENT);
+      setRole(RoleName.CUSTOMER);
       void queryClient.invalidateQueries({ queryKey: ['admin-users', apiBaseUrl] });
     },
     onError: (err) => {
@@ -228,7 +228,7 @@ export function UsersTab({ apiBaseUrl, accessToken, auth, lang = 'th', isDark = 
             >
               <option value={RoleName.ADMIN}>ADMIN</option>
               <option value={RoleName.STAFF}>STAFF</option>
-              <option value={RoleName.CLIENT}>CLIENT</option>
+              <option value={RoleName.CUSTOMER}>CUSTOMER</option>
             </select>
           </div>
         </div>
@@ -279,7 +279,7 @@ export function UsersTab({ apiBaseUrl, accessToken, auth, lang = 'th', isDark = 
               <option value="ALL">{lang === 'th' ? 'ทุกบทบาท' : 'All Roles'}</option>
               <option value={RoleName.ADMIN}>ADMIN</option>
               <option value={RoleName.STAFF}>STAFF</option>
-              <option value={RoleName.CLIENT}>CLIENT</option>
+              <option value={RoleName.CUSTOMER}>CUSTOMER</option>
             </select>
             <button
               type="button"

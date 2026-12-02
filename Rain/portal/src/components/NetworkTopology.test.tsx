@@ -35,7 +35,7 @@ describe('NetworkTopology', () => {
 
   it('does not show a fallback subnet on the network card when disconnected with role-specific values', () => {
     const { container } = render(
-      <NetworkTopology isConnected={false} activeProviderName="WireGuard" userRole={RoleName.CLIENT} lang="en" />,
+      <NetworkTopology isConnected={false} activeProviderName="WireGuard" userRole={RoleName.CUSTOMER} lang="en" />,
     );
 
     expect(container.textContent).not.toContain('10.30.1.0/24');

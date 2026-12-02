@@ -107,7 +107,7 @@ unset SEED_ADMIN_PASSWORD
 ```
 
 **What you should see:** The gateway returns to `healthy`; Prisma generation and
-migration finish; the seed reports `Seeded roles [ADMIN, STAFF, CLIENT] and ADMIN
+migration finish; the seed reports `Seeded roles [ADMIN, STAFF, CUSTOMER] and ADMIN
 user "admin".` The password must be at least 12 characters.
 
 ### 1.2 Run the API and portal on the host
@@ -150,7 +150,7 @@ This uses the same three static targets as Track B, but on one machine.
 
    **What you should see:** `Seeded 12 Track B VPN policies.` The seeder upserts
    by role and name; it updates the Mission 3 rows named `Allow Internal Web`
-   (STAFF) and `Block Admin Subnet` (CLIENT) instead of duplicating them, and
+   (STAFF) and `Block Admin Subnet` (CUSTOMER) instead of duplicating them, and
    sets `Allow Internal Web` to priority `101`.
 
 2. Start the test stack:
@@ -160,7 +160,7 @@ This uses the same three static targets as Track B, but on one machine.
    ```
 
    This runs `docker compose -f docker-compose.yml -f docker-compose.test-targets.yml`
-   with `postgres vpn-gateway target-routes target-admin target-staff target-client
+   with `postgres vpn-gateway target-routes target-admin target-staff target-customer
    test-harness`. Run it again after restarting `vpn-gateway`, because
    `target-routes` runs only once (`restart: "no"`).
 
@@ -169,7 +169,7 @@ This uses the same three static targets as Track B, but on one machine.
    changed the allowlist.
 
 4. Open `http://localhost:3090` and use the page for the role you are testing
-   (`/admin.html`, `/staff.html`, or `/client.html`). The harness is published
+   (`/admin.html`, `/staff.html`, or `/customer.html`). The harness is published
    only on `127.0.0.1:${TEST_HARNESS_PORT:-3090}`.
 
    Enter the agent URL (default `http://127.0.0.1:47821`), paste the pairing
@@ -182,11 +182,11 @@ This uses the same three static targets as Track B, but on one machine.
 
 **Expected access matrix:**
 
-| Connected role | `10.99.0.10` (admin) | `10.20.0.10` (staff) | `10.30.0.10` (client) |
+| Connected role | `10.99.0.10` (admin) | `10.20.0.10` (staff) | `10.30.0.10` (customer) |
 | --- | --- | --- | --- |
 | ADMIN | ALLOW | ALLOW | ALLOW |
 | STAFF | DENY | ALLOW | ALLOW |
-| CLIENT | DENY | DENY | ALLOW |
+| CUSTOMER | DENY | DENY | ALLOW |
 
 **Manual HTTPS check:** the harness probes only HTTP. To check HTTPS, connect the
 tunnel and run:

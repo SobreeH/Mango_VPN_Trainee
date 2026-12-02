@@ -4,7 +4,7 @@
 
 # 🌩️ Track B: GNS3 Mock Cloud Lab
 
-Track B runs the MANGO VPN remote-access path on one GNS3 lab project, `Mango-VPN-TrackB`. The project imitates two ISPs, three Windows client desktops, and a cloud. Real components run where they matter: a real WireGuard tunnel, real nftables role policies, and the real Windows agent installed the way a user installs it. The lab is a lean proof of concept. It has no vendor firewall simulators and no monitoring stack. It has three desktops that cover every role: one ADMIN, one STAFF, and one CLIENT, all on Windows.
+Track B runs the MANGO VPN remote-access path on one GNS3 lab project, `Mango-VPN-TrackB`. The project imitates two ISPs, three Windows client desktops, and a cloud. Real components run where they matter: a real WireGuard tunnel, real nftables role policies, and the real Windows agent installed the way a user installs it. The lab is a lean proof of concept. It has no vendor firewall simulators and no monitoring stack. It has three desktops that cover every role: one ADMIN, one STAFF, and one customer (`CUSTOMER` role), all on Windows.
 
 The cloud is a single EC2-style Linux VM, `cloud-ec2-server`, which runs the whole control plane in Docker Compose: Postgres, the WireGuard gateway, the API, the portal, and Caddy.
 
@@ -17,10 +17,10 @@ The complete technical reference, including every address, script flag, and cont
 | Before a tunnel exists, the private zones are unreachable from client desktops. | Step 1.4, pre-tunnel isolation. |
 | A Windows client on either ISP can install the agent, pair it from the portal, and get a real WireGuard tunnel. | Step 1.6, connect from three desktops. |
 | The gateway enforces role policies with nftables, so each role reaches only its zones. | Step 1.7, the RBAC matrix. |
-| The same policy holds for two desktops that share one ISP switch and one NAT address, because trust comes from the WireGuard peer key and the nftables role, not from the network location. | Step 1.6 and step 1.7, `admin-win11` and `client-win11`. |
+| The same policy holds for two desktops that share one ISP switch and one NAT address, because trust comes from the WireGuard peer key and the nftables role, not from the network location. | Step 1.6 and step 1.7, `admin-win11` and `customer-win11`. |
 | The whole control plane runs end to end on a single Linux server. | Step 1.3, inspect the cloud stack. |
 
-> **Network location does not grant trust.** `admin-win11` (ADMIN) and `client-win11` (CLIENT) both sit on the same ISP-A switch (`isp-a-sw`, `192.168.10.0/24`) and both reach the lab through the same NAT address `203.0.113.21`. The lab treats both as untrusted external endpoints. What separates them is not where they are on the network but the WireGuard peer key each one presents and the nftables role policy the gateway installs for that peer. `admin-win11` is a remote ADMIN-role desktop; it is a different thing from `target-admin` (the admin-zone web target at `10.99.0.10`) and from the portal control plane itself.
+> **Network location does not grant trust.** `admin-win11` (ADMIN) and `customer-win11` (CUSTOMER) both sit on the same ISP-A switch (`isp-a-sw`, `192.168.10.0/24`) and both reach the lab through the same NAT address `203.0.113.21`. The lab treats both as untrusted external endpoints. What separates them is not where they are on the network but the WireGuard peer key each one presents and the nftables role policy the gateway installs for that peer. `admin-win11` is a remote ADMIN-role desktop; it is a different thing from `target-admin` (the admin-zone web target at `10.99.0.10`) and from the portal control plane itself.
 
 ## 2. The lab at a glance
 
@@ -51,12 +51,12 @@ The gateway's nftables rules allow **both** ports 80 and 443 for an allowed role
 |---|---|---|---|---|---|---|
 | `admin` | Admin Infrastructure Console | `http://admin.internal.mango.lab/` | `10.99.0.10` | Rose (`#fb7185`) on a dark background | `ADMIN ONLY` | ADMIN only |
 | `staff` | Staff Internal Workspace | `http://staff.internal.mango.lab/` | `10.20.0.10` | Amber (`#f59e0b`) with sky (`#38bdf8`) highlights | `ADMIN + STAFF` | ADMIN and STAFF |
-| `client` | Client Shared Portal | `http://client.internal.mango.lab/` | `10.30.0.10` | Emerald (`#34d399`) with teal (`#2dd4bf`) highlights | `ALL VPN ROLES` | ADMIN, STAFF, and CLIENT |
+| `customer` | Customer Shared Portal | `http://customer.internal.mango.lab/` | `10.30.0.10` | Emerald (`#34d399`) with teal (`#2dd4bf`) highlights | `ALL VPN ROLES` | ADMIN, STAFF, and CUSTOMER |
 
 The direct IP URLs, such as `http://10.99.0.10/`, are equivalent. Every page has these elements:
 
 - **Connected via Mango VPN** banner in the hero, with the static text "WireGuard tunnel is active". The banner does not show an IP address.
-- **Cross-zone switcher** in the top bar, with Admin, Staff, and Client buttons and each zone's IP. The current zone is highlighted.
+- **Cross-zone switcher** in the top bar, with Admin, Staff, and Customer buttons and each zone's IP. The current zone is highlighted.
 - **Live VPN diagnostics** card with a **Tunnel IP** field. Nginx writes the client VPN IP that the target sees into the page, and the script refreshes it from `/health.json` (`clientVpnIp`) on load and when you click **Refresh Status**. For you, that value is your WireGuard tunnel address (`10.13.13.x`). The card also shows Scheme, Port, and Timestamp.
 
 The browser shows three states:
@@ -168,7 +168,7 @@ qemu-img info ~/GNS3/images/QEMU/ubuntu-24.04-cloudimg-amd64.qcow2
 
 The provisioner finds the Windows templates by name:
 
-- `admin-win11` and `client-win11` match a QEMU template whose name or disk image contains `tiny11`. Pass `--win11-template "<exact name>"` to use another Windows 11 template.
+- `admin-win11` and `customer-win11` match a QEMU template whose name or disk image contains `tiny11`. Pass `--win11-template "<exact name>"` to use another Windows 11 template.
 - `staff-win10` matches `win10` or `windows 10`. Pass `--win10-template "<exact name>"` to override it.
 
 In the GNS3 GUI, open **Edit → Preferences → QEMU VMs → New** and create both templates with linked clones enabled:
@@ -267,14 +267,14 @@ flowchart LR
   inetsw --- cloud["cloud-ec2-server (eth0 203.0.113.10, eth1 172.28.0.2/24, eth2 DHCP via oob-nat)"]
   ispa --- ispasw["isp-a-sw"]
   ispasw --- admin["admin-win11 (ADMIN, ISP-A)"]
-  ispasw --- client["client-win11 (CLIENT, ISP-A)"]
+  ispasw --- client["customer-win11 (CUSTOMER, ISP-A)"]
   ispb --- ispbsw["isp-b-sw"]
   ispbsw --- staff["staff-win10 (STAFF, ISP-B)"]
   cloud -.- compose["Docker Compose on 172.29.0.0/24: mango-gns3-caddy, mango-gns3-portal, mango-gns3-api, mango-gns3-postgres, mango-gns3-vpn-gateway (172.29.0.10)"]
   cloud --- vpc["vpc-router (ether1 172.28.0.1/24, ether2 10.99.0.1/24, ether3 10.20.0.1/16, ether4 10.30.0.1/24)"]
   vpc --- ta["target-admin (10.99.0.10)"]
   vpc --- ts["target-staff (10.20.0.10)"]
-  vpc --- tc["target-client (10.30.0.10)"]
+  vpc --- tc["target-customer (10.30.0.10)"]
 ```
 
 ### 1.1 Provision and start the project
@@ -348,7 +348,7 @@ Finally, check the VPC egress toggle, which is `on` by default:
 
 ### 1.4 Confirm pre-tunnel isolation
 
-Before any agent connects, the zone targets must be unreachable. Open the `client-win11` VNC console in GNS3, open **PowerShell**, and run:
+Before any agent connects, the zone targets must be unreachable. Open the `customer-win11` VNC console in GNS3, open **PowerShell**, and run:
 
 ```powershell
 Test-NetConnection 10.99.0.10 -Port 80
@@ -358,9 +358,9 @@ Test-NetConnection 10.30.0.10 -Port 80
 
 **What you should see:** `TcpTestSucceeded : False` for all three. The ISP routers drop traffic to the private RFC 1918 zones until the tunnel is up.
 
-Then open these three URLs in Microsoft Edge: `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/`, and `http://client.internal.mango.lab/`. Before the tunnel exists, each one times out with `ERR_CONNECTION_TIMED_OUT`.
+Then open these three URLs in Microsoft Edge: `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/`, and `http://customer.internal.mango.lab/`. Before the tunnel exists, each one times out with `ERR_CONNECTION_TIMED_OUT`.
 
-### 1.5 Onboard `admin-win11`, enroll TOTP, connect, and create `staff01` and `client01`
+### 1.5 Onboard `admin-win11`, enroll TOTP, connect, and create `staff01` and `customer01`
 
 Open the `admin-win11` VNC console in GNS3 and follow these steps in order.
 
@@ -388,11 +388,11 @@ Open the `admin-win11` VNC console in GNS3 and follow these steps in order.
 
 6. **Create the two non-admin users.** `seed.ts` creates only `admin`, so create these in the **Users** tab:
    - `staff01`, email `staff01@mangovpn.local`, role `STAFF`, and a password of at least 12 characters, such as `<staff01-password>`.
-   - `client01`, email `client01@mangovpn.local`, role `CLIENT`, and a password of at least 12 characters, such as `<client01-password>`.
+   - `customer01`, email `customer01@mangovpn.local`, role `CUSTOMER`, and a password of at least 12 characters, such as `<customer01-password>`.
 
    Use your own strong passwords. Do not reuse the examples from this chapter.
 
-### 1.6 Onboard `staff-win10` (ISP-B) and `client-win11` (ISP-A) and connect all three desktops
+### 1.6 Onboard `staff-win10` (ISP-B) and `customer-win11` (ISP-A) and connect all three desktops
 
 Each desktop has its own OS disk, so repeat the full sequence on each one.
 
@@ -403,16 +403,16 @@ Each desktop has its own OS disk, so repeat the full sequence on each one.
 3. Install `mango-agent-setup-<version>.exe` from `https://vpn.mango.lab/downloads/`. On the **API URL** page, enter `https://vpn.mango.lab`.
 4. In the portal, click **Pair Agent (One Click)**, then **Approve**, then **Connect VPN**.
 
-**On `client-win11` (ISP-A, `192.168.10.x`):**
+**On `customer-win11` (ISP-A, `192.168.10.x`):**
 
 1. Open **PowerShell as Administrator**, then run the same three commands from 1.5 step 1.
-2. In Edge, go to `https://vpn.mango.lab`, sign in as `client01`, and enroll TOTP.
+2. In Edge, go to `https://vpn.mango.lab`, sign in as `customer01`, and enroll TOTP.
 3. Install `mango-agent-setup-<version>.exe` from `https://vpn.mango.lab/downloads/`. On the **API URL** page, enter `https://vpn.mango.lab`.
 4. In the portal, click **Pair Agent (One Click)**, then **Approve**, then **Connect VPN**.
 
 **Checkpoint:** All three desktops show `Connected: 10.13.13.x` in their system trays.
 
-> **Why `admin-win11` and `client-win11` still behave differently.** Both live on `isp-a-sw` and share the NAT address `203.0.113.21`, so from the network's point of view they are identical external clients. The gateway does not care where they are; it cares which WireGuard peer key each desktop presents. `admin-win11` carries the ADMIN role and `client-win11` the CLIENT role, and nftables gives each peer a different set of allowed zones. Step 1.7 shows that difference. Remember that `admin-win11` is a remote ADMIN desktop, not the admin zone target `target-admin` (`10.99.0.10`) and not the portal running on `cloud-ec2-server`.
+> **Why `admin-win11` and `customer-win11` still behave differently.** Both live on `isp-a-sw` and share the NAT address `203.0.113.21`, so from the network's point of view they are identical external clients. The gateway does not care where they are; it cares which WireGuard peer key each desktop presents. `admin-win11` carries the ADMIN role and `customer-win11` the CUSTOMER role, and nftables gives each peer a different set of allowed zones. Step 1.7 shows that difference. Remember that `admin-win11` is a remote ADMIN desktop, not the admin zone target `target-admin` (`10.99.0.10`) and not the portal running on `cloud-ec2-server`.
 
 If the browser cannot open `https://vpn.mango.lab`, check the DNS override on the desktop's ISP router, and check that the `mango-gns3-caddy` container is running. If the installer cannot reach the portal, confirm the CA from step 1 is in **LocalMachine\Root**.
 
@@ -424,7 +424,7 @@ If the browser cannot open `https://vpn.mango.lab`, check the DNS override on th
 ssh -i deploy/gns3/.local/lab_ed25519 lab@203.0.113.10 'docker exec mango-gns3-vpn-gateway wg show'
 ```
 
-**What you should see:** three peers, `10.13.13.2/32`, `.3/32`, and `.4/32`, all with recent handshakes. Two peers show `endpoint: 203.0.113.21:<port>` (`admin-win11` and `client-win11`, both behind ISP-A). One peer shows `endpoint: 203.0.113.22:<port>` (`staff-win10`, behind ISP-B).
+**What you should see:** three peers, `10.13.13.2/32`, `.3/32`, and `.4/32`, all with recent handshakes. Two peers show `endpoint: 203.0.113.21:<port>` (`admin-win11` and `customer-win11`, both behind ISP-A). One peer shows `endpoint: 203.0.113.22:<port>` (`staff-win10`, behind ISP-B).
 
 **Multi-ISP UDP traffic.** On the Linux host, while a desktop is connecting:
 
@@ -436,7 +436,7 @@ sudo tcpdump -ni virbr-gns3 udp port 51820
 
 **RBAC matrix.** Test each desktop against the three zones. Use the visual check first, and the optional CLI check second. Both are read against the matrix table below.
 
-**Visual check in Edge (primary).** On each desktop, open these URLs in Microsoft Edge over HTTP: `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/`, and `http://client.internal.mango.lab/`. An allowed zone renders its styled app, and **Live VPN diagnostics** shows your `Client VPN IP: 10.13.13.x`. Typing a denied URL into the address bar times out with `ERR_CONNECTION_TIMED_OUT`. Clicking a denied zone in the switcher shows the **403 — Not Authorized** overlay instead. The direct IP URLs (`http://10.99.0.10/`, `http://10.20.0.10/`, `http://10.30.0.10/`) time out in the address bar the same way.
+**Visual check in Edge (primary).** On each desktop, open these URLs in Microsoft Edge over HTTP: `http://admin.internal.mango.lab/`, `http://staff.internal.mango.lab/`, and `http://customer.internal.mango.lab/`. An allowed zone renders its styled app, and **Live VPN diagnostics** shows your `Client VPN IP: 10.13.13.x`. Typing a denied URL into the address bar times out with `ERR_CONNECTION_TIMED_OUT`. Clicking a denied zone in the switcher shows the **403 — Not Authorized** overlay instead. The direct IP URLs (`http://10.99.0.10/`, `http://10.20.0.10/`, `http://10.30.0.10/`) time out in the address bar the same way.
 
 The matrix below notes that an allowed role reaches a target on **HTTP and HTTPS**. The nftables policy opens ports 80 and 443, and every zone target listens on both. The browser check uses port 80 (plain HTTP) because the lab CA covers only `vpn.mango.lab`, so the `*.internal.mango.lab` names have no trusted certificate. "Allowed on HTTP and HTTPS" therefore describes the firewall policy, not a required HTTPS step.
 
@@ -449,13 +449,13 @@ foreach ($t in '10.99.0.10','10.20.0.10','10.30.0.10') {
 }
 ```
 
-| Desktop (role) | `10.99.0.10` (admin zone) | `10.20.0.10` (staff zone) | `10.30.0.10` (client zone) |
+| Desktop (role) | `10.99.0.10` (admin zone) | `10.20.0.10` (staff zone) | `10.30.0.10` (customer zone) |
 |---|---|---|---|
 | `admin-win11` (ADMIN) | Allowed | Allowed | Allowed |
 | `staff-win10` (STAFF) | Denied | Allowed on HTTP and HTTPS | Allowed on HTTP and HTTPS |
-| `client-win11` (CLIENT) | Denied | Denied | Allowed on HTTP and HTTPS |
+| `customer-win11` (CUSTOMER) | Denied | Denied | Allowed on HTTP and HTTPS |
 
-Note the first and third rows: `admin-win11` and `client-win11` share the same network path, but only the ADMIN peer may reach the admin zone.
+Note the first and third rows: `admin-win11` and `customer-win11` share the same network path, but only the ADMIN peer may reach the admin zone.
 
 **nftables on the gateway:**
 
@@ -467,15 +467,15 @@ ssh -i deploy/gns3/.local/lab_ed25519 lab@203.0.113.10 'docker exec mango-gns3-v
 
 ### 1.8 Verify real-time disconnect and revocation
 
-1. On `admin-win11`, open **Sessions**, and click **Disconnect** on `client01`'s active session.
+1. On `admin-win11`, open **Sessions**, and click **Disconnect** on `customer01`'s active session.
 2. Check the gateway again:
 
    ```bash
    ssh -i deploy/gns3/.local/lab_ed25519 lab@203.0.113.10 'docker exec mango-gns3-vpn-gateway wg show'
    ```
 
-   `client01`'s peer should disappear from `wg0` immediately. `client-win11` should then fail to reach `http://10.30.0.10/`.
-3. Before you reconnect `client-win11`, click **Disconnect VPN** in its tray or in the portal. This keeps the local agent state in sync.
+   `customer01`'s peer should disappear from `wg0` immediately. `customer-win11` should then fail to reach `http://10.30.0.10/`.
+3. Before you reconnect `customer-win11`, click **Disconnect VPN** in its tray or in the portal. This keeps the local agent state in sync.
 
 > **Warning:** **Devices → Revoke** permanently bans that VM's `deviceFingerprint`. The VM stays blocked until you reset its agent identity (`C:\ProgramData\MangoVPN\config.json`) and reinstall the agent.
 

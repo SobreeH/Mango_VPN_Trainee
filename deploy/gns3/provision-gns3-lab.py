@@ -349,7 +349,7 @@ def node_specs(
     add("isp-a-router", mikrotik_template, -480, -210, kind="mikrotik", rsc="isp-a.rsc")
     add("isp-a-sw", "Ethernet switch", -280, -210, kind="switch")
     add("admin-win11", clients["win11"], -80, -300, kind="qemu")
-    add("client-win11", clients["win11"], -80, -120, kind="qemu")
+    add("customer-win11", clients["win11"], -80, -120, kind="qemu")
 
     add("isp-b-router", mikrotik_template, -480, 230, kind="mikrotik", rsc="isp-b.rsc")
     add("isp-b-sw", "Ethernet switch", -280, 230, kind="switch")
@@ -360,7 +360,7 @@ def node_specs(
     add("vpc-router", mikrotik_template, 420, 0, kind="mikrotik", rsc="vpc.rsc")
     add("target-admin", "Mango Target Node", 680, -140, "ZONE=admin")
     add("target-staff", "Mango Target Node", 680, 0, "ZONE=staff")
-    add("target-client", "Mango Target Node", 680, 140, "ZONE=client")
+    add("target-customer", "Mango Target Node", 680, 140, "ZONE=customer")
 
     return out
 
@@ -372,7 +372,7 @@ def link_plan() -> list[tuple[str, int, str, int]]:
         ("isp-b-router", 0, "internet-sw", 0),
         ("isp-a-router", 1, "isp-a-sw", 0),
         ("admin-win11", 0, "isp-a-sw", 0),
-        ("client-win11", 0, "isp-a-sw", 0),
+        ("customer-win11", 0, "isp-a-sw", 0),
         ("isp-b-router", 1, "isp-b-sw", 0),
         ("staff-win10", 0, "isp-b-sw", 0),
         ("cloud-ec2-server", 0, "internet-sw", 0),
@@ -380,7 +380,7 @@ def link_plan() -> list[tuple[str, int, str, int]]:
         ("cloud-ec2-server", 1, "vpc-router", 0),
         ("vpc-router", 1, "target-admin", 0),
         ("vpc-router", 2, "target-staff", 0),
-        ("vpc-router", 3, "target-client", 0),
+        ("vpc-router", 3, "target-customer", 0),
     ]
 
 
@@ -749,7 +749,7 @@ def provision(
                 previous_mikrotik_password,
             )
             if args.start_core or args.start_clients:
-                client_names = {"admin-win11", "client-win11", "staff-win10"}
+                client_names = {"admin-win11", "customer-win11", "staff-win10"}
                 for name, node in existing_nodes.items():
                     if args.start_clients or name not in client_names:
                         start_node(api, pid, node)
@@ -824,7 +824,7 @@ def provision(
     for x, y, svg in zone_drawings():
         api.post(f"/projects/{pid}/drawings", {"x": x, "y": y, "z": 0, "svg": svg})
 
-    client_names = {"admin-win11", "client-win11", "staff-win10"}
+    client_names = {"admin-win11", "customer-win11", "staff-win10"}
     router_names = {sp["name"] for sp in router_specs(mikrotik_template)}
     configure_routers(
         api, pid, mikrotik_template, s["mikrotik_admin_password"], nodes,
@@ -897,7 +897,7 @@ def main() -> None:
         planned_nodes = node_specs(dummy_secrets, clients, mikrotik_template)
         planned_links = link_plan()
         print(f"Dry run OK for {PROJECT_NAME}:")
-        print(f"  admin-win11 / client-win11 -> {clients['win11']}")
+        print(f"  admin-win11 / customer-win11 -> {clients['win11']}")
         print(f"  staff-win10                -> {clients['win10']}")
         print(f"  MikroTik CHR template      -> {mikrotik_template}")
         print("  Router configs: " + ", ".join(f"{sp['name']}={sp['rsc']}" for sp in router_specs(mikrotik_template)))

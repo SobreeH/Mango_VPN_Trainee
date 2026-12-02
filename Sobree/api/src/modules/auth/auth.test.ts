@@ -83,7 +83,7 @@ describe('Auth + TOTP + JWT HTTP Seam (app.inject against PostgreSQL)', () => {
       data: { name: RoleName.ADMIN, description: 'Admin' },
     });
     const clientRole = await prisma.role.create({
-      data: { name: RoleName.CLIENT, description: 'Client' },
+      data: { name: RoleName.CUSTOMER, description: 'Customer' },
     });
 
     const passwordHash = await bcrypt.hash(testPassword, 10);
@@ -284,8 +284,8 @@ describe('Auth + TOTP + JWT HTTP Seam (app.inject against PostgreSQL)', () => {
   });
 
   it('enforces authenticate and requireRole middleware with HS256-pinned JWTs', async () => {
-    // Create a CLIENT user
-    const clientRole = await prisma.role.findUniqueOrThrow({ where: { name: RoleName.CLIENT } });
+    // Create a CUSTOMER user
+    const clientRole = await prisma.role.findUniqueOrThrow({ where: { name: RoleName.CUSTOMER } });
     const passwordHash = await bcrypt.hash(testPassword, 10);
     await prisma.user.create({
       data: {
@@ -315,7 +315,7 @@ describe('Auth + TOTP + JWT HTTP Seam (app.inject against PostgreSQL)', () => {
       })
     ).json();
 
-    // Get CLIENT token
+    // Get CUSTOMER token
     const clientLogin = await app.inject({
       method: 'POST',
       url: '/api/auth/login',

@@ -182,7 +182,7 @@ describe('Portal Auth + TOTP Flow (fetch seam)', () => {
             id: 'u-2',
             username: 'bob',
             email: 'bob@mango.internal',
-            role: RoleName.CLIENT,
+            role: RoleName.CUSTOMER,
             totpEnabled: true,
           },
         }),

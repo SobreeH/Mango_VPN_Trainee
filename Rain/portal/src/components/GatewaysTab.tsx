@@ -50,7 +50,7 @@ export function GatewaysTab({ apiBaseUrl, accessToken, auth, lang = 'th', isDark
   const [allowedRoles, setAllowedRoles] = useState<RoleName[]>([
     RoleName.ADMIN,
     RoleName.STAFF,
-    RoleName.CLIENT,
+    RoleName.CUSTOMER,
   ]);
   const [isDefault, setIsDefault] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -276,7 +276,7 @@ export function GatewaysTab({ apiBaseUrl, accessToken, auth, lang = 'th', isDark
               {lang === 'th' ? 'บทบาทที่อนุญาต (Allowed Roles)' : 'Allowed Roles'}
             </span>
             <div className={`flex flex-wrap items-center gap-3 text-xs ${t.text}`}>
-              {[RoleName.ADMIN, RoleName.STAFF, RoleName.CLIENT].map((role) => (
+              {[RoleName.ADMIN, RoleName.STAFF, RoleName.CUSTOMER].map((role) => (
                 <label key={role} className="inline-flex items-center gap-1.5 cursor-pointer">
                   <input
                     type="checkbox"

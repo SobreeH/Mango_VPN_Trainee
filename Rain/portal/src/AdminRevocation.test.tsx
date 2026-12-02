@@ -42,7 +42,7 @@ describe('Portal Admin Users, Devices & Sessions Tabs (fetch seam)', () => {
     try { window.sessionStorage?.clear?.(); } catch {}
   });
 
-  it('does not render Users, Devices, or Sessions tabs for STAFF or CLIENT', () => {
+  it('does not render Users, Devices, or Sessions tabs for STAFF or CUSTOMER', () => {
     renderWithQuery(
       <App
         initialSession={{
@@ -126,7 +126,7 @@ describe('Portal Admin Users, Devices & Sessions Tabs (fetch seam)', () => {
     fireEvent.change(screen.getByLabelText(/^Username$/i), { target: { value: 'client.two' } });
     fireEvent.change(screen.getByLabelText(/^Email$/i), { target: { value: 'client.two@mango.local' } });
     fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'StrongPassword!2026' } });
-    fireEvent.change(screen.getByLabelText(/^Role$/i), { target: { value: RoleName.CLIENT } });
+    fireEvent.change(screen.getByLabelText(/^Role$/i), { target: { value: RoleName.CUSTOMER } });
     fireEvent.click(screen.getByRole('button', { name: /Create User/i }));
 
     expect(await screen.findByText('client.two')).toBeInTheDocument();
@@ -282,7 +282,7 @@ describe('Portal Admin Users, Devices & Sessions Tabs (fetch seam)', () => {
         id: 'u-2',
         username: 'bob.client',
         email: 'bob@mango.local',
-        role: RoleName.CLIENT,
+        role: RoleName.CUSTOMER,
         isActive: true,
         totpEnabled: false,
         createdAt: '2026-11-20T02:05:00.000Z',
@@ -331,7 +331,7 @@ describe('Portal Admin Users, Devices & Sessions Tabs (fetch seam)', () => {
 
     // Test role filter
     const roleSelect = screen.getByLabelText(/Role:/i);
-    fireEvent.change(roleSelect, { target: { value: RoleName.CLIENT } });
+    fireEvent.change(roleSelect, { target: { value: RoleName.CUSTOMER } });
     expect(screen.queryByText('alice.staff')).not.toBeInTheDocument();
     expect(screen.getByText('bob.client')).toBeInTheDocument();
 
@@ -362,7 +362,7 @@ describe('Portal Admin Users, Devices & Sessions Tabs (fetch seam)', () => {
         subnetCidr: '10.13.13.0/24',
         ipamMode: GatewayIpamMode.API_MANAGED,
         dns: ['1.1.1.1'],
-        allowedRoles: [RoleName.ADMIN, RoleName.STAFF, RoleName.CLIENT],
+        allowedRoles: [RoleName.ADMIN, RoleName.STAFF, RoleName.CUSTOMER],
         isDefault: true,
         isEnabled: true,
         createdAt: '2026-11-24T00:00:00.000Z',
