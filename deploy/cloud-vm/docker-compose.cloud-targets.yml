@@ -34,7 +34,7 @@ services:
     restart: unless-stopped
     environment:
       ZONE_ID: admin
-      ZONE_TITLE: Admin Restricted Console
+      ZONE_TITLE: Admin Infrastructure Console
       TARGET_IP: 10.99.0.10
       TARGET_CIDR: 10.99.0.0/24
       ALLOWED_ROLES: ADMIN
@@ -54,7 +54,7 @@ services:
     restart: unless-stopped
     environment:
       ZONE_ID: staff
-      ZONE_TITLE: Staff Internal Web
+      ZONE_TITLE: Staff Internal Workspace
       TARGET_IP: 10.20.0.10
       TARGET_CIDR: 10.20.0.0/16
       ALLOWED_ROLES: ADMIN, STAFF
