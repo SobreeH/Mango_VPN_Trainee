@@ -29,6 +29,7 @@ import { fetchAvailableGateways } from './api/agent';
 import { BrandLogo } from './components/BrandLogo';
 import { DEFAULT_API_URL, fetchAvailableAgentVersions, fetchUsers, fetchDevices, fetchSessions } from './lib/adminApi';
 import { ToastProvider } from './components/Toast';
+import { AnalyticsTab } from './components/AnalyticsTab';
 import { AuditLogsTab } from './components/AuditLogsTab';
 import { AgentVersionsTab } from './components/AgentVersionsTab';
 import { UsersTab } from './components/UsersTab';
@@ -49,6 +50,7 @@ export interface AppProps {
 }
 
 type AdminTab =
+  | 'analytics'
   | 'audit-logs'
   | 'agent-versions'
   | 'users'
@@ -362,6 +364,7 @@ function AppPortal({ initialSession = null, apiBaseUrl = DEFAULT_API_URL }: AppP
                       items: [
                         { id: 'vpn-connect', labelTh: 'เชื่อมต่อ VPN', labelEn: 'VPN Connect' },
                         { id: 'sessions', labelTh: 'เซสชัน', labelEn: 'Sessions' },
+                        { id: 'analytics', labelTh: 'ภาพรวม & สถิติ', labelEn: 'Analytics' },
                       ],
                     },
                     {
@@ -473,6 +476,7 @@ function AppPortal({ initialSession = null, apiBaseUrl = DEFAULT_API_URL }: AppP
                     {activeTab === 'policies' && (lang === 'th' ? 'นโยบาย' : 'Policies')}
                     {activeTab === 'gateways' && (lang === 'th' ? 'เกตเวย์' : 'Gateways')}
                     {activeTab === 'sessions' && (lang === 'th' ? 'เซสชัน' : 'Sessions')}
+                    {activeTab === 'analytics' && (lang === 'th' ? 'ภาพรวม & สถิติ' : 'Analytics')}
                     {activeTab === 'vpn-connect' && (lang === 'th' ? 'เชื่อมต่อ VPN' : 'VPN Connect')}
                     {activeTab === 'audit-logs' && (lang === 'th' ? 'บันทึกการใช้งาน' : 'Audit Logs')}
                     {activeTab === 'agent-versions' && (lang === 'th' ? 'เวอร์ชัน Agent' : 'Agent Versions')}
@@ -654,6 +658,15 @@ function AppPortal({ initialSession = null, apiBaseUrl = DEFAULT_API_URL }: AppP
                     gatewaysLoading={vpnGatewaysQuery.isLoading}
                     agentVersions={agentVersionsQuery.data?.items}
                     apiBaseUrl={apiBaseUrl}
+                    lang={lang}
+                    isDark={isDark}
+                  />
+                )}
+                {activeTab === 'analytics' && (
+                  <AnalyticsTab
+                    apiBaseUrl={apiBaseUrl}
+                    accessToken={step.session.accessToken}
+                    auth={authContext}
                     lang={lang}
                     isDark={isDark}
                   />
