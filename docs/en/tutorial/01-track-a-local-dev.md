@@ -133,7 +133,7 @@ npm run dev:portal
 
 Users get the agent from the portal's `/downloads/` folder. In Track A, Vite serves `Rain/portal/public/` at the site root, so the installer goes there.
 
-1. Build an installer with `scripts/package-agent.sh --version 2.0.0 --out dist/agent-packages` (see [chapter 03, C1.5](03-track-c-cloud-deployment.md#c15-install-the-windows-agent-on-your-pc-and-connect-over-the-internet)). Copy `mango-agent-setup-2.0.0.exe` into `Rain/portal/public/downloads/`. The file is then at `http://localhost:3000/downloads/mango-agent-setup-2.0.0.exe`.
+1. Build an installer with `scripts/package-agent.sh --version 2.0.0 --out dist/agent-packages` (see [chapter 03, C.5](03-track-c-cloud-deployment.md#c5-install-the-windows-agent-on-your-pc-and-connect-over-the-internet)). Copy `mango-agent-setup-2.0.0.exe` into `Rain/portal/public/downloads/`. The file is then at `http://localhost:3000/downloads/mango-agent-setup-2.0.0.exe`.
 2. Start the mock as an older agent. In Bash: `AGENT_VERSION=1.9.0 npm run mock:agent`. In PowerShell: `$env:AGENT_VERSION="1.9.0"; npm run mock:agent`.
 3. Sign in as ADMIN and open **Agent Versions**. Publish version `2.0.0` with Platform `windows-x64`, the Download URL above, and the SHA-256 from `SHA256SUMS.txt`. Leave **Required** unticked, then click **Publish Version**.
 4. Pair the mock with **Pair Agent (One Click)**. The agent card shows **Agent update available** and a link to the installer.

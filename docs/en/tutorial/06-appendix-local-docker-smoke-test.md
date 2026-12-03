@@ -130,7 +130,7 @@ Docker. Choose one:
 - **Mock (no real tunnel):** `npm run mock:agent`. It prints a startup box.
   Pair it from the portal with **Pair Agent (One Click)**.
 - **Real Windows agent:** install `mango-agent-setup-<version>.exe` from the
-  portal's `/downloads/` folder, as in [chapter 03, C1.5](03-track-c-cloud-deployment.md#c15-install-the-windows-agent-on-your-pc-and-connect-over-the-internet).
+  portal's `/downloads/` folder, as in [chapter 03, C.5](03-track-c-cloud-deployment.md#c5-install-the-windows-agent-on-your-pc-and-connect-over-the-internet).
   The `MangoVpnAgent` service then listens on `127.0.0.1:47821`.
 - **Developer run from source:** see the developer notes in
   [chapter 05](05-troubleshooting-and-reference.md#environment-variable-reference).
@@ -267,7 +267,7 @@ In a new host terminal, run one of:
 
 - `npm run mock:agent` (no real tunnel; a developer simulator), or
 - the Windows agent installed from the portal's `/downloads/` folder (real
-  tunnel; see chapter 03, C1.5).
+  tunnel; see chapter 03, C.5).
 
 **What you should see:** The mock startup box in the first case, or the tray
 icon with the service running in the second. The portal is at

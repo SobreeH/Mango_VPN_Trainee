@@ -101,7 +101,7 @@ The portal runs at one URL (`http://localhost:3000`) for all roles. In developme
 
 ### 1.4 Why HTTPS matters for remote portals
 
-Browsers apply **Private Network Access (PNA)** rules. A page loaded from a public or remote origin is not allowed to call `127.0.0.1` without a permission handshake. The agent answers PNA preflight requests, but a plain `http://` page served from a remote hostname is still blocked from reaching the loopback agent. This is why local work uses `http://localhost:3000` (which the browser treats as local), [chapter 02](02-track-b-gns3-mock-cloud.md) uses a local Lab Root CA (`https://vpn.mango.lab`), trusted in the GNS3 lab project (`Mango-VPN-TrackB`) via `/lab-setup/`, and [chapter 03](03-track-c-cloud-deployment.md) covers HTTPS via `<IP>.sslip.io`, custom domains, ACM, or SSH/SSM port forwarding.
+Browsers apply **Private Network Access (PNA)** rules. A page loaded from a public or remote origin is not allowed to call `127.0.0.1` without a permission handshake. The agent answers PNA preflight requests, but a plain `http://` page served from a remote hostname is still blocked from reaching the loopback agent. This is why local work uses `http://localhost:3000` (which the browser treats as local), [chapter 02](02-track-b-gns3-mock-cloud.md) uses a local Lab Root CA (`https://vpn.mango.lab`), trusted in the GNS3 lab project (`Mango-VPN-TrackB`) via `/lab-setup/`, and [chapter 03](03-track-c-cloud-deployment.md) covers HTTPS via `<IP>.sslip.io` or a custom domain, with an SSH port-forward fallback.
 
 ### 1.5 The Windows agent and tray
 
@@ -141,7 +141,7 @@ The full chooser table is on the [tutorial index](README.md#which-track-should-i
 
 - **Track A** (chapter [01](01-track-a-local-dev.md)): Docker-free. Best for learning the portal and Admin CRUD.
 - **Track B** (chapter [02](02-track-b-gns3-mock-cloud.md)): one GNS3 lab project, `Mango-VPN-TrackB`. A single EC2-style Linux server (`cloud-ec2-server`) runs the control plane in Docker Compose, with two simulated ISPs, three Windows client desktops (one ADMIN, one STAFF, and one CUSTOMER, split across two ISPs), and three zone targets. The ADMIN and CUSTOMER desktops share one ISP switch and NAT address, so the lab proves that role access comes from the WireGuard peer key and the nftables role, not the network location.
-- **Track C** (chapter [03](03-track-c-cloud-deployment.md)): a single cloud VM (C1) or the managed AWS stack (C2).
+- **Track C** (chapter [03](03-track-c-cloud-deployment.md)): the whole Docker Compose stack on one AWS EC2 Ubuntu 24.04 VM, with automatic HTTPS through Caddy.
 
 ## 3. Phase 1: Check your computer is ready
 

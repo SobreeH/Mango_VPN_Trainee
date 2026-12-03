@@ -15,11 +15,10 @@
 **Documentation:**
 
 - [Comprehensive Project Guide](docs/en/README.md)
-- [Step-by-Step Tutorial Handbook](docs/en/tutorial/README.md): Track A (local dev), Track B (GNS3 mock cloud lab: `Mango-VPN-TrackB`), Track C (cloud VM & AWS), testing playbook, and troubleshooting
+- [Step-by-Step Tutorial Handbook](docs/en/tutorial/README.md): Track A (local dev), Track B (GNS3 mock cloud lab: `Mango-VPN-TrackB`), Track C (single cloud VM), testing playbook, and troubleshooting
 - [GNS3 Deployment Reference](docs/en/deploy/gns3.md)
-- [AWS Managed Stack Deployment Reference](docs/en/deploy/aws-managed.md)
 
-**Quick start:** `npm install`, then `npm run build`, then `npm run env:init` to create `.env`. Choose a track in the [tutorial index](docs/en/tutorial/README.md#which-track-should-i-choose): Track A (Docker-free local dev), Track B (GNS3 mock cloud lab: `Mango-VPN-TrackB`), or Track C (single cloud VM or managed AWS stack).
+**Quick start:** `npm install`, then `npm run build`, then `npm run env:init` to create `.env`. Choose a track in the [tutorial index](docs/en/tutorial/README.md#which-track-should-i-choose): Track A (Docker-free local dev), Track B (GNS3 mock cloud lab: `Mango-VPN-TrackB`), or Track C (single cloud VM).
 
 ---
 
@@ -36,11 +35,11 @@
 **เอกสารประกอบ:**
 
 - [คู่มือโปรเจกต์ฉบับเต็ม](docs/th/README.md)
-- [คู่มือเริ่มต้นใช้งานและทดสอบระบบทีละขั้นตอน](docs/th/tutorial/README.md): Track A พัฒนาในเครื่อง, Track B ห้องแล็บ GNS3 จำลองคลาวด์ (`Mango-VPN-TrackB`), Track C คลาวด์ VM & AWS, คู่มือทดสอบและแก้ปัญหา
+- [คู่มือเริ่มต้นใช้งานและทดสอบระบบทีละขั้นตอน](docs/th/tutorial/README.md): Track A พัฒนาในเครื่อง, Track B ห้องแล็บ GNS3 จำลองคลาวด์ (`Mango-VPN-TrackB`), Track C คลาวด์ VM, คู่มือทดสอบและแก้ปัญหา
 - [เอกสารอ้างอิง GNS3 (Track B)](docs/th/deploy/gns3.md)
 - [คู่มือการพัฒนาด้วย AI](docs/th/AGENTS.md)
 
-**เริ่มต้นใช้งาน:** รัน `npm install`, `npm run build` แล้วจึงรัน `npm run env:init` เพื่อสร้างไฟล์ `.env` เลือก Track ได้ที่[สารบัญคู่มือ](docs/th/tutorial/README.md#เลือก-track-ไหนดี): Track A (พัฒนาในเครื่องแบบไม่ใช้ Docker), Track B (ห้องแล็บ GNS3 จำลองคลาวด์: `Mango-VPN-TrackB`) หรือ Track C (VM คลาวด์เครื่องเดียวหรือสแตก AWS แบบ Managed)
+**เริ่มต้นใช้งาน:** รัน `npm install`, `npm run build` แล้วจึงรัน `npm run env:init` เพื่อสร้างไฟล์ `.env` เลือก Track ได้ที่[สารบัญคู่มือ](docs/th/tutorial/README.md#เลือก-track-ไหนดี): Track A (พัฒนาในเครื่องแบบไม่ใช้ Docker), Track B (ห้องแล็บ GNS3 จำลองคลาวด์: `Mango-VPN-TrackB`) หรือ Track C (VM คลาวด์เครื่องเดียว)
 
 ---
 
@@ -54,7 +53,7 @@
 
 ```text
 docs/
-├── en/       # English docs: project guide, tutorial/, deploy/ (GNS3, AWS)
+├── en/       # English docs: project guide, tutorial/, deploy/ (GNS3)
 ├── th/       # Thai docs: project guide, tutorial/, deploy/ (GNS3), AI development guide
 ├── adr/      # Architecture Decision Records
 └── agents/   # Agent skill config: issue tracker, triage labels, domain docs
