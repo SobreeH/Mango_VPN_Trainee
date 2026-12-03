@@ -113,7 +113,7 @@ npm run mock:daemon
 npm run mock:agent
 ```
 
-**สิ่งที่ควรเห็น:** กล่องข้อความเริ่มต้นที่มีหัวข้อ `MANGO VPN - Local Windows Agent Simulator (v2)` พร้อม address `http://127.0.0.1:47821` ให้หาบรรทัด `PairingToken:` และปล่อยเทอร์มินัลนี้ทำงานต่อไป Mock สร้าง token ใหม่ทุกครั้งที่เริ่มทำงาน เว้นแต่คุณจะกำหนดค่าเอง แม้ `mock-agent.js` จะทำงานบน Linux ได้ แต่ `platform` จะเริ่มต้นเป็น `windows-x64` บนทุก OS เว้นแต่จะ override ด้วย `AGENT_PLATFORM` ส่วน Go Agent จริงจะตรวจจับ OS โดยอัตโนมัติ (`windows-x64` บน Windows และ `linux-x64` บน Linux)
+**สิ่งที่ควรเห็น:** กล่องข้อความเริ่มต้นที่มีหัวข้อ `MANGO VPN - Local Endpoint Agent Simulator (v2)` พร้อม address `http://127.0.0.1:47821` ให้หาบรรทัด `PairingToken:` และปล่อยเทอร์มินัลนี้ทำงานต่อไป Mock สร้าง token ใหม่ทุกครั้งที่เริ่มทำงาน เว้นแต่คุณจะกำหนดค่าเอง แม้ `mock-agent.js` จะทำงานบน Linux ได้ แต่ `platform` จะเริ่มต้นเป็น `windows-x64` บนทุก OS เว้นแต่จะ override ด้วย `AGENT_PLATFORM` ส่วน Go Agent จริงจะตรวจจับ OS โดยอัตโนมัติ (`windows-x64` บน Windows และ `linux-x64` บน Linux)
 
 **Terminal 4: Control Plane API**
 
@@ -133,7 +133,7 @@ npm run dev:portal
 
 ### ทางลัด: `npm run dev:demo`
 
-`npm run dev:demo` เริ่ม mock agent และพอร์ทัลแยกตามบทบาทอีกสามพอร์ต ได้แก่ Admin ที่ `:3000`, Staff ที่ `:3001` (`somchai_staff`) และ Customer ที่ `:3002` (`wansob_test`) ส่วน `npm run dev:portal:all` เริ่มพอร์ทัลสามตัวเดียวกันโดยไม่มี agent ทั้งสองคำสั่งไม่ได้เริ่ม API หรือ Gateway daemon ให้รัน `npm run db:start`, `npm run mock:daemon` และ `npm run dev:api` ควบคู่กันไป
+`npm run dev:demo` เริ่ม mock agent และพอร์ทัลแยกตามบทบาทอีกสามพอร์ต ได้แก่ Admin ที่ `:3000`, Staff ที่ `:3001` (บัญชี `staff01`) และ Customer ที่ `:3002` (บัญชี `customer01`) โดย `staff01` และ `customer01` สร้างผ่าน Admin UI เนื่องจาก `seed.ts` seed เฉพาะบัญชี ADMIN ส่วน `npm run dev:portal:all` เริ่มพอร์ทัลสามตัวเดียวกันโดยไม่มี agent ทั้งสองคำสั่งไม่ได้เริ่ม API หรือ Gateway daemon ให้รัน `npm run db:start`, `npm run mock:daemon` และ `npm run dev:api` ควบคู่กันไป
 
 ---
 

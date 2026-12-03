@@ -2,8 +2,8 @@
 
 > 🌐 **Language / ภาษา**: [🇬🇧 English](../en/README.md) | **🇹🇭 ภาษาไทย**
 
-> **ระบบจัดการสิทธิ์และนโยบายการเชื่อมต่อ WireGuard ระยะไกลตามบทบาทบนแนวคิด Zero-Trust**  
-> *(Zero-Trust Role-Based WireGuard Remote Access & Policy Management System)*
+> **ระบบจัดการสิทธิ์และนโยบายการเข้าถึงระยะไกลตามบทบาทบนแนวคิด Zero-Trust โดยเน้น WireGuard เป็นหลัก**  
+> *(WireGuard-first, Zero-Trust Role-Based Remote Access & Policy Management System with pluggable `WIREGUARD`, `FORTINET`, and `CISCO` provider support)*
 
 ---
 
@@ -28,7 +28,7 @@ MANGO VPN ออกแบบมาเพื่อ **"ขจัดความย
 | ส่วนของระบบ | เทคโนโลยีที่ใช้ | รายละเอียด |
 | :--- | :--- | :--- |
 | **โครงสร้างโปรเจกต์** | **npm workspaces** | จัดการโค้ดแบบ Monorepo (`Rain/*`, `Sobree/*`, `packages/*`) *ไม่ใช้ pnpm* |
-| **Web Portal** (`@mango/portal`) | **React 18.3, Vite 5, Tailwind CSS 3** | State Management ด้วย TanStack Query v5, Schema Validation ด้วย Zod v4 |
+| **Web Portal** (`@mango/portal`) | **React 18.3, Vite 5, Tailwind CSS 3** | State Management ด้วย TanStack Query v5, Schema Validation ด้วย Zod v4; แดชบอร์ด Admin มีแท็บสถิติแบบเรียลไทม์ **ภาพรวม & สถิติ (Analytics)** |
 | **Control Plane API** (`@mango/api`) | **Node.js, Fastify 4, Prisma 5** | Authentication (bcryptjs, JWT, TOTP), IPAM จัดการ IP เครือข่าย VPN |
 | **Admin CRUD Plugin** (`@mango/rain-admin`) | **TypeScript, Fastify Plugin** | Endpoints จัดการ Users, Devices, Sessions, Policies และ DB Seeder |
 | **ฐานข้อมูล (Database)** | **PostgreSQL 16** | รันผ่าน Docker Compose (`postgres:16-alpine`) หรือแบบฝังตัวด้วย `npm run db:start` (Rain ไม่ต้องใช้ Docker) พอร์ต Host คือ `15432` |
@@ -53,7 +53,7 @@ Mango_VPN_Trainee/
 │   │   ├── src/App.tsx                # Flow หลัก: Login -> Setup/Verify TOTP -> แดชบอร์ดตาม Role
 │   │   ├── src/api/auth.ts            # ฟังก์ชันเรียก API Login, Verify OTP, Refresh, Logout
 │   │   ├── src/api/agent.ts           # ฟังก์ชันคุยกับ Agent บนเครื่อง (127.0.0.1:47821)
-│   │   ├── src/components/            # UI Components (AgentStatusCard, NetworkTopology, Toast, แท็บ Users, Devices, Sessions, Policies, Gateways, Audit Logs, Agent Versions)
+│   │   ├── src/components/            # UI Components (AgentStatusCard, NetworkTopology, Toast, แท็บ Users, Devices, Sessions, Policies, Gateways, Audit Logs, Agent Versions และแท็บภาพรวม & สถิติ)
 │   │   └── src/lib/adminApi.ts        # ฟังก์ชันเรียก API หลังบ้านสำหรับจัดการระบบ
 │   └── admin/                         # @mango/rain-admin (Fastify Plugin หลังบ้านส่วนแอดมิน)
 │       ├── src/index.ts               # Entrypoint ของปลั๊กอิน (มี Guard สิทธิ์ Admin)
@@ -318,3 +318,7 @@ sudo -E go run .
 2. **Type Checking & Build**: รัน `npm run build` ต้องผ่าน 100% ไม่มี Error
 3. **Automated Unit Tests**: รันชุดทดสอบทั้งฝั่ง TypeScript (Vitest) และฝั่ง Go (`go vet`, `go test`)
 4. **Codeowners Review**: ไฟล์ในส่วนความปลอดภัยสำคัญ (เช่น Auth, Schema, Linux Daemon, Go Agent) จะถูกส่งให้ `@SobreeH` ช่วยรีวิวก่อน Merge เสมอ
+
+นอกจากนี้ Workflow [`.github/workflows/build-agent-packages.yml`](../../.github/workflows/build-agent-packages.yml) จะ Build แพ็กเกจ Agent สำหรับ Windows (`.exe`) พร้อมไฟล์ `SHA256SUMS.txt` ผ่าน `scripts/package-agent.sh` โดยทำงานเมื่อ Push Tag รูปแบบ `agent-v*` หรือ `v*` (และเมื่อสั่ง `workflow_dispatch` ด้วยตนเอง) แล้วแนบไฟล์ที่ Build ได้เป็น Release Asset
+
+อิมเมจของ API จะรัน `npx prisma migrate deploy --schema=Sobree/api/prisma/schema.prisma` โดยอัตโนมัติก่อนสตาร์ทเซิร์ฟเวอร์ ทุกครั้งที่คอนเทนเนอร์เริ่มทำงาน จึงไม่ต้องรัน Migration ด้วยมือบนเครื่อง Deploy

@@ -162,7 +162,8 @@ docker compose -f deploy/cloud-vm/docker-compose.cloud.yml --env-file .env.cloud
 ```
 
 **What you should see:** `postgres`, `vpn-gateway`, `api`, `portal`, and `caddy`
-running, with the two health-checked services reporting `healthy`. Then verify:
+running, with the three health-checked services (`postgres`, `vpn-gateway`, and
+`api`) reporting `healthy`. Then verify:
 
 ```sh
 curl --fail "https://<MANGO_DOMAIN>/health"

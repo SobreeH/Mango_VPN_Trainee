@@ -23,3 +23,15 @@ _Avoid_: Client ID, peer key (for non-WireGuard)
 **Connect Ticket (`ConnectTicket`)**:
 A single-use, 60-second token issued after MFA verification that binds a user and target `VpnGateway` for local Agent redemption.
 _Avoid_: Session token, VPN OTP
+
+**Admin (`ADMIN`)**:
+A role that governs MANGO VPN: it provisions Users and Devices, manages Zero-Trust Policies, disconnects Sessions, and reviews Audit Logs and Agent Versions.
+_Avoid_: Superuser, root
+
+**Staff (`STAFF`)**:
+A role for internal personnel who connect to the VPN and reach the networks allowed by Zero-Trust Policies for Staff. It has no governance access.
+_Avoid_: Employee, operator
+
+**Customer (`CUSTOMER`)**:
+A role for an external end user who connects to the VPN and reaches only the networks allowed by Zero-Trust Policies for Customers. Admins provision Customer accounts.
+_Avoid_: Client

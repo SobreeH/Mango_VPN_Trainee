@@ -12,11 +12,13 @@ The portal defaults to **Thai (`TH`)**. Use the **language toggle** (`EN` / `TH`
 
 On the **Admin dashboard**, the left sidebar groups navigation into three collapsible sections:
 
-- **VPN & Live Monitoring:** **VPN Connect**, **Sessions**
+- **VPN & Live Monitoring:** **VPN Connect**, **Sessions**, **Analytics**
 - **Management:** **Users**, **Devices**, **Policies**, **Gateways**
 - **Audit & System:** **Audit Logs**, **Agent Versions**
 
 Above the active tab, four KPI cards (**Total Users**, **Devices**, **Active Sessions**, **Security Posture**) summarize system state. They are hidden on **VPN Connect** for a cleaner layout.
+
+**Verify live Admin Analytics (PR #65):** Click **Analytics** and confirm its SVG charts populate from real API data fetched from `/api/users`, `/api/devices`, `/api/sessions`, `/api/policies`, and `/api/audit-logs`.
 
 ---
 

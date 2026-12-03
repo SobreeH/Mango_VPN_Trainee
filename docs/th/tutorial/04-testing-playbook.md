@@ -12,7 +12,7 @@
 
 บน **แดชบอร์ด Admin** แถบเมนูด้านซ้ายจัดกลุ่มเมนูเป็นสามส่วนที่ยุบ/ขยายได้:
 
-- **VPN & Live Monitoring:** **VPN Connect**, **Sessions**
+- **VPN & Live Monitoring:** **VPN Connect**, **Sessions**, **Analytics (ภาพรวม & สถิติ)**
 - **Management:** **Users**, **Devices**, **Policies**, **Gateways**
 - **Audit & System:** **Audit Logs**, **Agent Versions**
 
@@ -137,7 +137,13 @@ Audit Logs ถูกเลือกไว้เป็นค่าเริ่ม
 
 **สิ่งที่ควรเห็น:** เซสชัน `ACTIVE` แบบเรียลไทม์ของ `admin` โดยทั่วไปจะมี IP ที่จัดสรรเป็น `10.13.13.2` หน้านี้มีปุ่มสลับ **Auto 5s** สำหรับรีเฟรชอัตโนมัติ, **Refresh**, **Export CSV**, ช่องค้นหาและตัวกรองสถานะ (`ALL`, `ACTIVE`, `DISCONNECTED`, `EXPIRED`), การกระทำ **Disconnect** ในแต่ละแถว และปุ่มฉุกเฉิน **Terminate All Active**
 
-### 7. Audit Logs
+### 7. Analytics (ภาพรวม & สถิติ)
+
+คลิก **ภาพรวม & สถิติ (Analytics)** ภายใต้ **VPN & Live Monitoring**
+
+**สิ่งที่ควรเห็น:** แดชบอร์ดสถิติแบบเรียลไทม์ที่คำนวณจากข้อมูลจริง (ผู้ใช้ อุปกรณ์ เซสชัน นโยบาย และ Audit Logs) ได้แก่ สัดส่วนผู้ใช้ตามบทบาทพร้อมอัตราเปิดใช้ TOTP MFA, สถานะอุปกรณ์และเซสชัน VPN, เซสชันแยกตาม Provider, สถานะนโยบาย Zero-Trust (ALLOW / DENY) และกิจกรรมความปลอดภัย 7 วันล่าสุดพร้อมเหตุการณ์ที่เกิดบ่อยที่สุด ปุ่ม **อัตโนมัติ 5 วิ (Auto 5s)** และ **รีเฟรช (Refresh)** จะโหลดข้อมูลล่าสุดใหม่ หากโหลดไม่สำเร็จจะแสดงข้อความ Error ตามจริงจาก API
+
+### 8. Audit Logs
 
 คลิก **Audit Logs** ให้มองหาเหตุการณ์ด้านความปลอดภัยจากการกระทำข้างต้น เช่น `VPN_TICKET_ISSUED`, `VPN_CONNECTED`, `USER_CREATED`, `POLICY_CREATED` และเหตุการณ์การสร้างเวอร์ชัน Agent (API แสดงเป็น `agent_version.create`) ลองใช้ **Action filter**, **Target type filter** และช่อง **Search** ตัวอย่างเช่น ค้นหา `admin` หรือกรองด้วย `USER_CREATED`
 

@@ -17,7 +17,7 @@
 | `502 Bad Gateway` ระหว่าง Connect, การสร้างหรือ sync นโยบาย หรือการเพิกถอน | API เข้าถึง gateway daemon ไม่ได้ หรือ daemon secret ไม่ตรงกัน | **Track A:** ตรวจว่า `npm run mock:daemon` ทำงานอยู่และฟังที่ `http://127.0.0.1:50051` และ `DAEMON_SHARED_SECRET` ใน `.env` ยาวอย่างน้อย 32 ตัวอักษร (ตัวจำลองจะไม่เริ่มทำงานหากไม่ผ่าน) **Track B และ C:** รัน `docker compose ps vpn-gateway` และรอจนขึ้น `healthy` รวมถึงตรวจว่า `DAEMON_SHARED_SECRET` ใน `.env` ที่รากตรงกับการตั้งค่าของ Compose และ API หากรัน `Sobree/vpn-daemon` แบบ Native บน Linux ให้หยุดคอนเทนเนอร์ `vpn-gateway` ของ Docker เพื่อให้พอร์ต `50051` ว่าง API ที่รันบน Host ใช้ `http://127.0.0.1:50051` ส่วนคอนเทนเนอร์ API ใช้ `http://vpn-gateway:50051` |
 | Agent ตอบ `401 Unauthorized` / `INVALID_PAIRING_TOKEN` | เฉพาะการพัฒนา/ทดสอบ Track A: โทเคน mock หายไป พิมพ์ผิด หรือเปลี่ยนหลัง Agent รีสตาร์ต | Track A เท่านั้น: คัดลอก `PairingToken:` ล่าสุดจาก mock แล้วลองจับคู่ใหม่ ผู้ใช้ Windows ใน Track B/C ให้ติดตั้ง Agent จาก `/downloads/` และคลิก **Pair Agent (One Click)** โดยไม่กรอก token เอง |
 | `403 FORBIDDEN_ORIGIN` | Origin ของเบราว์เซอร์ของพอร์ทัลไม่อยู่ใน allow-list ของ Agent | **Track A dev/test:** ใช้ `http://localhost:3000` (หรือ `http://127.0.0.1:3000`) และถ้ารัน Go Agent จาก source ให้ตรวจ `AGENT_ALLOWED_ORIGINS` ให้ตรงทุกตัวอักษร ห้ามใช้ Wildcard Origin **Track B/C:** เปิด Portal ด้วย HTTPS origin เดียวกับที่กำหนดให้ Agent; หากยังถูกปฏิเสธ ให้ตรวจการตั้งค่า origin ของ installer/Agent ตามวิธี Deploy ของ Track นั้น |
-| `426 AGENT_VERSION_OUTDATED` หรือ `AGENT_VERSION_INACTIVE` | เวอร์ชันที่กำหนดให้ต้องใช้ใหม่กว่า Agent หรือเวอร์ชันนี้ถูก Deactivate ไปแล้ว | ใน **Agent Versions** ให้เปลี่ยนเวอร์ชันที่กำหนดให้เป็น optional ด้วย **Mark Optional** หรือเปิดใช้เวอร์ชันที่ถูกต้อง อย่า Deactivate เวอร์ชันที่กำลังทดสอบ |
+| `426 AGENT_VERSION_OUTDATED` / `AGENT_VERSION_INACTIVE` / `AGENT_VERSION_INVALID` | เวอร์ชันที่กำหนดให้ต้องใช้ใหม่กว่า Agent, เวอร์ชันนี้ถูก Deactivate ไปแล้ว หรือรูปแบบเวอร์ชันหรือ platform ไม่ถูกต้อง | ใน **Agent Versions** ให้เปลี่ยนเวอร์ชันที่กำหนดให้เป็น optional ด้วย **Mark Optional** หรือเปิดใช้เวอร์ชันที่ถูกต้อง และตรวจว่ารูปแบบเวอร์ชันเป็น `X.Y.Z` พร้อมระบุ platform ให้ครบ อย่า Deactivate เวอร์ชันที่กำลังทดสอบ |
 | เวอร์ชัน Agent ถูกปฏิเสธสำหรับ platform ของคุณ | ค่า **Platform** ใน **Agent Versions** ไม่ตรงกับ OS ของ Host | ผู้ใช้ปลายทางทุกบทบาทใช้ Windows: เผยแพร่ `windows-x64` พร้อม URL ไปยัง installer `.exe` ที่มีอยู่ใต้ `/downloads/` ส่วน Linux/mock ใช้เฉพาะการพัฒนา/ทดสอบ Track A |
 | `Device has been revoked` (HTTP `403`) | Agent กำลังเชื่อมต่อใหม่ด้วย device fingerprint ที่ถูกเพิกถอนถาวรแล้ว | ใช้ fingerprint ใหม่ที่ยังไม่ได้ใช้สำหรับอุปกรณ์ใหม่ ติดต่อผู้ดูแลหากเป็น Agent ที่ติดตั้งจริง หากกำลังทดสอบ mock ใน Track A ให้ตั้ง `AGENT_DEVICE_FINGERPRINT` ใหม่และเริ่ม `npm run mock:agent` อีกครั้ง |
 | รายการ Devices แสดงคำต่อท้าย `-<username>` | การแยก fingerprint ของผู้ใช้แต่ละคนใน mock agent ทำงานตามที่ออกแบบไว้ | พฤติกรรมนี้เป็นของ mock ใน Track A เท่านั้น หากต้องการรีเซ็ต ให้ตั้ง `AGENT_DEVICE_FINGERPRINT` เป็นค่าฐานใหม่ (PowerShell `$env:...` หรือ Bash `export ...`) แล้วรีสตาร์ต mock |
@@ -54,8 +54,8 @@
 | `JWT_SECRET`, `REFRESH_SECRET` | สร้างอัตโนมัติ ยาวอย่างน้อย 32 ตัวอักษร | API |
 | `TOTP_ENCRYPTION_KEY` | สร้างอัตโนมัติ เลขฐานสิบหกพอดี 64 ตัว | API |
 | `DAEMON_SHARED_SECRET` | สร้างอัตโนมัติ ยาวอย่างน้อย 32 ตัวอักษร | API, gateway daemon, mock daemon |
-| `NODE_ENV`, `PORT`, `API_PORT` | พอร์ต API `4000` | API |
-| `CORS_ORIGIN` | `http://localhost:3000` | API |
+| `NODE_ENV`, `PORT`, `API_PORT` | `PORT` คือพอร์ตที่โปรเซส API ฟัง (ค่าเริ่มต้น `4000`); `API_PORT` คือพอร์ต Host ที่ Docker Compose แมปไปยังพอร์ตในคอนเทนเนอร์ API | API |
+| `CORS_ORIGIN` | `http://localhost:3000`; ในโหมดที่ไม่ใช่ production ระบบจะอนุญาต Origin สำหรับพัฒนาในเครื่องเพิ่มให้อัตโนมัติ 6 ค่า (`localhost` / `127.0.0.1` บนพอร์ต `3000`–`3002`) | API |
 
 ### การ Seed (ตั้งค่าต่อคำสั่ง แล้วค่อยยกเลิก)
 
