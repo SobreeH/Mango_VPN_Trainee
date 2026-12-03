@@ -1,4 +1,4 @@
-# MikroTik CHR VPC router for Track B1.
+# MikroTik CHR VPC router for Track B.
 /ip dhcp-client remove [find]
 /ip address remove [find where !dynamic]
 /ip route remove [find where !dynamic]

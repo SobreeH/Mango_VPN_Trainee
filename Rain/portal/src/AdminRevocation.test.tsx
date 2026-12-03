@@ -123,13 +123,13 @@ describe('Portal Admin Users, Devices & Sessions Tabs (fetch seam)', () => {
     expect(await screen.findByText('staff.one')).toBeInTheDocument();
 
     // Create a user
-    fireEvent.change(screen.getByLabelText(/^Username$/i), { target: { value: 'client.two' } });
-    fireEvent.change(screen.getByLabelText(/^Email$/i), { target: { value: 'client.two@mango.local' } });
+    fireEvent.change(screen.getByLabelText(/^Username$/i), { target: { value: 'customer.two' } });
+    fireEvent.change(screen.getByLabelText(/^Email$/i), { target: { value: 'customer.two@mango.local' } });
     fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'StrongPassword!2026' } });
     fireEvent.change(screen.getByLabelText(/^Role$/i), { target: { value: RoleName.CUSTOMER } });
     fireEvent.click(screen.getByRole('button', { name: /Create User/i }));
 
-    expect(await screen.findByText('client.two')).toBeInTheDocument();
+    expect(await screen.findByText('customer.two')).toBeInTheDocument();
 
     // Toggle status (Disable) via confirmation modal
     const disableBtns = screen.getAllByRole('button', { name: /^Disable$/i });
@@ -280,7 +280,7 @@ describe('Portal Admin Users, Devices & Sessions Tabs (fetch seam)', () => {
       },
       {
         id: 'u-2',
-        username: 'bob.client',
+        username: 'bob.customer',
         email: 'bob@mango.local',
         role: RoleName.CUSTOMER,
         isActive: true,
@@ -317,23 +317,23 @@ describe('Portal Admin Users, Devices & Sessions Tabs (fetch seam)', () => {
     renderWithQuery(<App initialSession={adminSession} />);
     fireEvent.click(screen.getByRole('tab', { name: /Users/i }));
     expect(await screen.findByText('alice.staff')).toBeInTheDocument();
-    expect(screen.getByText('bob.client')).toBeInTheDocument();
+    expect(screen.getByText('bob.customer')).toBeInTheDocument();
 
     // Test search filter
     const searchInput = screen.getByLabelText(/Search users/i);
     fireEvent.change(searchInput, { target: { value: 'alice' } });
     expect(screen.getByText('alice.staff')).toBeInTheDocument();
-    expect(screen.queryByText('bob.client')).not.toBeInTheDocument();
+    expect(screen.queryByText('bob.customer')).not.toBeInTheDocument();
 
     // Reset search
     fireEvent.change(searchInput, { target: { value: '' } });
-    expect(screen.getByText('bob.client')).toBeInTheDocument();
+    expect(screen.getByText('bob.customer')).toBeInTheDocument();
 
     // Test role filter
     const roleSelect = screen.getByLabelText(/Role:/i);
     fireEvent.change(roleSelect, { target: { value: RoleName.CUSTOMER } });
     expect(screen.queryByText('alice.staff')).not.toBeInTheDocument();
-    expect(screen.getByText('bob.client')).toBeInTheDocument();
+    expect(screen.getByText('bob.customer')).toBeInTheDocument();
 
     // Reset role filter
     fireEvent.change(roleSelect, { target: { value: 'ALL' } });
@@ -451,7 +451,7 @@ describe('Portal Admin Users, Devices & Sessions Tabs (fetch seam)', () => {
       {
         id: 'dev-lin-2',
         userId: 'u-2',
-        username: 'bob.client',
+        username: 'bob.customer',
         hostname: 'ubuntu-ops-server',
         fingerprint: 'fp-linux-abcdef1234567890',
         status: DeviceStatus.REVOKED,
@@ -524,7 +524,7 @@ describe('Portal Admin Users, Devices & Sessions Tabs (fetch seam)', () => {
       {
         id: 'sess-closed-2',
         userId: 'u-2',
-        username: 'bob.client',
+        username: 'bob.customer',
         deviceId: 'dev-2',
         hostname: 'bob-linux-pc',
         assignedIp: '10.13.13.11',
@@ -569,14 +569,14 @@ describe('Portal Admin Users, Devices & Sessions Tabs (fetch seam)', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /Sessions/i }));
     expect(await screen.findByText('alice.staff')).toBeInTheDocument();
-    expect(screen.getByText('bob.client')).toBeInTheDocument();
+    expect(screen.getByText('bob.customer')).toBeInTheDocument();
     expect(screen.getByText('2 / 2 Sessions')).toBeInTheDocument();
     expect(screen.getByText('1 Active')).toBeInTheDocument();
 
     // Search by IP
     fireEvent.change(screen.getByLabelText(/Search sessions/i), { target: { value: '10.13.13.11' } });
     expect(screen.queryByText('alice.staff')).not.toBeInTheDocument();
-    expect(screen.getByText('bob.client')).toBeInTheDocument();
+    expect(screen.getByText('bob.customer')).toBeInTheDocument();
     expect(screen.getByText('1 / 2 Sessions')).toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText(/Clear search/i));
@@ -587,13 +587,13 @@ describe('Portal Admin Users, Devices & Sessions Tabs (fetch seam)', () => {
       target: { value: SessionStatus.ACTIVE },
     });
     expect(screen.getByText('alice.staff')).toBeInTheDocument();
-    expect(screen.queryByText('bob.client')).not.toBeInTheDocument();
+    expect(screen.queryByText('bob.customer')).not.toBeInTheDocument();
 
     // Search mismatch + Clear Filters button
     fireEvent.change(screen.getByLabelText(/Search sessions/i), { target: { value: 'nomatch' } });
     expect(screen.getByText(/No sessions match your search or filter/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Clear Filters/i }));
-    expect(screen.getByText('bob.client')).toBeInTheDocument();
+    expect(screen.getByText('bob.customer')).toBeInTheDocument();
 
     // Trigger Emergency Terminate All Active
     fireEvent.click(screen.getByRole('button', { name: /Terminate All Active/i }));

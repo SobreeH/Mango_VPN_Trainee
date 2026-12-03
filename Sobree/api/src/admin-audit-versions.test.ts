@@ -17,7 +17,7 @@ describe('Admin Audit Logs & Agent Versions (app.inject against PostgreSQL)', ()
 
   let adminToken: string;
   let staffToken: string;
-  let clientToken: string;
+  let customerToken: string;
   let adminUserId: string;
   let staffUserId: string;
 
@@ -62,7 +62,7 @@ describe('Admin Audit Logs & Agent Versions (app.inject against PostgreSQL)', ()
 
     const adminRole = await prisma.role.create({ data: { name: RoleName.ADMIN, description: 'Admin' } });
     const staffRole = await prisma.role.create({ data: { name: RoleName.STAFF, description: 'Staff' } });
-    const clientRole = await prisma.role.create({ data: { name: RoleName.CUSTOMER, description: 'Customer' } });
+    const customerRole = await prisma.role.create({ data: { name: RoleName.CUSTOMER, description: 'Customer' } });
 
     const adminUser = await prisma.user.create({
       data: {
@@ -84,12 +84,12 @@ describe('Admin Audit Logs & Agent Versions (app.inject against PostgreSQL)', ()
         tokenVersion: 0,
       },
     });
-    const clientUser = await prisma.user.create({
+    const customerUser = await prisma.user.create({
       data: {
-        username: 'client.test',
-        email: 'client.test@mango.local',
+        username: 'customer.test',
+        email: 'customer.test@mango.local',
         passwordHash: 'hash',
-        roleId: clientRole.id,
+        roleId: customerRole.id,
         isActive: true,
         tokenVersion: 0,
       },
@@ -100,7 +100,7 @@ describe('Admin Audit Logs & Agent Versions (app.inject against PostgreSQL)', ()
 
     adminToken = signAccessToken({ id: adminUser.id, username: adminUser.username, role: RoleName.ADMIN, tokenVersion: 0 });
     staffToken = signAccessToken({ id: staffUser.id, username: staffUser.username, role: RoleName.STAFF, tokenVersion: 0 });
-    clientToken = signAccessToken({ id: clientUser.id, username: clientUser.username, role: RoleName.CUSTOMER, tokenVersion: 0 });
+    customerToken = signAccessToken({ id: customerUser.id, username: customerUser.username, role: RoleName.CUSTOMER, tokenVersion: 0 });
   });
 
   afterAll(async () => {
@@ -121,12 +121,12 @@ describe('Admin Audit Logs & Agent Versions (app.inject against PostgreSQL)', ()
       });
       expect(staffRes.statusCode).toBe(403);
 
-      const clientRes = await app.inject({
+      const customerRes = await app.inject({
         method: 'GET',
         url: '/api/audit-logs',
-        headers: { authorization: `Bearer ${clientToken}` },
+        headers: { authorization: `Bearer ${customerToken}` },
       });
-      expect(clientRes.statusCode).toBe(403);
+      expect(customerRes.statusCode).toBe(403);
     });
 
     it('lists paginated and filtered audit logs including auth events for ADMIN', async () => {
@@ -191,10 +191,10 @@ describe('Admin Audit Logs & Agent Versions (app.inject against PostgreSQL)', ()
       });
       expect(staffGet.statusCode).toBe(403);
 
-      const clientPost = await app.inject({
+      const customerPost = await app.inject({
         method: 'POST',
         url: '/api/agent-versions',
-        headers: { authorization: `Bearer ${clientToken}` },
+        headers: { authorization: `Bearer ${customerToken}` },
         payload: {
           version: '1.0.0',
           platform: 'windows-x64',
@@ -202,7 +202,7 @@ describe('Admin Audit Logs & Agent Versions (app.inject against PostgreSQL)', ()
           sha256Checksum: validChecksum,
         },
       });
-      expect(clientPost.statusCode).toBe(403);
+      expect(customerPost.statusCode).toBe(403);
     });
 
     it('creates, lists, and updates agent versions while writing AuditLog entries', async () => {
