@@ -94,7 +94,6 @@ function findDockerfiles(dir, found = []) {
   return found;
 }
 const dockerFiles = [
-  path.join(ROOT, 'docker-compose.yml'),
   ...findDockerfiles(path.join(ROOT, 'Rain')),
   ...findDockerfiles(path.join(ROOT, 'Sobree')),
 ];
@@ -105,13 +104,33 @@ for (const file of dockerFiles) {
   }
 }
 
-// 4. SYS_MODULE in docker-compose.yml
-const composePath = path.join(ROOT, 'docker-compose.yml');
-if (fs.existsSync(composePath)) {
+// 4. Compose files: SYS_MODULE, mock-daemon, and hardcoded secret fallbacks
+const COMPOSE_FILES = [
+  'docker-compose.yml',
+  'deploy/cloud-vm/docker-compose.cloud.yml',
+  'deploy/cloud-vm/docker-compose.cloud-targets.yml',
+];
+for (const rel of COMPOSE_FILES) {
+  const composePath = path.join(ROOT, rel);
+  if (!fs.existsSync(composePath)) continue;
   const compose = fs.readFileSync(composePath, 'utf8');
   if (/\bSYS_MODULE\b/.test(compose)) {
-    failures.push('docker-compose.yml — SYS_MODULE capability is forbidden');
+    failures.push(`${rel} — SYS_MODULE capability is forbidden`);
   }
+  if (/mock-daemon/.test(compose)) {
+    failures.push(`${rel} — must not reference mock-daemon`);
+  }
+  compose.split(/\r?\n/).forEach((line, index) => {
+    if (/(JWT_SECRET|REFRESH_SECRET|TOTP_ENCRYPTION_KEY|DAEMON_SHARED_SECRET)\s*(\|\||\?\?)\s*['"`]/.test(line)) {
+      failures.push(`${rel}:${index + 1} — hardcoded secret fallback is forbidden`);
+    }
+    if (/POSTGRES_PASSWORD\s*(\|\||\?\?)\s*['"`]/.test(line)) {
+      failures.push(`${rel}:${index + 1} — hardcoded database password fallback is forbidden`);
+    }
+    if (/\$\{(JWT_SECRET|REFRESH_SECRET|TOTP_ENCRYPTION_KEY|DAEMON_SHARED_SECRET|POSTGRES_PASSWORD):-[^}]+\}/.test(line)) {
+      failures.push(`${rel}:${index + 1} — hardcoded secret default value in compose is forbidden`);
+    }
+  });
 }
 
 if (failures.length > 0) {

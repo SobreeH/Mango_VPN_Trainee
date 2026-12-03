@@ -2,6 +2,7 @@
 /Sobree/                 @SobreeH
 /packages/shared/        @SobreeH
 /docker-compose.yml      @SobreeH
+/deploy/                 @SobreeH
 /.github/                @SobreeH
 /AGENTS.md               @SobreeH
 /scripts/check-guardrails.mjs @SobreeH
