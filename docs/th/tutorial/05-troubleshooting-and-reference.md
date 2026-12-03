@@ -29,11 +29,10 @@
 | `wg-quick` แจ้ง `resolvconf: command not found` (Linux) | การทดสอบแบบ Linux ใน Track A ต้องใช้ตัวจัดการ DNS สำหรับบรรทัด `DNS =` | เฉพาะ Track A dev/test: ติดตั้งตัวจัดการ DNS เช่น `openresolv` (`sudo apt install -y openresolv`) หรือใช้ `systemd-resolved` แล้วลองใหม่ ใน Track B ให้คง `WG_DNS=""` ว่างไว้ตามที่กำหนด |
 | `mango0` หรือ WireGuard handshake ไม่ปรากฏ (Track B/C) | Windows Agent อาจยังไม่ได้ติดตั้ง/จับคู่ หรือ public key, endpoint หรือการเข้าถึง UDP ของ Gateway มีปัญหา | บน Windows ตรวจว่า Agent ติดตั้งแล้วและ Portal แสดง paired; เปิด WireGuard for Windows เพื่อตรวจ `mango0` และ handshake ตรวจ `WG_SERVER_PUBLIC_KEY`, `WG_SERVER_ENDPOINT` และการเข้าถึง UDP `51820` ที่ Gateway ตาม Track ที่ใช้ |
 | provision แจ้งว่าไม่มี `virbr-gns3` หรือ pseudo-ISP เริ่มไม่ได้ (Track B) | ยังไม่ได้สร้าง persistent libvirt bridge | ทำขั้นตอน 0.2 ใน[บท tutorial 02](02-track-b-gns3-mock-cloud.md#02-สร้าง-persistent-host-bridge-virbr-gns3) ให้เสร็จ: define/autostart/start `gns3-lab`, ตรวจ `ip -br link show virbr-gns3` และตรวจว่า default NAT `virbr0` ยังทำงานสำหรับ `oob-nat` |
-| พอร์ทัลที่ `http://` ระยะไกลเข้าถึง Agent ไม่ได้ | Private Network Access ของเบราว์เซอร์บล็อกหน้าที่ไม่ได้อยู่ในเครื่องจากการเรียก `127.0.0.1:47821` | ใช้ `http://localhost:3000` สำหรับงานในเครื่อง เชื่อถือใบรับรอง Internal CA ของ Caddy สำหรับ `https://vpn.mango.lab` ใน[บทที่ 02](02-track-b-gns3-mock-cloud.md) หรือให้บริการ Track C ผ่าน HTTPS (`<IP>.sslip.io` / โดเมนกำหนดเอง / ACM / SSH tunnel) ตาม[บทที่ 03](03-track-c-cloud-deployment.md) |
+| พอร์ทัลที่ `http://` ระยะไกลเข้าถึง Agent ไม่ได้ | Private Network Access ของเบราว์เซอร์บล็อกหน้าที่ไม่ได้อยู่ในเครื่องจากการเรียก `127.0.0.1:47821` | ใช้ `http://localhost:3000` สำหรับงานในเครื่อง เชื่อถือใบรับรอง Internal CA ของ Caddy สำหรับ `https://vpn.mango.lab` ใน[บทที่ 02](02-track-b-gns3-mock-cloud.md) หรือให้บริการ Track C ผ่าน HTTPS จาก Caddy (`<IP>.sslip.io` / โดเมนกำหนดเอง) ตาม[บทที่ 03](03-track-c-cloud-deployment.md); SSH tunnel เป็นทางถอยสำหรับ dev เท่านั้น |
 | ไคลเอนต์ GNS3 เข้าถึงโซนเป้าหมายได้ก่อนเชื่อมต่อ (Track B) | ISP router มี route เพิ่มเติม หรือขาด forward filter หรือเริ่ม lab จากโปรเจกต์เก่า | เปิด console ของ `isp-a-router` หรือ `isp-b-router` ใน GNS3 แล้วล็อกอินด้วยชื่อ `admin` รหัสผ่านคือ `mikrotik_admin_password` ใน `deploy/gns3/.local/lab-secrets.json` รัน `/ip route print` ควรแสดงเฉพาะ route ที่เชื่อมต่ออยู่และ default route `0.0.0.0/0` ผ่าน `203.0.113.1` โดยไม่มี `10.13.13.0/24`, `10.99.0.0/24`, `10.20.0.0/16` หรือ `10.30.0.0/24` รัน `/ip firewall filter print` เพื่อยืนยันว่ามี forward drop สำหรับ `10.0.0.0/8` และ `172.16.0.0/12` ฝั่ง WAN และ `/ip dns static print` เพื่อตรวจชื่อของ lab หากไม่ตรง ให้ใช้ `python3 deploy/gns3/provision-gns3-lab.py --configure-routers` เพื่อตั้งค่าใหม่ หากโปรเจกต์ล้าสมัย ให้ใช้ `--recreate` |
 | เป้าหมาย GNS3 timeout แม้ WireGuard เชื่อมต่อแล้ว (Track B) | ไม่มี return route บน `vpc-router` หรือมีกฎ firewall ทิ้งทราฟฟิก | บน `vpc-router` รัน `/ip route print` ใน RouterOS console ต้องมี `10.13.13.0/24` ผ่าน `172.28.0.2` `vpc-router` ไม่มีกฎ firewall หาก route หรือกฎไม่ตรง ให้ใช้ `python3 deploy/gns3/provision-gns3-lab.py --configure-routers` จากนั้นตรวจ `nft list table inet mango_vpn` ภายในคอนเทนเนอร์ gateway (`mango-gns3-vpn-gateway`) รัน `./deploy/gns3/sync-lab.sh` อีกครั้งหากการตั้งค่า gateway ล้าสมัย |
-| Caddy ออกใบรับรอง Let's Encrypt บน `sslip.io` หรือโดเมนกำหนดเองไม่สำเร็จ (Track C1) | พอร์ต `80` หรือ `443` ถูกบล็อกใน Security Group ของคลาวด์ หรือ DNS ชี้ไปยัง IP ผิด | อนุญาต TCP ขาเข้า `80` และ `443` ใน Security Group ของ VM ยืนยันว่า `MANGO_DOMAIN` resolve ไปยัง IP สาธารณะของ VM หรือใช้ SSH tunnel + fallback พอร์ต `:80` ตามที่ระบุใน `deploy/cloud-vm/Caddyfile` |
-| สแต็ก AWS แบบ Managed ไม่สามารถเริ่ม API task หรือ Gateway ทิ้งทราฟฟิกที่ส่งต่อ (Track C2) | `TotpEncryptionSecret` ยังเป็นค่า placeholder, `ApiDesiredCount` ถูกตั้งเป็น `1` ก่อนที่จะ push image ECR หรือ `SourceDestCheck` ยังเปิดอยู่ | กรอก `TotpEncryptionSecret` (`openssl rand -hex 32`) และ `WireGuardKeySecret` ก่อน push image ECR ทั้ง 3 รายการ แล้วจึงตั้ง `ApiDesiredCount=1` และ `PortalDesiredCount=1` ตั้งค่า `SourceDestCheck: false` บน `WireGuardGatewayInstance` และ `VpnReturnRoute` (`10.13.13.0/24`) ใน `PrivateRouteTable` |
+| Caddy ออกใบรับรอง Let's Encrypt บน `sslip.io` หรือโดเมนกำหนดเองไม่สำเร็จ (Track C) | พอร์ต `80` หรือ `443` ถูกบล็อกใน Security Group ของคลาวด์ หรือ DNS ชี้ไปยัง IP ผิด | อนุญาต TCP ขาเข้า `80` และ `443` ใน Security Group ของ VM ยืนยันว่า `MANGO_DOMAIN` resolve ไปยัง IP สาธารณะของ VM หรือใช้ SSH tunnel + fallback พอร์ต `:80` ตามที่ระบุใน `deploy/cloud-vm/Caddyfile` |
 | Agent แสดง `Agent Unreachable` | ไม่มี process ของ Agent ฟังอยู่บนพอร์ต loopback | ผู้ใช้ Windows: ตรวจว่า Agent installer ติดตั้งและ Agent กำลังทำงานอยู่ แล้วลอง **Refresh** ใน Portal; หากยังไม่สำเร็จ ให้ตรวจพอร์ต `47821` ด้วย `netstat -ano \| findstr 47821` บน Windows สำหรับ Track A mock ให้ตรวจว่า `npm run mock:agent` ยังทำงานอยู่ |
 | API ล้มเหลวตอนเริ่มทำงานด้วย error ว่าตัวแปรที่จำเป็นหายไป | ไม่มีไฟล์ `.env` หรือ Secret ที่จำเป็นไม่ถูกต้อง | ตรวจว่า `DATABASE_URL`, `JWT_SECRET`, `REFRESH_SECRET` และ `DAEMON_SHARED_SECRET` ถูกตั้งค่า Secret สามตัวต้องยาวอย่างน้อย 32 ตัวอักษรแต่ละตัว และ `TOTP_ENCRYPTION_KEY` ต้องเป็นเลขฐานสิบหก 64 ตัวพอดี |
 
@@ -130,7 +129,7 @@ Track B เป็นโปรเจกต์ GNS3 เดียว `Mango-VPN-Tra
 
 เอกสารอ้างอิง lab ฉบับเต็มอยู่ใน [เอกสารอ้างอิง GNS3](../deploy/gns3.md)
 
-### Track C1 (VM คลาวด์เครื่องเดียว)
+### Track C (Cloud VM)
 
 จากรากของโปรเจกต์บน VM ให้หยุดและลบคอนเทนเนอร์ โดยคงฐานข้อมูล Volume ไว้:
 
@@ -141,18 +140,6 @@ docker compose -f deploy/cloud-vm/docker-compose.cloud.yml --env-file .env.cloud
 หากคุณเริ่ม overlay `deploy/cloud-vm/docker-compose.cloud-targets.yml` ให้เพิ่ม `-f deploy/cloud-vm/docker-compose.cloud-targets.yml` ด้วย อย่าเพิ่ม `-v` เว้นแต่คุณต้องการลบ Volume ของ PostgreSQL อย่างตั้งใจ
 
 **สิ่งที่ควรเห็น:** Compose รายงานว่าคอนเทนเนอร์หยุดและถูกลบแล้ว Named volume ของ PostgreSQL ยังคงอยู่
-
-### Track C2 (สแต็ก AWS แบบ Managed)
-
-ทำตามหัวข้อ [Cleanup and Stack Deletion](../../en/deploy/aws-managed.md#cleanup-and-stack-deletion) ใน `deploy/aws-managed/README.md` โดยสรุปคือ:
-
-1. ปรับบริการ API และ portal ให้เหลือ `0`
-2. ลบ image ใน ECR repository `api`, `portal` และ `vpn-daemon` เทมเพลตไม่ได้ตั้งค่า `EmptyOnDelete` CloudFormation จึงลบ repository ที่ยังมี image ไม่ได้
-3. ลบ Stack ด้วย `aws cloudformation delete-stack --stack-name mango-vpn-prod` แล้วรอจน `stack-delete-complete`
-
-RDS ใช้ `DeletionPolicy: Snapshot` CloudFormation จึงเก็บ snapshot สุดท้ายไว้ ลบ snapshot นั้นเองหากไม่ต้องการแล้ว
-
-**สิ่งที่ควรเห็น:** Stack ไปถึงสถานะ `DELETE_COMPLETE` snapshot ของ RDS ยังคงอยู่จนกว่าคุณจะลบเอง
 
 ### ภาคผนวก: Docker Smoke Test ในเครื่อง
 

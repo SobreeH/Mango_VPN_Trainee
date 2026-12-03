@@ -12,10 +12,9 @@
 |---|---|---|---|
 | **Track A: พัฒนาในเครื่องแบบไม่ใช้ Docker** ([บทที่ 01](01-track-a-local-dev.md)) | คุณกำลังเรียนรู้พอร์ทัลและ Admin CRUD หรือยังไม่ต้องการตั้งค่าอุโมงค์จริง | การล็อกอินด้วย TOTP, API, Admin CRUD, คำขอ Peer และนโยบายไปยัง Gateway และหน้า UI ของ Agent จำลอง Mock daemon และ Mock agent **ไม่** เปิดอุโมงค์ WireGuard จริงหรือบังคับใช้ `nftables` | Node.js, Git และแอปยืนยันตัวตน **ไม่ต้องใช้ Docker** ใช้ได้ทั้ง Windows และ Linux |
 | **Track B: ห้องแล็บ GNS3 จำลองคลาวด์** ([บทที่ 02](02-track-b-gns3-mock-cloud.md)) | คุณต้องการพิสูจน์ระบบบน cloud VM เดียวที่รัน Docker Compose หลัง ISP จำลองสองราย | Single cloud VM, WireGuard และ `nftables` จริง พร้อม Windows client 3 VM ในโปรเจกต์ `Mango-VPN-TrackB` | Linux GNS3 host, GNS3 v3.1+, QEMU/KVM, Docker, Go 1.26+, `wireguard-tools`, MikroTik CHR, Ubuntu 24.04 cloud image และ Windows 10/11 QEMU templates |
-| **Track C1: VM คลาวด์เครื่องเดียว** ([บทที่ 03](03-track-c-cloud-deployment.md)) | คุณต้องการรันสแต็ก Docker ทั้งชุดบนเซิร์ฟเวอร์ Linux เครื่องเดียวที่คุณควบคุมเอง | คอนเทนเนอร์ API, พอร์ทัล, PostgreSQL และ Gateway บน Cloud VM โดยใช้ไฟล์ใน `deploy/cloud-vm/` | VM บนคลาวด์ที่ใช้ Linux, Docker พร้อม Compose v2 และโดเมนหรือ `<IP>.sslip.io` สำหรับ HTTPS (มี SSH port-forward เป็นทางเลือกสำรอง) |
-| **Track C2: สแต็ก AWS แบบ Managed** ([บทที่ 03](03-track-c-cloud-deployment.md)) | คุณต้องการการ Deploy บน AWS แบบ Managed ที่สร้างจาก CloudFormation | สแต็กจาก `deploy/aws-managed/template.yaml`: ECS services, RDS PostgreSQL, EC2 instance สำหรับ Gateway และ Secret ใน Secrets Manager | บัญชี AWS ที่มีสิทธิ์สร้าง Stack, AWS CLI v2, Docker พร้อม buildx และ ARN ของใบรับรอง ACM หากต้องการ HTTPS (ค่าว่างใช้ HTTP สำหรับการพัฒนาได้) |
+| **Track C: ติดตั้งบน Cloud VM** ([บทที่ 03](03-track-c-cloud-deployment.md)) | คุณต้องการติดตั้งสแต็ก Docker ทั้งชุดบน Cloud VM ที่ควบคุมเอง โดยใช้ AWS EC2 Ubuntu 24.04 เป็นตัวอย่างหลัก | API, Portal, PostgreSQL และ VPN Gateway บน VM เดียว พร้อม HTTPS อัตโนมัติผ่าน Caddy และ Let's Encrypt | Cloud VM, Docker พร้อม Compose v2, Elastic IP และ Security Group; ใช้ `sslip.io` หรือโดเมนจริงสำหรับ HTTPS |
 
-Track A เป็นจุดเริ่มต้นที่เหมาะสมสำหรับเกือบทุกคน ส่วน Track B และ C ต้องตั้งค่ามากกว่าและมีค่าใช้จ่ายในการรันสูงกว่า
+Track A เป็นจุดเริ่มต้นที่เหมาะสมสำหรับเกือบทุกคน ส่วน Track B และ Track C ต้องตั้งค่ามากกว่า; Track C มีค่าใช้จ่ายตาม Cloud VM และทรัพยากรที่จัดสรร
 
 ## สารบัญบท
 
@@ -24,7 +23,7 @@ Track A เป็นจุดเริ่มต้นที่เหมาะส
 | 00 | [ภาพรวมและการเตรียมระบบ](00-overview-and-setup.md) | ภาพรวมของระบบ วงจรชีวิตการเชื่อมต่อ v2 การตรวจความพร้อม และการตั้งค่า `.env` |
 | 01 | [Track A: พัฒนาในเครื่องแบบไม่ใช้ Docker](01-track-a-local-dev.md) | PostgreSQL แบบฝังตัว การ Seed บัญชีแอดมิน และการเปิดระบบห้าเทอร์มินัล |
 | 02 | [Track B: ห้องแล็บ GNS3 จำลองคลาวด์](02-track-b-gns3-mock-cloud.md) | Part 0 เตรียม host แล้วทำหนึ่งโปรเจกต์ GNS3 `Mango-VPN-TrackB`: ISP จำลองสองราย, Windows desktop สามเครื่อง และ Linux server แบบ EC2 ที่รัน control plane ด้วย Docker Compose |
-| 03 | [Track C: การ Deploy บนคลาวด์](03-track-c-cloud-deployment.md) | VM คลาวด์เครื่องเดียว (C1) และสแต็ก AWS แบบ Managed (C2) |
+| 03 | [Track C: การติดตั้งบน Cloud VM](03-track-c-cloud-deployment.md) | การติดตั้งบน Cloud VM เครื่องเดียว (AWS EC2 Ubuntu 24.04 + Docker Compose + Caddy HTTPS) พร้อมตัวเลือกเว็บเป้าหมายทดสอบ 3 โซน และการเชื่อมต่อทรัพยากรส่วนตัวใน AWS VPC |
 | 04 | [คู่มือการทดสอบแบบทีละขั้นตอน](04-testing-playbook.md) | ภารกิจที่ 1 ถึง 4 บนพอร์ทัล การตรวจสอบ Gateway และชุดทดสอบอัตโนมัติ |
 | 05 | [การแก้ไขปัญหาและอ้างอิง](05-troubleshooting-and-reference.md) | ตารางอาการผิดปกติ ตารางตัวแปรสภาพแวดล้อม และการปิดระบบอย่างถูกต้องของทุก Track |
 | 06 | [ภาคผนวก: Docker Smoke Test ในเครื่อง](06-appendix-local-docker-smoke-test.md) | สแต็ก Docker, Test target แบบเลือกใช้ และ Role Harness บน localhost |

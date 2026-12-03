@@ -2,35 +2,25 @@
 
 ← ก่อนหน้า: [Track B: ห้องแล็บ GNS3 จำลองคลาวด์](02-track-b-gns3-mock-cloud.md) | 📚 [สารบัญคู่มือ](README.md) | ถัดไป: [คู่มือการทดสอบระบบ](04-testing-playbook.md) →
 
-# ☁️ Track C: เดโมการ Deploy บน Cloud จริง
+# ☁️ Track C: การติดตั้งบน Cloud VM
 
-Track C พา MANGO VPN ออกจากโน้ตบุ๊กขึ้นสู่โลกอินเทอร์เน็ตจริง สองรูปแบบ ผู้ใช้ทุกบทบาทเชื่อมต่อจาก Windows และติดตั้ง Agent `.exe` ที่ดาวน์โหลดจาก `/downloads/` บน Portal จากนั้นจับคู่ด้วยคลิกเดียว:
+Track C ติดตั้ง MANGO VPN บน Cloud VM จริง โดยใช้ **AWS EC2 ที่ติดตั้ง Ubuntu Server 24.04 LTS เป็นตัวอย่างหลัก** VM เครื่องเดียวรัน Docker Compose ทั้งชุด และใช้ Caddy ขอ HTTPS จาก Let's Encrypt อัตโนมัติ เหมาะสำหรับเดโมสด การทดลองใช้งาน และการติดตั้งขนาดเล็ก
 
-- **Part C1 - Cloud VM เครื่องเดียว:** VM Linux หนึ่งเครื่องรันสแตก Docker ทั้งหมดไว้หลัง Caddy ซึ่งขอ HTTPS ให้อัตโนมัติ รวดเร็ว ประหยัด และเหมาะสำหรับเดโมสดหรือการนำร่องขนาดเล็ก
-- **Part C2 - สแตก AWS แบบ Managed:** เทมเพลต CloudFormation `aws-managed` จัดเตรียม VPC, RDS PostgreSQL 16 แบบส่วนตัว, บริการ ECS Fargate แบบส่วนตัว, ALB, Secrets Manager และ EC2 WireGuard gateway เฉพาะทาง นี่คือเส้นทางที่มีรูปร่างเหมือนโปรดักชัน
+> **ก่อนเริ่ม:** เตรียม Cloud VM, Docker Engine พร้อม Compose v2, Elastic IP และ Security Group ตามขั้นตอนในบทนี้ จากนั้นทำงานบน VM ในไดเรกทอรีของ repository
 
-> **ก่อนเริ่ม:** อ่าน `deploy/cloud-vm/README.md` (C1) และ `deploy/aws-managed/README.md` (C2) หน้านี้คือคำแนะนำแบบพาทำทีละขั้น ส่วนไฟล์เหล่านั้นคือเอกสารอ้างอิงฉบับย่อ
+> **HTTPS สำคัญต่อ Chromium:** Portal เรียก Agent ในเครื่องที่ `http://127.0.0.1:47821` จึงต้องเปิดผ่าน HTTPS origin ที่เชื่อถือได้ Caddy ขอและต่ออายุใบรับรอง Let's Encrypt ให้อัตโนมัติผ่าน `sslip.io` หรือโดเมนจริง
 
----
+## Track C (AWS EC2 จริง) กับ Track B (GNS3 Sandbox)
 
-## ภาพรวม: C1 กับ C2 ในพริบตา
-
-| มิติ | Part C1 - Cloud VM เครื่องเดียว | Part C2 - สแตก AWS แบบ Managed |
-| --- | --- | --- |
-| **รูปร่าง** | VM Ubuntu 24.04 หนึ่งเครื่องรัน `postgres`, `vpn-gateway`, `api`, `portal` และ `caddy` ผ่าน Compose | VPC ที่มี RDS ส่วนตัว + ECS Fargate ส่วนตัว (`api`, `portal`) + ALB ที่หันสู่อินเทอร์เน็ต + EC2 WireGuard gateway เฉพาะทาง |
-| **ค่าใช้จ่ายโดยเปรียบเทียบ** | ต่ำสุด - อินสแตนซ์เล็กหนึ่งเครื่อง | สูงกว่า - NAT Gateway, RDS, Fargate, EC2, EIP, CloudWatch Logs, พื้นที่จัดเก็บ ECR |
-| **เวลาในการตั้งค่า** | ไม่กี่นาที | นานกว่า: ตรวจสอบสแตก, Push สามอิมเมจ, เติมสอง Secret, เริ่ม Gateway, Scale บริการ, Seed |
-| **กลไก HTTPS** | Caddy ขอและต่ออายุ Let's Encrypt อัตโนมัติบนพอร์ต `80`/`443` | ARN ของใบรับรอง ACM บน ALB (`CertificateArn`) หรือ dev แบบ HTTP-only โดยเว้น `CertificateArn` ว่าง |
-| **ฐานข้อมูล** | คอนเทนเนอร์ PostgreSQL 16 บน VM เดียวกัน (Docker network ส่วนตัว) | RDS PostgreSQL 16 แบบส่วนตัวและเข้ารหัส เข้าถึงได้เฉพาะจาก security group ของ API |
-| **เหมาะที่สุดสำหรับ** | เดโมเร็ว, ผู้ฝึกงาน, การ Deploy ขนาดเล็กหนึ่งชุด | การสาธิตโครงสร้างระดับโปรดักชันแบบ Managed และ least-privilege |
-
-> **ทำไม HTTPS จึงไม่ใช่ตัวเลือกเสริมสำหรับ Chromium:** Portal เรียก Agent ในเครื่องที่ `http://127.0.0.1:47821` กฎ **Private Network Access** ของ Chromium จะบล็อกหน้าที่ให้บริการจาก origin `http://` ระยะไกลธรรมดา ไม่ให้เข้าถึง loopback origin **HTTPS** ที่เชื่อถือได้ (Let's Encrypt บน VM หรือใบรับรอง ACM บน ALB) คือสิ่งที่ทำให้เบราว์เซอร์จับคู่กับ Agent ได้ ไม่มีทางเลี่ยง ให้ origin TLS จริงแก่ Portal C2 ให้บริการเฉพาะ HTTP จนกว่าคุณจะใส่ ARN ของใบรับรอง ดังนั้นให้ใช้ C1 หรือเพิ่มใบรับรองก่อนทดสอบ Agent จากเบราว์เซอร์ระยะไกล
+| หัวข้อ | Track C — AWS EC2 จริง | Track B — GNS3 Sandbox |
+|---|---|---|
+| **TLS และ Trust** | Caddy ขอใบรับรอง Let's Encrypt อัตโนมัติผ่าน `sslip.io` หรือโดเมนจริง ไม่ต้องใช้ Lab CA และไม่ต้องรัน `setup-windows.ps1` เพื่อติดตั้ง/Trust CA บน Windows | ใช้ Lab CA สำหรับ `vpn.mango.lab`; Windows client ต้อง Trust CA ก่อนเปิด Portal ผ่าน HTTPS |
+| **เครือข่ายและ Firewall** | ใช้ AWS Security Group เปิด TCP `80`, TCP `443`, UDP `51820` และ TCP `22` แบบจำกัด IP หรือใช้ SSM พร้อม Elastic IP แทน MikroTik และ `host-pseudo-isp.sh` | ใช้ ISP router จำลอง, MikroTik และ pseudo-ISP บน GNS3 host |
+| **DNS ของเป้าหมายทดสอบ** | ไม่มี `*.internal.mango.lab` จาก ISP router ให้เปิดเว็บเป้าหมายด้วย IP โดยตรง: `http://10.99.0.10/`, `http://10.20.0.10/`, `http://10.30.0.10/` | ISP router มี DNS ภายในสำหรับชื่อ `*.internal.mango.lab` และเปิดหน้าเป้าหมายด้วยชื่อดังกล่าวได้ |
 
 ---
 
-# Part C1: VM Linux เครื่องเดียว (AWS EC2 Ubuntu 24.04)
-
-## C1.0 ตารางผู้ให้บริการที่เทียบเท่า Cloud
+## 1. ตารางผู้ให้บริการ Cloud ที่เทียบเท่ากัน
 
 ขั้นตอนด้านล่างใช้ AWS EC2 แต่ไฟล์ compose เดียวกันใช้ได้กับผู้ให้บริการรายใดก็ได้ เลือกหนึ่งแถวแล้วแปลงการกระทำที่เฉพาะกับผู้ให้บริการนั้น
 
@@ -43,7 +33,7 @@ Track C พา MANGO VPN ออกจากโน้ตบุ๊กขึ้น�
 | **Linode / Akamai** | Ubuntu 24.04 `g6-nanode-1` | Cloud Firewall: 80, 443, 51820/udp, 22 | Reserved IP | SSH key |
 | **Oracle Cloud Always Free** | Ubuntu 24.04 Ampere `VM.Standard.A1.Flex` | Security List / NSG: 80, 443, 51820/udp, 22 แบบจำกัด | Reserved public IP | SSH key |
 
-## C1.1 จัดเตรียม VM และล็อก Security Group ให้แน่นหนา
+## 2. จัดเตรียม VM และล็อก Security Group ให้แน่นหนา
 
 - **AMI / อิมเมจ:** Ubuntu Server 24.04 LTS
 - **ชนิดอินสแตนซ์:** `t3.small` (x86) หรือ `t4g.small` (Arm) `t4g` ถูกกว่า แต่หมายความว่าอิมเมจตัวช่วยที่ Build ในเครื่องต้องเป็น `linux/arm64`
@@ -57,7 +47,7 @@ Track C พา MANGO VPN ออกจากโน้ตบุ๊กขึ้น�
 
 > ⚠️ **ห้ามเปิด `5432`, `4000` หรือ `50051` สู่อินเทอร์เน็ตเด็ดขาด** PostgreSQL, API และ gateway daemon API อยู่ใน Docker network ส่วนตัว ใน `deploy/cloud-vm/docker-compose.cloud.yml` มีเพียง WireGuard UDP และ Caddy HTTP(S) เท่านั้นที่ถูกเผยแพร่ไปยัง Host ของ VM
 
-## C1.2 กลยุทธ์โดเมน / HTTPS (สามเส้นทางชัดเจน)
+## 3. ตั้งค่าโดเมนและ HTTPS
 
 **เส้นทางที่ 1 - ค่าเริ่มต้นแบบไม่มีโดเมน (`sslip.io`)** `sslip.io` แมปชื่อโฮสต์ที่เป็น IP คั่นด้วยขีดกลับไปยัง IP นั้น คุณจึงได้ HTTPS จาก Let's Encrypt โดยไม่ต้องมีบัญชี DNS หาก Public IP ของคุณคือ `198.51.100.24` ให้ตั้งค่า:
 
@@ -75,9 +65,9 @@ Caddy จะขอใบรับรองโดยอัตโนมัติ�
 ssh -L 8080:localhost:80 ubuntu@<VM_PUBLIC_IP>
 ```
 
-> เส้นทางที่ 3 เป็น**ทางถอยสำหรับ dev เท่านั้น** เนื่องจากเป็น origin `http://` ธรรมดา Chromium Private Network Access อาจบล็อกการเรียก Agent ในเครื่องของ Portal
+> เส้นทางที่ 3 เป็น**ทางถอยสำหรับ dev เท่านั้น** เนื่องจากเป็น origin `http://` ธรรมดา Chromium Private Network Access อาจบล็อกการเรียก Agent ในเครื่องของ Portal; สำหรับการใช้งานจริงให้ใช้ HTTPS จาก Let's Encrypt
 
-## C1.3 Bootstrap Docker, `.env.cloud` และเปิดใช้งาน
+## 4. เตรียม Docker, `.env.cloud` และเปิดใช้งาน
 
 SSH เข้า VM และติดตั้ง Docker Engine + Compose v2:
 
@@ -156,7 +146,11 @@ docker compose -f deploy/cloud-vm/docker-compose.cloud.yml \
 
 Overlay จะ Route `10.99.0.0/24`, `10.20.0.0/16` และ `10.30.0.0/24` ผ่านเครือข่ายเป้าหมายส่วนตัวของ Gateway ดังนั้นเมื่อ Client เชื่อมต่อแล้ว คุณจะทำตารางการเข้าถึงชุดเดียวกับที่ใช้ใน Track B ซ้ำได้
 
-## C1.4 Seed ADMIN และ (ทางเลือก) นโยบายเป้าหมายภายในคอนเทนเนอร์ `api`
+**ตรวจสอบหน้าเป้าหมายผ่าน HTTP IP โดยตรง:** เปิด `http://10.99.0.10/`, `http://10.20.0.10/` และ `http://10.30.0.10/` ในเบราว์เซอร์ หน้าเป้าหมายควรมีรูปแบบเฉพาะโซน ได้แก่ **Admin Infrastructure Console**, **Staff Internal Workspace** และ **Customer Shared Portal** ตามลำดับ การ์ด **Live VPN diagnostics** แสดง `Client VPN IP: 10.13.13.x` เมื่อ VPN เชื่อมต่อแล้ว
+
+ใช้ตัวสลับโซนบนหน้าเว็บเพื่อตรวจนโยบาย: โซนที่อนุญาตเปิดหน้าได้ ส่วนโซนที่ถูกบล็อกจะแสดง overlay **403 — Not Authorized** หากพิมพ์ URL ของโซนที่ถูกบล็อกลงใน address bar โดยตรง การเชื่อมต่อควรหมดเวลาด้วย `ERR_CONNECTION_TIMED_OUT` (รวมถึง URL IP ทั้งสามข้างต้นเมื่อ role นั้นไม่มีสิทธิ์เข้าโซนนั้น) เพราะ Gateway ทิ้งทราฟฟิกที่นโยบายปฏิเสธ
+
+## 5. Seed ADMIN และ (ทางเลือก) นโยบายเป้าหมายในคอนเทนเนอร์ `api`
 
 อิมเมจ API รัน Prisma migration ตอนเริ่มทำงานและมี Seeder ที่คอมไพล์แล้ว (`Rain/admin/dist/seed.js` และ `Rain/admin/dist/seed-test-targets.js`) ดังนั้นคุณ Seed ภายในคอนเทนเนอร์ได้โดยไม่ต้องเปิดเผยพอร์ต PostgreSQL `5432`:
 
@@ -177,7 +171,7 @@ docker compose -f deploy/cloud-vm/docker-compose.cloud.yml \
 
 **สิ่งที่ควรเห็น:** `Seeded roles [ADMIN, STAFF, CUSTOMER] and ADMIN user "admin".` และเมื่อคุณ Seed นโยบายแล้ว `Seeded 12 Track B VPN policies.` ใช้รหัสผ่านยาวอย่างน้อย 12 ตัวอักษรและบันทึกไว้อย่างปลอดภัย
 
-## C1.5 ดาวน์โหลด ติดตั้ง และจับคู่ Windows Agent ผ่านอินเทอร์เน็ต
+## 6. ดาวน์โหลด ติดตั้ง และจับคู่ Windows Agent ผ่านอินเทอร์เน็ต
 
 บน Windows client ของผู้ใช้แต่ละบทบาท เปิด `https://<MANGO_DOMAIN>` และลงชื่อเข้าใช้ด้วยบัญชีของผู้ใช้นั้น จาก **Help** ดาวน์โหลด **Download MANGO Agent Installer** หรือใช้ URL `/downloads/<ชื่อไฟล์>.exe` ที่ลงทะเบียนไว้ เปิดไฟล์ `.exe` และทำขั้นตอนติดตั้งให้เสร็จ
 
@@ -198,7 +192,7 @@ docker compose -f deploy/cloud-vm/docker-compose.cloud.yml --env-file .env.cloud
 | STAFF | DENY | ALLOW | ALLOW |
 | CUSTOMER | DENY | DENY | ALLOW |
 
-## C1.6 การล้างข้อมูลของ C1
+## 7. ปิดระบบและล้างข้อมูล
 
 ```sh
 docker compose -f deploy/cloud-vm/docker-compose.cloud.yml --env-file .env.cloud down
@@ -206,186 +200,10 @@ docker compose -f deploy/cloud-vm/docker-compose.cloud.yml --env-file .env.cloud
 
 เพิ่ม `-f deploy/cloud-vm/docker-compose.cloud-targets.yml` เมื่อ overlay ทำงานอยู่ **อย่า**เพิ่ม `-v` เว้นแต่คุณต้องการทำลาย Volume ของ PostgreSQL จากนั้นยกเลิกอินสแตนซ์ EC2 และหากคุณจัดสรรไว้ ให้**ปล่อย Elastic IP** เพื่อหยุดการคิดค่าบริการ
 
----
+## 8. การเชื่อมต่อกับทรัพยากรส่วนตัวจริงใน AWS VPC (Real AWS VPC Private Resources)
 
-# Part C2: สแตก AWS แบบ Managed
+เมื่อต้องการเข้าถึง EC2 หรือบริการส่วนตัวจริงใน VPC ให้สร้างนโยบาย (Policy) ใน Mango VPN ตาม CIDR จริงของ VPC เช่น `172.31.0.0/16` หรือ `10.x.0.0/16` แทนการใช้ `seed-test-targets.js` ซึ่งมีไว้สำหรับเป้าหมายทดสอบเท่านั้น
 
-ขั้นตอนนี้ Deploy ไฟล์ `deploy/aws-managed/template.yaml` ด้วย CloudFormation โดยจะสร้าง VPC, RDS PostgreSQL 16 แบบ private, Secret ใน Secrets Manager, ECR repository สามตัว (`api`, `portal`, `vpn-daemon`), ECS Fargate services สำหรับ API และ portal, Application Load Balancer แบบเข้าถึงจากอินเทอร์เน็ต และ EC2 WireGuard gateway ที่มี Elastic IP
+เนื่องจาก `vpn-gateway` ทำงานบน Docker bridge network (`mango-net`) Docker จะทำ NAT/masquerade ทราฟฟิกที่ส่งต่อออกไป โดยเครื่องเป้าหมายจะเห็นต้นทางเป็น private IP ของ EC2 gateway ดังนั้น Security Group ของเครื่องเป้าหมายใน VPC ต้องอนุญาต inbound จาก Security Group ของ EC2 gateway
 
-เอกสารอ้างอิงฉบับเต็มแบบทีละคำสั่งอยู่ที่ [`deploy/aws-managed/README.md`](../../en/deploy/aws-managed.md) บทนี้เดินตามขั้นตอนเดียวกันพร้อมจุดตรวจสอบ หากต้องการตารางพารามิเตอร์ บันทึกสถาปัตยกรรม หรือรายการแก้ไขปัญหา ให้ดูที่ README
-
-## C2.0 สิ่งที่คุณจะได้เมื่อทำเสร็จ
-
-- Stack ชื่อ `mango-vpn-prod` (หรือชื่อที่คุณเลือก) ใน Region ของคุณ
-- API และ portal ทำงานบน ECS Fargate หลัง ALB
-- RDS PostgreSQL อยู่ใน private subnet และ API container จะรัน migration ตอนเริ่มทำงาน
-- WireGuard gateway เป็น EC2 (`t4g.micro`, arm64) ที่รันคอนเทนเนอร์ `vpn-daemon`
-- บัญชี admin หนึ่งบัญชีที่ seed ไว้ สำหรับล็อกอินผ่าน portal (ผ่าน HTTP หรือ HTTPS หากคุณใส่ใบรับรอง ACM)
-
-API และ portal เริ่มที่ **ศูนย์ task** คุณจะเพิ่มจำนวนได้หลังจากมี image, Secret และ key ของ gateway ครบแล้วเท่านั้น
-
-## C2.1 เตรียมพารามิเตอร์
-
-```bash
-cp deploy/aws-managed/parameters.example.json deploy/aws-managed/parameters.json
-```
-
-แก้ไข `parameters.json` ตั้งค่า `AllowedWebCidr` เป็น IP สาธารณะของ Windows client (เช่น `203.0.113.5/32`) และตั้ง `AllowedWireGuardCidr` เป็นช่วง IP ที่ครอบคลุมไคลเอนต์ของคุณ สำหรับการทดสอบ Agent จาก Windows ให้ระบุ `CertificateArn` ของใบรับรอง ACM เพื่อเปิด Portal ผ่าน HTTPS; การเว้นค่านี้ว่างเหมาะเฉพาะการตรวจสอบหน้าเว็บผ่าน HTTP เพราะ browser อาจบล็อกการเรียก Agent แบบ loopback จาก origin HTTP ระยะไกล เว้น `WgServerPublicKey` ว่างไว้ก่อน ตารางพารามิเตอร์ใน README อธิบายแต่ละค่า
-
-**จุดตรวจสอบ:** มีไฟล์ `parameters.json` ในเครื่อง และไม่ได้ commit ขึ้น version control
-
-## C2.2 Deploy stack
-
-```bash
-aws cloudformation create-stack \
-  --region <AWS_REGION> \
-  --stack-name mango-vpn-prod \
-  --template-body file://deploy/aws-managed/template.yaml \
-  --parameters file://deploy/aws-managed/parameters.json \
-  --capabilities CAPABILITY_IAM
-
-aws cloudformation wait stack-create-complete --region <AWS_REGION> --stack-name mango-vpn-prod
-```
-
-การ Deploy ครั้งแรกใช้เวลาประมาณ 15 ถึง 25 นาที เมื่อเสร็จให้แสดง outputs คุณจะต้องใช้ `ApiEcrRepoUri`, `PortalEcrRepoUri`, `VpnDaemonEcrRepoUri`, `AlbDnsName`, `WireGuardGatewayInstanceId`, `WireGuardKeySecretArn`, `DatabaseUrlSecretArn`, `TotpEncryptionSecretArn`, `ApiServiceName`, `PortalServiceName` และ `EcsClusterName`:
-
-```bash
-aws cloudformation describe-stacks --region <AWS_REGION> --stack-name mango-vpn-prod \
-  --query 'Stacks[0].Outputs[].[OutputKey,OutputValue]' --output table
-```
-
-**จุดตรวจสอบ:** สถานะ Stack เป็น `CREATE_COMPLETE` และตาราง outputs แสดง ECR URI กับ ID ของอินสแตนซ์ gateway
-
-## C2.3 ใส่ค่า Secret
-
-มี Secret สองตัวที่เป็นค่า placeholder ต้องใส่ค่าจริง อย่าพิมพ์ค่าเหล่านี้ออกทางเทอร์มินัลหรือวางลงในประวัติคำสั่ง
-
-**TOTP encryption key** สร้าง key hex 64 ตัวอักษรใหม่จากไฟล์ชั่วคราว แล้วลบไฟล์:
-
-```bash
-umask 077
-jq -n --arg k "$(openssl rand -hex 32)" '{key:$k}' > /tmp/totp-secret.json
-aws secretsmanager put-secret-value --region <AWS_REGION> \
-  --secret-id <TotpEncryptionSecretArn> \
-  --secret-string file:///tmp/totp-secret.json
-shred -u /tmp/totp-secret.json
-```
-
-**Database URL** เปิด `DbMasterSecret` ใน AWS Management Console เลือก **Retrieve secret value** แล้วคัดลอกฟิลด์ `password` จากนั้นเปิด `DatabaseUrlSecret` เลือก **Edit** แล้วตั้งค่าเป็น:
-
-```json
-{"url":"postgresql://mango:<DB_PASSWORD>@<RDS_ENDPOINT>:5432/mangovpn?schema=public"}
-```
-
-`<RDS_ENDPOINT>` คือ output `RdsEndpoint` หากรหัสผ่านมี `:`, `#`, `%` หรือ `?` ให้เข้ารหัส percent สำหรับอักขระเหล่านั้นใน URL
-
-**จุดตรวจสอบ:** Secret ทั้งสองมีรูปแบบที่ถูกต้อง key ของ WireGuard ยังเป็น placeholder จนกว่าจะทำ C2.5
-
-## C2.4 Build และ push image สามตัว
-
-ก่อน Build Portal ให้วาง Windows Agent installer ใน `Rain/portal/public/downloads/` เพื่อรวมไฟล์ไว้ใน Portal image และให้ดาวน์โหลดได้ที่ `http(s)://<AlbDnsName>/downloads/<ชื่อไฟล์>.exe` หลัง Build หากมีการเปลี่ยนไฟล์ installer ต้อง Build และ Push Portal image ใหม่
-
-ล็อกอิน ECR แล้ว build จากรากของ repository สำหรับ API และ portal ให้ build เป็น `linux/amd64` เพราะเทมเพลตไม่ได้ตั้ง runtime platform ของ Fargate ส่วน VPN daemon ให้ build เป็น `linux/arm64` เพราะ gateway เป็น arm64:
-
-```bash
-ECR=<ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com
-aws ecr get-login-password --region <AWS_REGION> | docker login --username AWS --password-stdin $ECR
-
-docker buildx build --platform linux/amd64 -f Sobree/api/Dockerfile \
-  -t $ECR/mango-vpn-prod-api:latest --push .
-
-docker buildx build --platform linux/amd64 -f Rain/portal/Dockerfile \
-  --build-arg VITE_API_URL=http://<AlbDnsName> \
-  -t $ECR/mango-vpn-prod-portal:latest --push .
-
-docker buildx build --platform linux/arm64 -f Sobree/vpn-daemon/Dockerfile \
-  -t $ECR/mango-vpn-prod-vpn-daemon:latest --push .
-```
-
-`VITE_API_URL` ใช้เฉพาะ origin ของ ALB โดยไม่มี `/api` ต่อท้าย ให้ใช้ `https://` หากคุณตั้ง `CertificateArn`
-
-**จุดตรวจสอบ:** ECR repository ทั้งสามแต่ละตัวมี image แท็ก `latest`
-
-## C2.5 เริ่ม WireGuard gateway
-
-เปิด shell บน gateway ผ่าน Session Manager เทมเพลตไม่ได้เปิด SSH:
-
-```bash
-aws ssm start-session --region <AWS_REGION> --target <WireGuardGatewayInstanceId>
-```
-
-บน gateway ให้สร้าง keypair เก็บ private key ไว้ในไฟล์ที่จำกัดสิทธิ์:
-
-```bash
-umask 077
-wg genkey > /tmp/wg.key
-wg pubkey < /tmp/wg.key
-```
-
-คำสั่งสุดท้ายแสดง **public key** เก็บไว้ใช้ในขั้นตอนถัดไป
-
-เก็บ private key ใน `WireGuardKeySecret` แล้วลบไฟล์ชั่วคราว แทนที่ placeholder ด้วย Region และค่า output `WireGuardKeySecretArn`:
-
-```bash
-jq -Rn --arg k "$(cat /tmp/wg.key)" '{privateKey:$k}' > /tmp/wg-secret.json
-aws secretsmanager put-secret-value --region <AWS_REGION> \
-  --secret-id <WireGuardKeySecretArn> --secret-string file:///tmp/wg-secret.json
-shred -u /tmp/wg.key /tmp/wg-secret.json
-```
-
-เริ่ม daemon สคริปต์จะดึง image `vpn-daemon`, โหลด Secret เข้า tmpfs และเริ่มคอนเทนเนอร์:
-
-```bash
-sudo /opt/mango-gateway/start-daemon.sh
-sudo docker exec mango-vpn-daemon wg show
-```
-
-`wg show` แสดง `wg0` พร้อม public key ที่คุณสร้าง ต่อไป บนเครื่องผู้ดูแลระบบ ให้ใส่ public key นั้นลงใน `WgServerPublicKey` ใน `parameters.json` แล้วอัปเดต stack ด้วย `--use-previous-template`:
-
-```bash
-aws cloudformation update-stack --region <AWS_REGION> --stack-name mango-vpn-prod \
-  --use-previous-template --parameters file://deploy/aws-managed/parameters.json \
-  --capabilities CAPABILITY_IAM
-aws cloudformation wait stack-update-complete --region <AWS_REGION> --stack-name mango-vpn-prod
-```
-
-**จุดตรวจสอบ:** `wg show` แสดง `wg0` และ stack มี public key ใน `WgServerPublicKey` ทำขั้นนี้ให้เสร็จก่อนเพิ่มจำนวน API
-
-## C2.6 เริ่ม API, seed admin และเริ่ม portal
-
-เพิ่ม API เป็นหนึ่ง task คอนเทนเนอร์ของ API จะรัน database migration ตอนเริ่มทำงาน:
-
-```bash
-aws ecs update-service --region <AWS_REGION> --cluster <EcsClusterName> --service <ApiServiceName> --desired-count 1
-aws ecs wait services-stable --region <AWS_REGION> --cluster <EcsClusterName> --services <ApiServiceName>
-curl -s http://<AlbDnsName>/health
-```
-
-Seed admin คนแรกด้วย Fargate task แบบ one-off คำสั่งทีละขั้น รวมวิธีที่ไม่เขียนรหัสผ่านลงประวัติคำสั่ง อยู่ในหัวข้อ **Seed the first admin** ของ README จากนั้นเพิ่ม portal:
-
-```bash
-aws ecs update-service --region <AWS_REGION> --cluster <EcsClusterName> --service <PortalServiceName> --desired-count 1
-aws ecs wait services-stable --region <AWS_REGION> --cluster <EcsClusterName> --services <PortalServiceName>
-```
-
-**จุดตรวจสอบ:** `curl` ได้การตอบสนองที่สุขภาพดีจาก API, seed task จบการทำงานสำเร็จ และ Portal เปิดได้ที่ `https://<AlbDnsName>` เมื่อกำหนดใบรับรอง ACM ไว้
-
-## C2.7 ดาวน์โหลด ติดตั้ง และจับคู่ Windows Agent
-
-1. เปิด `https://<AlbDnsName>` จาก Windows client ที่ IP อยู่ใน `AllowedWebCidr` และเข้าสู่ระบบด้วยบัญชีผู้ใช้ของบทบาทนั้น ทำ TOTP ให้เสร็จ ต้องตั้งใบรับรอง ACM สำหรับ origin นี้ก่อนจับคู่ Agent จากระยะไกล เพราะ Chromium PNA อาจบล็อกการเรียก loopback Agent จาก origin HTTP
-2. จาก **Help** ดาวน์โหลด Windows Agent installer ผ่าน `/downloads/<ชื่อไฟล์>.exe` หรือคลิก **Download MANGO Agent Installer** ติดตั้ง `.exe` ให้เสร็จ
-3. กลับไปที่ **VPN Connect** แล้วคลิก **Pair Agent (One Click)** (ภาษาไทย **จับคู่ Agent อัตโนมัติ**) จากนั้นคลิก **Connect VPN** Agent จะรับ connect ticket แบบใช้ครั้งเดียวผ่าน Portal
-4. บน gateway ให้ยืนยันว่ามี peer ปรากฏ:
-
-   ```bash
-   sudo docker exec mango-vpn-daemon wg show
-   sudo docker exec mango-vpn-daemon nft list table inet mango_vpn
-   ```
-
-Gateway จะแสดง peer และ allowed IP ของมัน อุโมงค์จริงจะมีก็ต่อเมื่อ agent ทำงานบนแล็ปท็อปและ WireGuard handshake สำเร็จ
-
-## C2.8 ค่าใช้จ่ายและการล้างข้อมูล
-
-Stack มีค่าใช้จ่ายจาก NAT gateway, ALB, อินสแตนซ์ gateway กับ Elastic IP, RDS, ECS tasks, พื้นที่ ECR และ Secrets Manager ตรวจสอบราคาปัจจุบันใน AWS Pricing Calculator
-
-หากต้องการรื้อ stack ให้ทำตาม [Cleanup and Stack Deletion](../../en/deploy/aws-managed.md#cleanup-and-stack-deletion) ใน README ลำดับสำคัญ: ปรับ services เป็นศูนย์ ลบ image ใน ECR (เทมเพลตไม่ได้ตั้ง `EmptyOnDelete`) แล้วจึงลบ stack RDS จะเก็บ snapshot สุดท้ายไว้
+หากต้องการให้เป้าหมายเห็น IP ต้นทาง WireGuard จริง (`10.13.13.x`) โดยไม่ผ่าน NAT ให้ปิด **Source/Destination Check** บน EC2 gateway และเพิ่ม return route `10.13.13.0/24` ชี้ไปยัง gateway ENI ใน VPC Route Table

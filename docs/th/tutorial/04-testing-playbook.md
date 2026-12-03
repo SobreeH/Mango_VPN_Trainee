@@ -210,8 +210,7 @@ Audit Logs ถูกเลือกไว้เป็นค่าเริ่ม
 | Track | รันที่ไหน | คำสั่ง |
 |---|---|---|
 | B — Track B (`Mango-VPN-TrackB`) | บน `cloud-ec2-server` ผ่าน SSH | `ssh -i deploy/gns3/.local/lab_ed25519 lab@203.0.113.10` แล้วรัน `docker exec mango-gns3-vpn-gateway wg show` และ `docker exec mango-gns3-vpn-gateway nft list table inet mango_vpn` |
-| C1 (VM เครื่องเดียว) | บน Cloud VM ในไดเรกทอรีของ repository | `docker compose -f deploy/cloud-vm/docker-compose.cloud.yml exec vpn-gateway wg show` และ `docker compose -f deploy/cloud-vm/docker-compose.cloud.yml exec vpn-gateway nft list table inet mango_vpn` |
-| C2 (AWS แบบ Managed) | บนอินสแตนซ์ EC2 ของ WireGuard gateway (`aws ssm start-session`) | `sudo docker exec mango-vpn-daemon wg show` และ `sudo docker exec mango-vpn-daemon nft list table inet mango_vpn` |
+| Track C (Cloud VM) | บน Cloud VM ในไดเรกทอรีของ repository | `docker compose -f deploy/cloud-vm/docker-compose.cloud.yml exec vpn-gateway wg show` และ `docker compose -f deploy/cloud-vm/docker-compose.cloud.yml exec vpn-gateway nft list table inet mango_vpn` |
 
 คำสั่งในตารางนี้เป็นชุดที่คู่มือ Track B และ C ใช้ คำสั่ง `docker exec` ของ Track A ไม่เกี่ยวข้องที่นี่
 

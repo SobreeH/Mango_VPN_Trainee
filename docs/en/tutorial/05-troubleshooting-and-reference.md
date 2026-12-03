@@ -28,12 +28,11 @@ Use this chapter when a step in any track does not behave as its **What you shou
 | `wg-quick up failed` or `wg-quick: command not found` (Linux) | `wireguard-tools` is not installed, or the agent is not running as root. | Install `wireguard-tools`, `iproute2`, and `nftables` (see [chapter 00](00-overview-and-setup.md#31-install-the-tools-for-your-track)). Run the agent with `sudo -E go run .`. If `sudo` reports `go: command not found`, use the full path to Go (`sudo -E "$(command -v go)" run .`), because `sudo` may reset `PATH`. |
 | `wg-quick` reports `resolvconf: command not found` (Linux) | The generated config includes a `DNS =` line, and `wg-quick` needs a DNS manager to apply it. | Install a DNS manager such as `openresolv` (`sudo apt install -y openresolv`), or use `systemd-resolved`, then retry. |
 | `mango0` or `wg show mango0` shows no interface or no handshake (Track B) | The real agent may not be elevated, the WireGuard tool may be missing, or the gateway public key or endpoint may be wrong. | **Windows:** confirm the tray shows `Connected`, the `MangoVpnAgent` service is running, and WireGuard for Windows is installed. Check that the gateway's public key and endpoint match the server (`WG_SERVER_PUBLIC_KEY`, `WG_SERVER_ENDPOINT`). **Linux developers:** run the Go agent with `sudo -E`, check `sudo wg show mango0`, and confirm UDP `51820` is reachable. |
-| Portal on a remote `http://` address cannot reach the agent | Browser Private Network Access blocks a non-local page from calling `127.0.0.1:47821`. | Use `http://localhost:3000` for local work, trust Caddy's internal CA for `https://vpn.mango.lab` in [chapter 02](02-track-b-gns3-mock-cloud.md), or serve Track C over HTTPS (`<IP>.sslip.io` / custom domain / ACM / SSH tunnel) per [chapter 03](03-track-c-cloud-deployment.md). |
+| Portal on a remote `http://` address cannot reach the agent | Browser Private Network Access blocks a non-local page from calling `127.0.0.1:47821`. | Use `http://localhost:3000` for local work, trust Caddy's internal CA for `https://vpn.mango.lab` in [chapter 02](02-track-b-gns3-mock-cloud.md), or serve Track C over HTTPS (`<IP>.sslip.io` / custom domain / SSH tunnel) per [chapter 03](03-track-c-cloud-deployment.md). |
 | Clients reach zone targets before connecting (Track B) | An ISP router has an extra route or a missing forward filter, or the lab was started from an old project. | Open the `isp-a-router` or `isp-b-router` console in GNS3 and log in as `admin`. The password is `mikrotik_admin_password` in `deploy/gns3/.local/lab-secrets.json`. Run `/ip route print`. It should show only the connected routes and the default route `0.0.0.0/0` via `203.0.113.1`, with no `10.13.13.0/24`, `10.99.0.0/24`, `10.20.0.0/16`, or `10.30.0.0/24`. Run `/ip firewall filter print` to confirm the forward drops for `10.0.0.0/8` and `172.16.0.0/12` on the WAN, and `/ip dns static print` for the lab names. If anything differs, re-apply with `python3 deploy/gns3/provision-gns3-lab.py --configure-routers`. If the project is stale, use `--recreate`. |
 | GNS3 targets time out even after WireGuard connects (Track B) | Missing return route on `vpc-router`, or a firewall rule dropped the flow. | On `vpc-router`, run `/ip route print` in its RouterOS console. It must show `10.13.13.0/24` via `172.28.0.2`. `vpc-router` has no firewall rules. If the routes or rules differ, re-apply with `python3 deploy/gns3/provision-gns3-lab.py --configure-routers`. Then inspect `nft list table inet mango_vpn` in the gateway container (`mango-gns3-vpn-gateway`). Run `./deploy/gns3/sync-lab.sh` again if the gateway config is stale. |
 | `host-pseudo-isp.sh up` fails, or `ip -br link show virbr-gns3` finds no bridge (Track B) | The `virbr-gns3` bridge does not exist yet. The lab needs it, and `host-pseudo-isp.sh` does not create it. | Create the isolated libvirt network from [Part 0.2](02-track-b-gns3-mock-cloud.md#02-create-the-persistent-virbr-gns3-host-bridge) (`gns3-lab`, bridge `virbr-gns3`), then run `sudo virsh net-start gns3-lab` and retry `sudo ./deploy/gns3/host-pseudo-isp.sh up`. |
-| Caddy fails Let's Encrypt issuance on `sslip.io` or custom domain (Track C1) | Port `80` or `443` is blocked in the cloud Security Group, or DNS points to the wrong IP. | Allow inbound TCP `80` and `443` in the VM Security Group, confirm `MANGO_DOMAIN` resolves to the VM's public IP, or use the SSH tunnel + `:80` fallback in `deploy/cloud-vm/Caddyfile`. |
-| Managed AWS API tasks fail to start or gateway drops forwarded traffic (Track C2) | `TotpEncryptionSecret` still holds the placeholder, `ApiDesiredCount` was set to `1` before ECR images were pushed, or `SourceDestCheck` is enabled. | Populate `TotpEncryptionSecret` (`openssl rand -hex 32`) and `WireGuardKeySecret` first, push all 3 ECR images, then update `ApiDesiredCount=1` & `PortalDesiredCount=1`. Keep `SourceDestCheck: false` on `WireGuardGatewayInstance` and `VpnReturnRoute` (`10.13.13.0/24`) in `PrivateRouteTable`. |
+| Caddy fails Let's Encrypt issuance on `sslip.io` or custom domain (Track C) | Port `80` or `443` is blocked in the cloud Security Group, or DNS points to the wrong IP. | Allow inbound TCP `80` and `443` in the VM Security Group, confirm `MANGO_DOMAIN` resolves to the VM's public IP, or use the SSH tunnel + `:80` fallback in `deploy/cloud-vm/Caddyfile`. |
 | Agent shows `Agent Unreachable` | No agent process is listening on the loopback port. | **Track A:** start `npm run mock:agent`. **Windows PC:** open the tray and click **Start Agent Service** (approve the UAC prompt). Stop any other process using that port: `lsof -i :47821` on Linux, `netstat -ano \| findstr 47821` on Windows. |
 | Tray shows `MANGO VPN Agent - Service Stopped` or `Status: Service not running` | The `MangoVpnAgent` service is stopped. | Click **Start Agent Service** in the tray menu and approve the UAC prompt. If the service fails to start, run the installer again. It upgrades in place. |
 | API fails at startup with a required-variable error | `.env` is missing, or a required secret is invalid. | Check that `DATABASE_URL`, `JWT_SECRET`, `REFRESH_SECRET`, and `DAEMON_SHARED_SECRET` are set. The three secrets must each be at least 32 characters. `TOTP_ENCRYPTION_KEY` must be exactly 64 hexadecimal characters. |
@@ -145,7 +144,7 @@ Track B is one GNS3 project, `Mango-VPN-TrackB`. Click **Disconnect** in the por
 
 The full lab reference is in the [GNS3 Deployment Reference](../deploy/gns3.md).
 
-### Track C1 (single cloud VM)
+### Track C (cloud VM)
 
 From the repository root on the VM, stop and remove the containers while keeping the database volume:
 
@@ -156,18 +155,6 @@ docker compose -f deploy/cloud-vm/docker-compose.cloud.yml --env-file .env.cloud
 Add `-f deploy/cloud-vm/docker-compose.cloud-targets.yml` if you started that overlay. Do not add `-v` unless you deliberately want to destroy the PostgreSQL volume.
 
 **What you should see:** Compose reports the containers stopped and removed. The named PostgreSQL volume remains.
-
-### Track C2 (managed AWS stack)
-
-Follow [Cleanup and Stack Deletion](../deploy/aws-managed.md#cleanup-and-stack-deletion) in `deploy/aws-managed/README.md`. In short:
-
-1. Scale the API and portal services to `0`.
-2. Delete the images in the `api`, `portal`, and `vpn-daemon` ECR repositories. The template does not set `EmptyOnDelete`, so CloudFormation cannot delete a repository that still holds images.
-3. Delete the stack with `aws cloudformation delete-stack --stack-name mango-vpn-prod`, then wait for `stack-delete-complete`.
-
-RDS uses `DeletionPolicy: Snapshot`, so CloudFormation keeps a final snapshot. Delete that snapshot yourself if you no longer need it.
-
-**What you should see:** The stack reaches `DELETE_COMPLETE`. A final RDS snapshot remains until you delete it.
 
 ### Appendix: local Docker smoke test
 
