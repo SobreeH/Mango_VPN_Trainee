@@ -21,7 +21,7 @@
 
 ## 2. ขอบเขตโปรเจกต์ที่แท้จริงและสถาปัตยกรรมระบบ (Single Source of Truth)
 
-MANGO VPN คือระบบ **Zero-Trust Role-Based WireGuard Remote Access & Policy Management System** (ระบบจัดการสิทธิ์และนโยบายการเชื่อมต่อ WireGuard ระยะไกลตามบทบาทบนแนวคิด Zero-Trust)
+MANGO VPN คือระบบ **WireGuard-first, Zero-Trust Role-Based Remote Access & Policy Management System** ที่รองรับผู้ให้บริการ VPN แบบเสียบปลั๊กได้ (pluggable) ได้แก่ `WIREGUARD`, `FORTINET` และ `CISCO` (ระบบจัดการสิทธิ์และนโยบายการเข้าถึงระยะไกลตามบทบาทบนแนวคิด Zero-Trust โดยเน้น WireGuard เป็นหลัก)
 
 ### แผนผังองค์ประกอบและสถาปัตยกรรมหลัก
 
@@ -30,21 +30,21 @@ MANGO VPN คือระบบ **Zero-Trust Role-Based WireGuard Remote Access 
 | [`packages/shared/`](../../packages/shared) (`@mango/shared`) | ร่วมกัน (ทั้งสองฝ่าย) | TypeScript | แหล่งอ้างอิงความจริงแห่งเดียว (Single Source of Truth) สำหรับ API Contracts, DTOs และ Enums ทั้งหมด ([`contracts.ts`](../../packages/shared/src/contracts.ts)) |
 | [`Sobree/api/`](../../Sobree/api) (`@mango/api`) | Sobree ⚡ | Node.js, Fastify, Prisma, PostgreSQL 16 | Control Plane API (พอร์ต `:4000`), Prisma/PostgreSQL schema, ระบบ Auth ด้วยรหัสผ่าน + TOTP MFA, หมุนเวียน JWT Session, ตั๋วเชื่อมต่อแบบใช้ครั้งเดียว (Connect Ticket), VPN IPAM แจก IP (`10.13.13.0/24`), นำ `@mango/rain-admin` มา Mount ไว้ใต้ `/api` |
 | [`Rain/admin/`](../../Rain/admin) (`@mango/rain-admin`) | Rain 🌧️ | TypeScript, Fastify plugin, Prisma | Endpoints จัดการ CRUD ฝั่งแอดมิน (`/api/users`, `/api/devices`, `/api/sessions`, `/api/policies`, `/api/audit-logs`, `/api/agent-versions`) และตัว Seeder ข้อมูลลงฐานข้อมูล ([`seed.ts`](../../Rain/admin/src/seed.ts)) |
-| [`Rain/portal/`](../../Rain/portal) (`@mango/portal`) | Rain 🌧️ | React 18, Vite, Tailwind CSS, TanStack Query, Zod | หน้าเว็บ Dark-mode Web Portal (พอร์ต `:3000` / `:3001` / `:3002` ผ่าน `npm run dev:portal:all`): หน้า Login พร้อม MFA, แดชบอร์ดตามบทบาทผู้ใช้ (`ADMIN`, `STAFF`, `CUSTOMER`), UI สั่งต่อ VPN, คอนโซลจัดการสำหรับแอดมิน |
-| [`Sobree/agent-windows/`](../../Sobree/agent-windows) | Sobree ⚡ | Go (`golang.org/x/sys/windows/svc`, คอนโซลบน Linux) | Agent ข้ามแพลตฟอร์ม: Windows Service ผ่าน `wireguard.exe` (`windows-x64`) หรือ Linux console ผ่าน `wg-quick` (`linux-x64`); ดักฟังที่ `127.0.0.1:47821` รองรับ Chromium Private Network Access (PNA), สร้างกุญแจ Curve25519 ในแรม, และสั่งเปิดใช้งานอุโมงค์ WireGuard |
-| [`Sobree/vpn-daemon/`](../../Sobree/vpn-daemon) | Sobree ⚡ | Go (Linux daemon) | รันบน Linux ทำหน้าที่จัดการ WireGuard (`wg set`) และคุมนโยบายสิทธิ์เครือข่ายด้วย `nftables` ตาม Role, มี HTTP API ที่ยืนยันตัวตนด้วย Bearer บนพอร์ต `:50051` |
+| [`Rain/portal/`](../../Rain/portal) (`@mango/portal`) | Rain 🌧️ | React 18, Vite, Tailwind CSS, TanStack Query, Zod | หน้าเว็บ Dark-mode Web Portal (พอร์ต `:3000` / `:3001` / `:3002` ผ่าน `npm run dev:portal:all`): หน้า Login พร้อม MFA, แดชบอร์ดตามบทบาทผู้ใช้ (`ADMIN`, `STAFF`, `CUSTOMER`), UI สั่งต่อ VPN, คอนโซลจัดการสำหรับแอดมิน และแท็บสถิติแบบเรียลไทม์ของแอดมิน (**ภาพรวม & สถิติ**) |
+| [`Sobree/agent-windows/`](../../Sobree/agent-windows) | Sobree ⚡ | Go (`golang.org/x/sys/windows/svc`, คอนโซลบน Linux) | Agent ข้ามแพลตฟอร์ม: มีทะเบียน `TunnelRunner` แบบเสียบปลั๊กได้สำหรับ `WIREGUARD` (`wireguard.exe` / `wg-quick`), `FORTINET` และ `CISCO` (`openconnect`); รันเป็น Windows Service บน Windows หรือ console บน Linux; ดักฟังที่ `127.0.0.1:47821` รองรับ Chromium Private Network Access (PNA) |
+| [`Sobree/vpn-daemon/`](../../Sobree/vpn-daemon) | Sobree ⚡ | Go (Linux daemon) | HTTP API ที่ยืนยันตัวตนด้วย Bearer สำหรับบังคับใช้หลายผู้ให้บริการบนพอร์ต `:50051` กระจายงานไปยัง Gateway ผ่าน map `ProviderDriver`; สำหรับ WireGuard ใช้ `wg set` และคุมนโยบายสิทธิ์เครือข่ายด้วย `nftables` ตาม Role |
 | [`scripts/mock-agent.js`](../../scripts/mock-agent.js) | ร่วมกัน (เครื่องมือ Dev) | Node.js | สคริปต์จำลอง Agent บน Loopback (`127.0.0.1:47821`) เลียนแบบ `Sobree/agent-windows` เพื่อให้ทดสอบ Frontend ได้โดยไม่ต้องรัน Windows Service หรือมีเคอร์เนล WireGuard จริง; อนุญาต `localhost:3000-3002` สำหรับ `npm run dev:portal:all` |
 | [`scripts/mock-daemon.js`](../../scripts/mock-daemon.js) | ร่วมกัน (เครื่องมือ Dev) | Node.js | สคริปต์จำลอง Daemon สำหรับ Dev แบบ Loopback (`127.0.0.1:50051`) เลียนแบบ `Sobree/vpn-daemon` โดยไม่บังคับใช้ WireGuard / nftables |
 
 ### ขอบเขตสิ่งที่อยู่ในระบบ (In-Scope) เทียบกับ นอกระบบ (Out-of-Scope)
 - **อยู่ในขอบเขต (IN-SCOPE)**:
-  - วงจรการเชื่อมต่อเวอร์ชัน 2: ล็อกอินด้วยรหัสผ่าน -> ลงทะเบียน/ยืนยันรหัส TOTP MFA -> เซสชัน JWT แบบหมุนเวียน Access + Refresh -> รับตั๋วเชื่อมต่อแบบใช้ครั้งเดียว (Connect Ticket) -> ส่งต่อตั๋วให้ Agent ทาง Loopback (`127.0.0.1:47821`, พร้อม Origin allowlist + PNA) บน Windows (`wireguard.exe`) หรือ Linux (`wg-quick`); Agent ตรวจจับแพลตฟอร์ม `windows-x64` / `linux-x64` อัตโนมัติ -> API ตรวจสอบ แจก IPAM และลงทะเบียน Peer กับนโยบาย `nftables` บน Linux Daemon -> แอดมินสามารถจัดการ CRUD และสั่งเพิกถอนสิทธิ์ได้ทันที (Real-time Revocation) *ไม่มีการส่งรหัส OTP ทาง SMS หรือพิมพ์ออกมาทาง stdout*
+  - วงจรการเชื่อมต่อเวอร์ชัน 2: ล็อกอินด้วยรหัสผ่าน -> ลงทะเบียน/ยืนยันรหัส TOTP MFA -> เซสชัน JWT แบบหมุนเวียน Access + Refresh -> รับตั๋วเชื่อมต่อแบบใช้ครั้งเดียว (Connect Ticket) -> ส่งต่อตั๋วให้ Agent ทาง Loopback (`127.0.0.1:47821`, พร้อม Origin allowlist + PNA) -> เปิดใช้งานอุโมงค์ตามผู้ให้บริการผ่าน `TunnelRunner` (`WIREGUARD`, `FORTINET` หรือ `CISCO`) พร้อมบังคับใช้นโยบายผ่าน `VpnGateway` / `ProviderDriver` -> แอดมินสามารถจัดการ CRUD และสั่งเพิกถอนสิทธิ์ได้ทันที (Real-time Revocation) *ไม่มีการส่งรหัส OTP ทาง SMS หรือพิมพ์ออกมาทาง stdout*
   - การควบคุมการเข้าถึงตามบทบาท (Role-Based Access Control: `ADMIN`, `STAFF`, `CUSTOMER`) บังคับใช้ทั้งระดับ API/Daemon และสะท้อนบนหน้าเว็บอย่างถูกต้อง
   - การจัดการสำหรับแอดมิน: จัดการ Users, Devices (รวมถึงการเพิกถอน Revoke), Zero-Trust Policies (`ALLOW`/`DENY`), เซสชันที่เปิดใช้งานอยู่/ประวัติการเชื่อมต่อ (รวมถึงการสั่งเตะ Disconnect), Audit Logs และ Agent Versions
   - การปรับปรุงคุณภาพและความปลอดภัยที่ถูกบันทึกไว้ใน GitHub Issues
 - **อยู่นอกขอบเขต (ห้ามคิดค้นขึ้นมาเองโดยไม่ได้รับความเห็นชอบจากผู้พัฒนา)**:
   - ระบบชำระเงิน, บิลลิ่ง, ระบบสมัครสมาชิก หรือหน้าสมัครสมาชิกสาธารณะ (ระบบนี้เป็นระบบ Zero-Trust ภายในองค์กรที่แอดมินเป็นผู้สร้างผู้ใช้งาน)
-  - ระบบ Mesh Routing ข้ามภูมิภาค หรือการคิดค้นโปรโตคอลการเข้ารหัสเอง นอกเหนือจาก WireGuard Curve25519 + JWT
+  - ระบบ Mesh Routing ข้ามภูมิภาค หรือการคิดค้นโปรโตคอลการเข้ารหัสเอง นอกเหนือจากผู้ให้บริการที่รองรับและ Control Plane ที่ใช้ JWT
   - การให้ดาวน์โหลดไฟล์คอนฟิก `.conf` ลงเครื่อง (หัวใจหลักของ MANGO VPN คือการเลิกใช้ไฟล์ `.conf` แบบแมนนวล โดยใช้ Windows Agent ในเครื่องแทน)
   - หน้า UI ที่ไม่ได้ร้องขอ, การเพิ่มฐานข้อมูลอื่น หรือการเปลี่ยนไลบรารีจัดการ State นอกเหนือจากที่มีอยู่
 

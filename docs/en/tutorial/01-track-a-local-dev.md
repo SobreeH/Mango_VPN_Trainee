@@ -111,7 +111,7 @@ npm run mock:daemon
 npm run mock:agent
 ```
 
-**What you should see:** A startup box headed `MANGO VPN - Local Windows Agent Simulator (v2)`, with address `http://127.0.0.1:47821`, its version (`2.0.0` by default), and its platform. Leave this terminal running. The portal pairs with the mock through **Pair Agent (One Click)**, so you do not copy a token. The mock still prints a `PairingToken:` line for the advanced token form. The banner name is historical.
+**What you should see:** A startup box headed `MANGO VPN - Local Endpoint Agent Simulator (v2)`, with address `http://127.0.0.1:47821`, its version (`2.0.0` by default), and its platform. Leave this terminal running. The portal pairs with the mock through **Pair Agent (One Click)**, so you do not copy a token. The mock still prints a `PairingToken:` line for the advanced token form.
 
 **Terminal 4: Control Plane API**
 
@@ -144,7 +144,7 @@ The mock does not install anything. It only shows the prompt and the rejection. 
 
 ### Shortcut: `npm run dev:demo`
 
-`npm run dev:demo` starts the mock agent and three role-specific portals: Admin on `:3000`, Staff on `:3001` (`somchai_staff`), and Customer on `:3002` (`wansob_test`). `npm run dev:portal:all` starts the same three portals without the agent. Neither command starts the API or the gateway daemon. Run `npm run db:start`, `npm run mock:daemon`, and `npm run dev:api` alongside them.
+`npm run dev:demo` starts the mock agent and three role-specific portals: Admin on `:3000`, Staff on `:3001` (`staff01`), and Customer on `:3002` (`customer01`). Create `staff01` and `customer01` in the Admin UI as described in Chapter 04, Mission 3; `npm run db:seed` seeds the `ADMIN` account only. `npm run dev:portal:all` starts the same three portals without the agent. Neither command starts the API or the gateway daemon. Run `npm run db:start`, `npm run mock:daemon`, and `npm run dev:api` alongside them.
 
 ---
 

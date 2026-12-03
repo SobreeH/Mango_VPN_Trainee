@@ -2,9 +2,9 @@
 
 > 🌐 **Language / ภาษา**: **English** | [🇹🇭 ภาษาไทย](../th/README.md)
 
-> A Zero-Trust Role-Based WireGuard Remote Access & Policy Management System.
+> A WireGuard-first, Zero-Trust Role-Based Remote Access & Policy Management System with pluggable `WIREGUARD`, `FORTINET`, and `CISCO` provider support.
 
-MANGO VPN removes manual `.conf` file handling for corporate VPN users. Users sign in to a web portal with a password and an authenticator-app (TOTP) code. The control plane API issues a one-time connect ticket, and a local client agent (`Sobree/agent-windows`) generates a Curve25519 keypair in memory, registers it with the API, and brings up the WireGuard tunnel (`wireguard.exe` on Windows, `wg-quick` on Linux). The packaged end-user installer (`mango-agent-setup-<version>.exe`) is Windows-only (Windows-first); Linux support is for developers running the Go agent from source for development/testing, and no end-user Linux installer package is distributed. A Linux gateway daemon programs WireGuard peers and role-based `nftables` policies. Admins manage users, devices, sessions, policies, audit logs, and agent versions from the portal.
+MANGO VPN removes manual `.conf` file handling for corporate VPN users. Users sign in to a web portal with a password and an authenticator-app (TOTP) code. The control plane API issues a one-time connect ticket, and the local client agent (`Sobree/agent-windows`) uses a pluggable `TunnelRunner` registry for `WIREGUARD`, `FORTINET`, and `CISCO` providers. WireGuard uses `wireguard.exe` on Windows or `wg-quick` on Linux; Fortinet and Cisco use `openconnect`. The packaged end-user installer (`mango-agent-setup-<version>.exe`) is Windows-only (Windows-first); Linux support is for developers running the Go agent from source for development/testing, and no end-user Linux installer package is distributed. The control plane models gateways with `VpnGateway`, and the Linux gateway daemon dispatches enforcement through a `ProviderDriver` map; the WireGuard driver programs peers and role-based `nftables` policies. Admins manage users, devices, sessions, policies, audit logs, and agent versions, and use the live Admin **Analytics** tab (PR #65).
 
 ---
 
@@ -43,7 +43,7 @@ Mango_VPN_Trainee/
 │   │   ├── src/App.tsx                # Login -> TOTP step -> role-based dashboard
 │   │   ├── src/api/auth.ts            # Login, verify-otp, refresh, logout calls
 │   │   ├── src/api/agent.ts           # Client agent loopback client (/health, /status, /connect, /disconnect)
-│   │   ├── src/components/            # AgentStatusCard, NetworkTopology, Toast, ConfirmModal, and admin tabs (users, devices, sessions, policies, gateways, audit logs, agent versions)
+│   │   ├── src/components/            # AgentStatusCard, NetworkTopology, Toast, ConfirmModal, and admin tabs (users, devices, sessions, policies, gateways, audit logs, agent versions, live Analytics)
 │   │   ├── src/lib/env.ts             # API and agent base URL resolution
 │   │   ├── public/env-config.js       # Dev placeholder for window.__MANGO_ENV__
 │   │   ├── nginx.conf                 # Nginx SPA + /env-config.js no-store config (:3000)
@@ -103,7 +103,7 @@ Mango_VPN_Trainee/
 ├── docs/en/deploy/                      # English deployment guides and assets (gns3.md)
 ├── docs/th/                             # Thai README, deploy/ (GNS3), AGENTS guide, and tutorial handbook
 ├── deploy/                           # Track B and C assets: gns3/, cloud-vm/
-├── .github/                           # CI workflow (ci.yml) and CODEOWNERS
+├── .github/                           # CI workflows (ci.yml, build-agent-packages.yml) and CODEOWNERS
 ├── docker-compose.yml                 # postgres, vpn-gateway, api, portal
 ├── docker-compose.test-targets.yml     # Optional Track B overlay: VPN target sites, target-routes, localhost role harness (see docs/en/tutorial/06-appendix-local-docker-smoke-test.md)
 ├── test-targets/                         # Static target sites (sites/), role harness (harness/), nginx templates (nginx/)
@@ -125,8 +125,8 @@ Mango_VPN_Trainee/
 | **Admin CRUD** | `Rain/admin` (`/api/users`, `/api/devices`, `/api/sessions`, `/api/policies`, `/api/agent-versions`, `/api/audit-logs`) | Mounts the plugin in `Sobree/api/src/app.ts` |
 | **Database seeding** | `Rain/admin/src/seed.ts` | Prisma schema and migrations |
 | **Backend core** | Consumes auth and VPN endpoints | `Sobree/api` (password + TOTP auth, refresh rotation, connect tickets, IPAM) |
-| **Client agent** (`Sobree/agent-windows`) | Uses `scripts/mock-agent.js` for UI testing | `Sobree/agent-windows` (Go: Windows Service on Windows, or console on Linux with `wg-quick`) |
-| **VPN gateway** | Optional: `npm run mock:daemon` (`scripts/mock-daemon.js`) for local UI, policy, and connect testing without Docker or `wg`/`nftables` enforcement | `Sobree/vpn-daemon` (Linux `wg` + `nftables`, run natively on Linux or in the Docker `vpn-gateway` container on Windows/Linux) |
+| **Client agent** (`Sobree/agent-windows`) | Uses `scripts/mock-agent.js` for UI testing | `Sobree/agent-windows` (Go: pluggable `TunnelRunner` for `WIREGUARD`, `FORTINET`, and `CISCO`; Windows Service on Windows, or console on Linux) |
+| **VPN gateway** | Optional: `npm run mock:daemon` (`scripts/mock-daemon.js`) for local UI, policy, and connect testing without Docker or enforcement | `Sobree/vpn-daemon` (Linux provider-driver enforcement; WireGuard uses `wg` + `nftables`, run natively on Linux or in the Docker `vpn-gateway` container on Windows/Linux) |
 | **Shared contracts** | Consumes `@mango/shared` | Defines `@mango/shared` |
 
 ---
@@ -170,7 +170,7 @@ npm run dev:portal:customer            # Customer UI on :3002
 - **Docker is not required** for this workflow. `npm run mock:daemon` avoids `502 Bad Gateway` on connect, policy, and revocation calls without Docker, but it does not program WireGuard or `nftables`. Use Docker Compose only for the full stack (Sobree / Track B and C).
 - **Multi-role portal dev**: `npm run dev:portal:all` (`scripts/start-all-portals.mjs`) starts the Admin portal on `:3000`, the Staff portal on `:3001`, and the Customer portal on `:3002` at the same time with color-coded prefixed logs. `npm run dev:portal:admin`, `npm run dev:portal:staff`, and `npm run dev:portal:customer` start a single role on its port. `npm run dev:portal` keeps the default Admin `:3000`.
 - **Portal UI**: Vite is configured in `Rain/portal/vite.config.ts` to run on `http://localhost:3000`, matching `CORS_ORIGIN` and `AGENT_ALLOWED_ORIGINS`. In dev, `Sobree/api` allows `http://localhost:3000`–`http://localhost:3002` (and the `127.0.0.1` equivalents) so the Staff and Customer portals can call the API without extra CORS configuration.
-- **Single-link & per-user isolation**: You can test all roles (`ADMIN`, `STAFF`, `CUSTOMER`) on the single `http://localhost:3000` portal—the portal sends `X-Mango-Dev-User`, and `scripts/mock-agent.js` isolates agent session state and device fingerprints per username (`mock-<hash>-<username>`). When using `dev:portal:all` without a user hint, it falls back to `-<port>`.
+- **Single-link & per-user isolation**: You can test all roles (`ADMIN`, `STAFF`, `CUSTOMER`) on the single `http://localhost:3000` portal. The portal sends `X-Mango-Dev-User` only when the agent reports `supportsDevUserHint: true` (the mock supports it); `scripts/mock-agent.js` then isolates agent session state and device fingerprints per username (`mock-<hash>-<username>`). Without a supported user hint, it falls back to `-<port>`.
 - **Root `.env` auto-loading**: `npm run dev:api` and `npm run db:seed` automatically load `.env` from the monorepo root when present (without overriding shell environment variables).
 - **Agent pairing**: **Pair Agent (One Click)** is the portal's primary method. The mock agent's `PairingToken` is for the collapsed **Advanced: Enter pairing token manually** form.
 - **Admin CRUD**: Edit the modules in `Rain/admin/src/` (`index.ts` mounts them).
@@ -293,7 +293,7 @@ The guardrail scanner is not an npm script. Run it with `node scripts/check-guar
 
 ## 8. Continuous Integration
 
-`.github/workflows/ci.yml` runs on pushes and pull requests to `main` and `feature/**`. It runs the guardrail scanner, `npm ci`, the environment readiness check (`npm run check:env`), `npm run db:generate`, `npm run build`, and `npm test`. The Linux job vets, tests, and builds `Sobree/agent-windows` on Linux and cross-compiles it for Windows (`GOOS=windows`). It also vets and tests `Sobree/vpn-daemon`. A separate `windows-latest` job runs the agent's tests natively on Windows. `.github/CODEOWNERS` routes changes under `Sobree/`, `packages/shared/`, `docker-compose.yml`, `.github/`, `AGENTS.md`, and `scripts/check-guardrails.mjs` to `@SobreeH` for review.
+`.github/workflows/ci.yml` runs on pushes and pull requests to `main` and `feature/**`. It runs the guardrail scanner, `npm ci || npm install`, the environment readiness check (`npm run check:env`), `npm run db:generate`, `npx prisma migrate deploy`, `npm run build`, and `npm test`. The Linux job vets, tests, and builds `Sobree/agent-windows` on Linux and cross-compiles it for Windows (`GOOS=windows`). It also vets and tests `Sobree/vpn-daemon`. A separate `windows-latest` job runs the agent's tests natively on Windows. `.github/CODEOWNERS` routes changes under `Sobree/`, `packages/shared/`, `docker-compose.yml`, `.github/`, `AGENTS.md`, and `scripts/check-guardrails.mjs` to `@SobreeH` for review.
 
 ---
 
@@ -514,11 +514,11 @@ unset SEED_ADMIN_PASSWORD
 - `mango-api` runs `prisma migrate deploy` automatically before starting `Sobree/api/dist/server.js`.
 - `mango-portal` runs `Rain/portal/docker-entrypoint.sh` at container startup to inject `VITE_API_URL` and `VITE_AGENT_URL` into `/usr/share/nginx/html/env-config.js` (`window.__MANGO_ENV__`).
 
-### 11.3 Remote Linux Gateway & Control Plane Deployment (AWS EC2 — Profile B)
+### 11.3 Single Cloud VM Deployment (Track C — Caddy, same origin)
 
-1. **Firewall / Security Group**: Allow **UDP `51820`** (WireGuard) and **HTTPS `443`** (reverse proxy / ALB terminating TLS and forwarding to Portal `:3000` and API `:4000`). Keep `vpn-gateway` (`:50051`) and `postgres` (`:5432`) private inside `mango-net`.
-2. **Production `.env`**: Set `NODE_ENV=production`, strong random secrets, generated `WG_PRIVATE_KEY` + `WG_SERVER_PUBLIC_KEY`, `WG_SERVER_ENDPOINT=<AWS_PUBLIC_IP_OR_DNS>:51820`, `CORS_ORIGIN=https://vpn.example.com`, and `VITE_API_URL=https://api.vpn.example.com`.
-3. **Deploy & seed**: Run `docker compose up -d --build` and run `npm run db:seed` for the initial `ADMIN` account.
+1. **Firewall / Security Group**: Allow inbound TCP `80` and `443` for Caddy's automatic HTTPS, plus UDP `51820` for WireGuard. Keep `vpn-gateway` (`:50051`) and `postgres` (`:5432`) private inside `mango-net`.
+2. **Production `.env.cloud`**: Follow [Track C](tutorial/03-track-c-cloud-deployment.md) and set `MANGO_DOMAIN`, strong secrets, generated WireGuard keys, `WG_SERVER_ENDPOINT=<PUBLIC_IP_OR_DNS>:51820`, and set both `CORS_ORIGIN` and `VITE_API_URL` to `https://<MANGO_DOMAIN>`. Caddy routes `/api` and `/health` to the API and other portal paths to the Portal on the same origin.
+3. **Deploy & seed**: From the repository root, run `docker compose -f deploy/cloud-vm/docker-compose.cloud.yml --env-file .env.cloud up -d --build`. The API container applies migrations at startup; run `npm run db:seed` for the initial `ADMIN` account.
 
 ### 11.4 Building, Registering & Rolling Out the Windows Service Agent (`Sobree/agent-windows`)
 

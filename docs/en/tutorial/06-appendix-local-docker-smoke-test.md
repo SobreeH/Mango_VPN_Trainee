@@ -149,7 +149,7 @@ This uses the same three static targets as Track B, but on one machine.
    ```
 
    **What you should see:** `Seeded 12 Track B VPN policies.` The seeder upserts
-   by role and name; it updates the Mission 3 rows named `Allow Internal Web`
+   by role and name; it updates existing policies named `Allow Internal Web`
    (STAFF) and `Block Admin Subnet` (CUSTOMER) instead of duplicating them, and
    sets `Allow Internal Web` to priority `101`.
 

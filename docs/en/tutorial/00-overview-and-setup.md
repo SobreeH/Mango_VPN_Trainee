@@ -366,7 +366,7 @@ Do not use `Get-Random` for secrets. Keep `DATABASE_URL`'s username, password, p
 | `JWT_SECRET`, `REFRESH_SECRET` | Sign API access and refresh sessions. Each must be at least 32 characters. |
 | `TOTP_ENCRYPTION_KEY` | Encrypts TOTP secret data. Must be exactly 64 hexadecimal characters. |
 | `DAEMON_SHARED_SECRET` | Shared API-to-gateway bearer credential. At least 32 characters, and it must match in both services. |
-| `NODE_ENV`, `PORT`, `API_PORT`, `CORS_ORIGIN` | API runtime, API port (default `4000`), and allowed portal origin (default `http://localhost:3000`). |
+| `NODE_ENV`, `PORT`, `API_PORT`, `CORS_ORIGIN` | `PORT` is the API process port (default `4000`); `API_PORT` is the Docker Compose host port mapped to the API container's port `4000` (default `4000`). In non-production, `CORS_ORIGIN` defaults to six local origins (`http://localhost` and `http://127.0.0.1` on ports `3000`–`3002`); any supplied origins are merged with those six defaults. |
 | `WG_INTERFACE`, `WG_LISTEN_PORT`, `WG_GATEWAY_CIDR`, `WG_DNS`, `WG_SERVER_ENDPOINT` | Gateway interface and network settings. Local defaults: `wg0`, UDP `51820`, `10.13.13.1/24`, DNS `1.1.1.1`, and endpoint `127.0.0.1:51820`. |
 | `WG_PRIVATE_KEY`, `WG_SERVER_PUBLIC_KEY` | The gateway's WireGuard keypair. Optional for Track A's mock exercise; required for a real tunnel in Tracks B and C. Keep the private key secret. |
 | `VITE_API_URL`, `VITE_AGENT_URL`, `PORTAL_PORT` | Portal API and agent addresses, and the Docker portal host port. Local defaults: API `http://localhost:4000`, agent `http://127.0.0.1:47821`, portal `3000`. |

@@ -21,7 +21,7 @@ MANGO VPN began with a strict folder wall (`Rain/` vs. `Sobree/`) to avoid Git m
 
 ## 2. True Project Scope & Architecture (Single Source of Truth)
 
-MANGO VPN is a **Zero-Trust Role-Based WireGuard Remote Access & Policy Management System**.
+MANGO VPN is a **WireGuard-first, Zero-Trust Role-Based Remote Access & Policy Management System** with pluggable `WIREGUARD`, `FORTINET`, and `CISCO` provider support.
 
 ### Core Architecture & Component Map
 
@@ -30,21 +30,21 @@ MANGO VPN is a **Zero-Trust Role-Based WireGuard Remote Access & Policy Manageme
 | [`packages/shared/`](packages/shared/) (`@mango/shared`) | Shared (Both) | TypeScript | Single source of truth for all API contracts, DTOs, and enums ([`contracts.ts`](packages/shared/src/contracts.ts)) |
 | [`Sobree/api/`](Sobree/api/) (`@mango/api`) | Sobree ⚡ | Node.js, Fastify, Prisma, PostgreSQL 16 | Control Plane API (`:4000`), Prisma/PostgreSQL schema, password + TOTP MFA auth, rotating JWT sessions, one-time connect tickets, VPN IPAM (`10.13.13.0/24`), mounts `@mango/rain-admin` under `/api` |
 | [`Rain/admin/`](Rain/admin/) (`@mango/rain-admin`) | Rain 🌧️ | TypeScript, Fastify plugin, Prisma | Admin CRUD endpoints (`/api/users`, `/api/devices`, `/api/sessions`, `/api/policies`, `/api/audit-logs`, `/api/agent-versions`) & DB seeder ([`seed.ts`](Rain/admin/src/seed.ts)) |
-| [`Rain/portal/`](Rain/portal/) (`@mango/portal`) | Rain 🌧️ | React 18, Vite, Tailwind CSS, TanStack Query, Zod | Dark-mode Web Portal (`:3000` / `:3001` / `:3002` via `npm run dev:portal:all`): MFA Login, Role-Based Dashboards (`ADMIN`, `STAFF`, `CUSTOMER`), VPN Connect UI, Admin Management Console |
-| [`Sobree/agent-windows/`](Sobree/agent-windows/) | Sobree ⚡ | Go (`golang.org/x/sys/windows/svc`, console on Linux) | Cross-platform Agent: Windows Service via `wireguard.exe` (`windows-x64`) or Linux console via `wg-quick` (`linux-x64`); listens on `127.0.0.1:47821` with Chromium Private Network Access (PNA), in-memory Curve25519 keygen, WireGuard tunnel activation |
-| [`Sobree/vpn-daemon/`](Sobree/vpn-daemon/) | Sobree ⚡ | Go (Linux daemon) | Linux WireGuard (`wg set`) & `nftables` role-policy enforcement daemon, bearer-authenticated HTTP API on `:50051` |
+| [`Rain/portal/`](Rain/portal/) (`@mango/portal`) | Rain 🌧️ | React 18, Vite, Tailwind CSS, TanStack Query, Zod | Dark-mode Web Portal (`:3000` / `:3001` / `:3002` via `npm run dev:portal:all`): MFA Login, Role-Based Dashboards (`ADMIN`, `STAFF`, `CUSTOMER`), VPN Connect UI, Admin Management Console, and live Admin Analytics tab |
+| [`Sobree/agent-windows/`](Sobree/agent-windows/) | Sobree ⚡ | Go (`golang.org/x/sys/windows/svc`, console on Linux) | Cross-platform Agent: pluggable `TunnelRunner` registry for `WIREGUARD` (`wireguard.exe` / `wg-quick`), `FORTINET`, and `CISCO` (`openconnect`); Windows Service on Windows or console on Linux; listens on `127.0.0.1:47821` with Chromium Private Network Access (PNA) |
+| [`Sobree/vpn-daemon/`](Sobree/vpn-daemon/) | Sobree ⚡ | Go (Linux daemon) | Bearer-authenticated multi-provider enforcement API on `:50051`, dispatching gateways through a `ProviderDriver` map; WireGuard uses `wg set` and `nftables` role-policy enforcement |
 | [`scripts/mock-agent.js`](scripts/mock-agent.js) | Shared (Dev Tool) | Node.js | Local loopback simulator (`127.0.0.1:47821`) mirroring `Sobree/agent-windows` for frontend testing without Windows Service / kernel WireGuard; allows `localhost:3000-3002` for `npm run dev:portal:all` |
 | [`scripts/mock-daemon.js`](scripts/mock-daemon.js) | Shared (Dev Tool) | Node.js | Dev-only loopback simulator (`127.0.0.1:50051`) mirroring `Sobree/vpn-daemon` without WireGuard / nftables enforcement |
 
 ### What Is In-Scope vs. Out-of-Scope
 - **IN-SCOPE**:
-  - The v2 connection lifecycle: password login -> TOTP MFA enrollment/verification -> rotating JWT access + refresh session -> one-time Connect Ticket -> Agent loopback connect (`127.0.0.1:47821`, Origin allowlist + PNA) on Windows (`wireguard.exe`) or Linux (`wg-quick`); agent auto-detects `windows-x64` / `linux-x64` platform -> API IPAM & authenticated daemon peer/`nftables` role-policy registration -> Admin CRUD and real-time revocation. No SMS or stdout OTP codes.
+  - The v2 connection lifecycle: password login -> TOTP MFA enrollment/verification -> rotating JWT access + refresh session -> one-time Connect Ticket -> Agent loopback connect (`127.0.0.1:47821`, Origin allowlist + PNA) -> provider-specific `TunnelRunner` activation (`WIREGUARD`, `FORTINET`, or `CISCO`) and `VpnGateway` / `ProviderDriver` enforcement -> Admin CRUD and real-time revocation. No SMS or stdout OTP codes.
   - Role-Based Access Control (`ADMIN`, `STAFF`, `CUSTOMER`) enforced both in the API/Daemon and reflected accurately in the Portal UI.
   - Admin management of Users, Devices (including revocation), Zero-Trust Policies (`ALLOW`/`DENY`), Active/Historical Sessions (including disconnect), Audit Logs, and Agent Versions.
   - Security & quality remediation tracked as GitHub Issues (see [Agent skills](#agent-skills)).
 - **OUT-OF-SCOPE (Do Not Invent Without Explicit User Approval)**:
   - Billing, payment gateways, subscription tiers, or public sign-up pages (this is an internal/corporate zero-trust system where Admins provision users).
-  - Multi-region mesh routing or custom cryptographic protocols outside WireGuard Curve25519 + JWT.
+  - Multi-region mesh routing or custom cryptographic protocols beyond the supported providers and JWT-based control plane.
   - Client-side `.conf` file downloads (MANGO VPN's core requirement is eliminating manual `.conf` files via the local Windows Agent).
   - Unrequested UI pages, extra databases, or alternative state-management libraries.
 

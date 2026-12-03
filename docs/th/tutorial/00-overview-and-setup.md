@@ -334,7 +334,7 @@ fi
 | `JWT_SECRET`, `REFRESH_SECRET` | ใช้ลงนามเซสชันสำหรับการเข้าถึง API และการรีเฟรช แต่ละค่าต้องมีอย่างน้อย 32 ตัวอักษร |
 | `TOTP_ENCRYPTION_KEY` | เข้ารหัสข้อมูลความลับของ TOTP ต้องเป็นเลขฐานสิบหก 64 ตัวพอดี |
 | `DAEMON_SHARED_SECRET` | โทเคน Bearer ที่ใช้ร่วมกันระหว่าง API และ Gateway ยาวอย่างน้อย 32 ตัวอักษร และต้องตรงกันในทั้งสองบริการ |
-| `NODE_ENV`, `PORT`, `API_PORT`, `CORS_ORIGIN` | สภาพแวดล้อมการทำงานของ API, พอร์ตของ API (ค่าเริ่มต้น `4000`) และ Origin ของพอร์ทัลที่อนุญาต (ค่าเริ่มต้น `http://localhost:3000`) |
+| `NODE_ENV`, `PORT`, `API_PORT`, `CORS_ORIGIN` | `NODE_ENV` กำหนดโหมดการทำงานของ API; `PORT` คือพอร์ตที่โปรเซส API ฟัง (ค่าเริ่มต้น `4000`); `API_PORT` คือพอร์ต Host ที่ Docker Compose แมปไปยังพอร์ตในคอนเทนเนอร์ API; `CORS_ORIGIN` คือ Origin ของพอร์ทัลที่อนุญาต (ค่าเริ่มต้น `http://localhost:3000`) โดยในโหมดที่ไม่ใช่ production ระบบจะอนุญาต Origin สำหรับพัฒนาในเครื่องให้อัตโนมัติ 6 ค่า ได้แก่ `localhost` และ `127.0.0.1` บนพอร์ต `3000`–`3002` |
 | `WG_INTERFACE`, `WG_LISTEN_PORT`, `WG_GATEWAY_CIDR`, `WG_DNS`, `WG_SERVER_ENDPOINT` | การตั้งค่าอินเทอร์เฟซและเครือข่ายของ Gateway ค่าเริ่มต้นในเครื่อง: `wg0`, UDP `51820`, `10.13.13.1/24`, DNS `1.1.1.1` และ endpoint `127.0.0.1:51820` |
 | `WG_PRIVATE_KEY`, `WG_SERVER_PUBLIC_KEY` | คู่กุญแจ WireGuard ของ Gateway ไม่จำเป็นสำหรับแบบฝึก Mock ของ Track A แต่จำเป็นสำหรับอุโมงค์จริงใน Track B และ C ต้องเก็บ Private key ไว้เป็นความลับ |
 | `VITE_API_URL`, `VITE_AGENT_URL`, `PORTAL_PORT` | ที่อยู่ของ API และ Agent ที่พอร์ทัลใช้ และพอร์ต Host ของพอร์ทัลใน Docker ค่าเริ่มต้นในเครื่อง: API `http://localhost:4000`, Agent `http://127.0.0.1:47821`, พอร์ทัล `3000` |

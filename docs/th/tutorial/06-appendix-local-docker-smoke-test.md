@@ -128,7 +128,7 @@ Portal เรียก `127.0.0.1:47821` ดังนั้น Agent ต้อ�
    npm run db:seed:test-targets
    ```
 
-   **สิ่งที่ควรเห็น:** `Seeded 12 Track B VPN policies.` ตัว Seeder จะ upsert ตามบทบาทและชื่อ; มันอัปเดตแถวของ Mission 3 ที่ชื่อ `Allow Internal Web` (STAFF) และ `Block Admin Subnet` (CUSTOMER) แทนที่จะสร้างซ้ำ และตั้ง `Allow Internal Web` เป็น priority `101`
+   **สิ่งที่ควรเห็น:** `Seeded 12 Track B VPN policies.` ตัว Seeder จะ upsert ตามบทบาทและชื่อ; มันอัปเดตแถวนโยบายที่มีชื่อ `Allow Internal Web` (STAFF) และ `Block Admin Subnet` (CUSTOMER) แทนที่จะสร้างซ้ำ และตั้ง `Allow Internal Web` เป็น priority `101`
 
 2. เริ่ม test stack:
 

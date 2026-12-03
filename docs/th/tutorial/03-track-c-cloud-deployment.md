@@ -130,7 +130,7 @@ docker compose -f deploy/cloud-vm/docker-compose.cloud.yml --env-file .env.cloud
 docker compose -f deploy/cloud-vm/docker-compose.cloud.yml --env-file .env.cloud ps
 ```
 
-**สิ่งที่ควรเห็น:** `postgres`, `vpn-gateway`, `api`, `portal` และ `caddy` ทำงานอยู่ โดยบริการที่มี health check สองตัวรายงาน `healthy` จากนั้นตรวจสอบ:
+**สิ่งที่ควรเห็น:** `postgres`, `vpn-gateway`, `api`, `portal` และ `caddy` ทำงานอยู่ โดยบริการที่มี health check สามตัว (`postgres`, `vpn-gateway`, `api`) รายงาน `healthy` จากนั้นตรวจสอบ:
 
 ```sh
 curl --fail "https://<MANGO_DOMAIN>/health"
