@@ -16,7 +16,7 @@ MANGO VPN ออกแบบมาเพื่อ **"ขจัดความย
 ## 📚 เอกสารประกอบโปรเจกต์ (Documentation)
 
 - **[🎓 คู่มือเริ่มต้นใช้งานและทดสอบระบบฉบับจับมือทำ (`docs/th/tutorial/README.md`)](tutorial/README.md)** *(หรือฉบับภาษาอังกฤษ [docs/en/tutorial/README.md](../en/tutorial/README.md))*:
-  **แนะนำให้อ่านก่อนหากเริ่มใช้งานครั้งแรก**: สารบัญที่ลิงก์ไปยังคู่มือแบบแบ่งบทใน [`docs/th/tutorial/`](tutorial/00-overview-and-setup.md): Track A (พัฒนาในเครื่องแบบไม่ใช้ Docker), Track B (ห้องแล็บ GNS3 จำลองคลาวด์) และ Track C (VM คลาวด์เครื่องเดียวหรือสแตก AWS แบบ Managed) พร้อมการสร้าง `.env` อัตโนมัติและภารกิจทดสอบทีละคลิก
+  **แนะนำให้อ่านก่อนหากเริ่มใช้งานครั้งแรก**: สารบัญที่ลิงก์ไปยังคู่มือแบบแบ่งบทใน [`docs/th/tutorial/`](tutorial/00-overview-and-setup.md): Track A (พัฒนาในเครื่องแบบไม่ใช้ Docker), Track B (ห้องแล็บ GNS3 จำลองคลาวด์) และ Track C (ติดตั้งบน Cloud VM ด้วย AWS EC2 Ubuntu 24.04 เป็นตัวอย่างหลัก) พร้อมการสร้าง `.env` อัตโนมัติและภารกิจทดสอบทีละคลิก
 - **[เอกสารอ้างอิง GNS3 (`docs/th/deploy/gns3.md`)](deploy/gns3.md)**: ขอบเขตโทโพโลยี address plan, templates, provisioning และไฟล์ของ Track B
 - **[🤖 คู่มือการพัฒนาด้วย AI และการกำหนดขอบเขต (`docs/th/AGENTS.md`)](AGENTS.md)** *(หรือฉบับภาษาอังกฤษ [AGENTS.md](../../AGENTS.md))*:
   **เอกสารบังคับอ่านสำหรับ AI ทุกตัว**: อธิบายขอบเขตงาน, การทำงานร่วมกันข้ามโฟลเดอร์ (`Rain/`, `Sobree/`, `packages/shared/`), และปราการป้องกันการทำ Mock หลอก
@@ -97,7 +97,7 @@ Mango_VPN_Trainee/
 │   └── gns3.md                         # Technical reference สำหรับ Track B
 ├── docs/th/tutorial/                   # คู่มือภาษาไทยแบบแบ่งบท (00–06)
 ├── docs/th/AGENTS.md                   # คู่มือการพัฒนาด้วย AI ภาษาไทย
-├── deploy/                             # ไฟล์ของ Track B และ C: gns3/, cloud-vm/, aws-managed/ (CloudFormation template)
+├── deploy/                             # ไฟล์ของ Track B และ C: gns3/, cloud-vm/
 ├── docker-compose.yml                 # คอนฟิกรัน postgres, vpn-gateway, api, portal
 ├── docker-compose.test-targets.yml     # ตัวเลือกเสริม Track B: เป้าหมาย VPN, target-routes และหน้า Role Harness บน localhost (ดู docs/th/tutorial/06-appendix-local-docker-smoke-test.md)
 ├── test-targets/                         # เว็บเป้าหมายแบบคงที่ (sites/), Role Harness (harness/) และเทมเพลต nginx (nginx/)

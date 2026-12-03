@@ -101,7 +101,7 @@ sequenceDiagram
 
 ### 1.4 ทำไม HTTPS จึงสำคัญสำหรับพอร์ทัลระยะไกล
 
-เบราว์เซอร์ใช้กฎ **Private Network Access (PNA)** หน้าเว็บที่โหลดจาก Origin สาธารณะหรือระยะไกลจะไม่สามารถเรียก `127.0.0.1` ได้โดยไม่ผ่านขั้นตอนการขออนุญาต Agent ตอบคำขอ PNA preflight ได้ แต่หน้า `http://` ที่ให้บริการจากชื่อโฮสต์ระยะไกลยังถูกบล็อกไม่ให้เข้าถึง Agent แบบ Loopback นี่คือเหตุผลที่งานในเครื่องใช้ `http://localhost:3000` (ซึ่งเบราว์เซอร์ถือว่าเป็นในเครื่อง) [บทที่ 02](02-track-b-gns3-mock-cloud.md) มีโปรเจกต์ GNS3 เดียว (`Mango-VPN-TrackB`) ซึ่งมี Windows VMs, routers, targets และฐานข้อมูลของตัวเองบน host bridge และใช้ Lab Root CA (`https://vpn.mango.lab`, ติดตั้งผ่าน `/lab-setup/`) ส่วน[บทที่ 03](03-track-c-cloud-deployment.md) อธิบายการใช้ HTTPS ผ่าน `<IP>.sslip.io`, โดเมนกำหนดเอง, ACM หรือการ Port-forward ผ่าน SSH/SSM
+เบราว์เซอร์ใช้กฎ **Private Network Access (PNA)** หน้าเว็บที่โหลดจาก Origin สาธารณะหรือระยะไกลจะไม่สามารถเรียก `127.0.0.1` ได้โดยไม่ผ่านขั้นตอนการขออนุญาต Agent ตอบคำขอ PNA preflight ได้ แต่หน้า `http://` ที่ให้บริการจากชื่อโฮสต์ระยะไกลยังถูกบล็อกไม่ให้เข้าถึง Agent แบบ Loopback นี่คือเหตุผลที่งานในเครื่องใช้ `http://localhost:3000` (ซึ่งเบราว์เซอร์ถือว่าเป็นในเครื่อง) [บทที่ 02](02-track-b-gns3-mock-cloud.md) มีโปรเจกต์ GNS3 เดียว (`Mango-VPN-TrackB`) ซึ่งมี Windows VMs, routers, targets และฐานข้อมูลของตัวเองบน host bridge และใช้ Lab Root CA (`https://vpn.mango.lab`, ติดตั้งผ่าน `/lab-setup/`) ส่วน[บทที่ 03](03-track-c-cloud-deployment.md) อธิบายการใช้ HTTPS ผ่าน `<IP>.sslip.io` หรือโดเมนจริงด้วย Caddy และ Let's Encrypt; ต่างจาก Track B ที่ใช้ Lab CA และต้อง Trust CA บน Windows
 
 ## 2. ควรเลือก Track ไหนดี?
 
@@ -109,7 +109,7 @@ sequenceDiagram
 
 - **Track A** (บท [01](01-track-a-local-dev.md)): ไม่ใช้ Docker เหมาะที่สุดสำหรับการเรียนรู้พอร์ทัลและ Admin CRUD
 - **Track B** (บท [02](02-track-b-gns3-mock-cloud.md)): โปรเจกต์ GNS3 เดียว `Mango-VPN-TrackB` บน EC2-style Linux server เครื่องเดียว (`cloud-ec2-server`) ที่รัน control plane ด้วย Docker Compose พร้อม ISP จำลองสองราย, Windows VMs (`admin-win11`, `customer-win11`, `staff-win10`) และ zone targets สามโซน; `admin-win11` กับ `customer-win11` ใช้ switch ISP และ NAT address เดียวกัน จึงพิสูจน์ว่าสิทธิ์ตามบทบาทมาจาก WireGuard peer key และ nftables ไม่ใช่ตำแหน่งบนเครือข่าย
-- **Track C** (บท [03](03-track-c-cloud-deployment.md)): VM คลาวด์เครื่องเดียว (C1) หรือสแต็ก AWS แบบ Managed (C2)
+- **Track C** (บท [03](03-track-c-cloud-deployment.md)): ติดตั้งสแต็ก Docker บน Cloud VM เครื่องเดียว โดยใช้ AWS EC2 Ubuntu 24.04 เป็นตัวอย่างหลัก
 
 ## 3. ระยะที่ 1: ตรวจสอบว่าคอมพิวเตอร์พร้อมใช้งาน
 
