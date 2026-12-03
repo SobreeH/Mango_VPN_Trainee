@@ -250,7 +250,8 @@ def discover_qemu_template(
 def sync_gns3_images(api: GNS3) -> None:
     try:
         job = api.post("/images/sync", {})
-    except RuntimeError:
+    except RuntimeError as exc:
+        print(f"warning: GNS3 image catalog sync request failed ({exc}); continuing with existing catalog", file=sys.stderr)
         return
     job_id = (job or {}).get("job_id")
     if not job_id:
@@ -258,13 +259,21 @@ def sync_gns3_images(api: GNS3) -> None:
     deadline = time.time() + 60
     while time.time() < deadline:
         state = api.get(f"/images/sync/jobs/{job_id}") or {}
-        if state.get("status") not in ("pending", "running", "queued", "in_progress"):
+        status = state.get("status")
+        if status not in ("pending", "running", "queued", "in_progress"):
+            if status not in (None, "completed", "succeeded", "done"):
+                print(
+                    f"warning: GNS3 image catalog sync job {job_id} finished with status={status!r}",
+                    file=sys.stderr,
+                )
             return
         time.sleep(0.5)
+    print(f"warning: GNS3 image catalog sync job {job_id} timed out after 60s", file=sys.stderr)
 
 
 def ensure_lab_templates(api: GNS3, all_templates: list[dict]) -> dict[str, str]:
     sync_gns3_images(api)
+    # Trigger GNS3 3.1 QEMU image discovery refresh before creating/updating templates.
     api.get("/images?image_type=qemu")
     existing = {t["name"]: t for t in all_templates}
     ids = {t["name"]: t["template_id"] for t in all_templates}
