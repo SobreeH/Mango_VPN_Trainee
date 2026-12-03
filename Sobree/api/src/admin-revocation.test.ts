@@ -23,10 +23,10 @@ describe('Admin Users, Devices, Sessions & Real-time Revocation (app.inject agai
 
   let adminToken: string;
   let staffToken: string;
-  let clientToken: string;
+  let customerToken: string;
   let adminUserId: string;
   let staffUserId: string;
-  let clientUserId: string;
+  let customerUserId: string;
 
   function signAccessToken(user: { id: string; username: string; role: RoleName; tokenVersion: number }) {
     return jwt.sign(
@@ -80,7 +80,7 @@ describe('Admin Users, Devices, Sessions & Real-time Revocation (app.inject agai
 
     const adminRole = await prisma.role.create({ data: { name: RoleName.ADMIN, description: 'Admin' } });
     const staffRole = await prisma.role.create({ data: { name: RoleName.STAFF, description: 'Staff' } });
-    const clientRole = await prisma.role.create({ data: { name: RoleName.CUSTOMER, description: 'Customer' } });
+    const customerRole = await prisma.role.create({ data: { name: RoleName.CUSTOMER, description: 'Customer' } });
 
     const adminUser = await prisma.user.create({
       data: {
@@ -102,12 +102,12 @@ describe('Admin Users, Devices, Sessions & Real-time Revocation (app.inject agai
         tokenVersion: 0,
       },
     });
-    const clientUser = await prisma.user.create({
+    const customerUser = await prisma.user.create({
       data: {
-        username: 'client.rev',
-        email: 'client.rev@mango.local',
+        username: 'customer.rev',
+        email: 'customer.rev@mango.local',
         passwordHash: 'hash',
-        roleId: clientRole.id,
+        roleId: customerRole.id,
         isActive: true,
         tokenVersion: 0,
       },
@@ -115,11 +115,11 @@ describe('Admin Users, Devices, Sessions & Real-time Revocation (app.inject agai
 
     adminUserId = adminUser.id;
     staffUserId = staffUser.id;
-    clientUserId = clientUser.id;
+    customerUserId = customerUser.id;
 
     adminToken = signAccessToken({ id: adminUser.id, username: adminUser.username, role: RoleName.ADMIN, tokenVersion: 0 });
     staffToken = signAccessToken({ id: staffUser.id, username: staffUser.username, role: RoleName.STAFF, tokenVersion: 0 });
-    clientToken = signAccessToken({ id: clientUser.id, username: clientUser.username, role: RoleName.CUSTOMER, tokenVersion: 0 });
+    customerToken = signAccessToken({ id: customerUser.id, username: customerUser.username, role: RoleName.CUSTOMER, tokenVersion: 0 });
   });
 
   afterAll(async () => {
@@ -152,13 +152,13 @@ describe('Admin Users, Devices, Sessions & Real-time Revocation (app.inject agai
       });
       expect(staffRes.statusCode).toBe(403);
 
-      const clientRes = await app.inject({
+      const customerRes = await app.inject({
         method: ep.method,
         url: ep.url,
-        headers: { authorization: `Bearer ${clientToken}` },
+        headers: { authorization: `Bearer ${customerToken}` },
         payload: ep.payload,
       });
-      expect(clientRes.statusCode).toBe(403);
+      expect(customerRes.statusCode).toBe(403);
     }
   });
 
@@ -306,24 +306,24 @@ describe('Admin Users, Devices, Sessions & Real-time Revocation (app.inject agai
   it('revokes a device via POST /api/devices/:id/revoke, tears down peer, closes sessions, and blocks future connect', async () => {
     const device = await prisma.device.create({
       data: {
-        userId: clientUserId,
-        hostname: 'client-win11',
-        fingerprint: 'fp-client-revoke-1',
+        userId: customerUserId,
+        hostname: 'customer-win11',
+        fingerprint: 'fp-customer-revoke-1',
         status: DeviceStatus.ACTIVE,
       },
     });
     const peer = await prisma.vpnPeer.create({
       data: {
-        userId: clientUserId,
+        userId: customerUserId,
         deviceId: device.id,
-        publicKey: 'client-pubkey-1',
+        publicKey: 'customer-pubkey-1',
         assignedIp: '10.13.13.20',
         isActive: true,
       },
     });
     const session = await prisma.vpnSession.create({
       data: {
-        userId: clientUserId,
+        userId: customerUserId,
         deviceId: device.id,
         peerId: peer.id,
         assignedIp: '10.13.13.20',
@@ -338,7 +338,7 @@ describe('Admin Users, Devices, Sessions & Real-time Revocation (app.inject agai
     });
     expect(listRes.statusCode).toBe(200);
     expect(listRes.json().items).toHaveLength(1);
-    expect(listRes.json().items[0].username).toBe('client.rev');
+    expect(listRes.json().items[0].username).toBe('customer.rev');
 
     const revokeRes = await app.inject({
       method: 'POST',
@@ -349,7 +349,7 @@ describe('Admin Users, Devices, Sessions & Real-time Revocation (app.inject agai
     expect(revokeRes.json().status).toBe(DeviceStatus.REVOKED);
 
     expect(removePeerMock).toHaveBeenCalledTimes(1);
-    expect(removePeerMock).toHaveBeenCalledWith({ publicKey: 'client-pubkey-1' });
+    expect(removePeerMock).toHaveBeenCalledWith({ publicKey: 'customer-pubkey-1' });
 
     const closedSession = await prisma.vpnSession.findUniqueOrThrow({ where: { id: session.id } });
     expect(closedSession.status).toBe(SessionStatus.DISCONNECTED);
@@ -363,7 +363,7 @@ describe('Admin Users, Devices, Sessions & Real-time Revocation (app.inject agai
     const ticketRes = await app.inject({
       method: 'POST',
       url: '/api/vpn/ticket',
-      headers: { authorization: `Bearer ${clientToken}` },
+      headers: { authorization: `Bearer ${customerToken}` },
     });
     expect(ticketRes.statusCode).toBe(201);
     const { ticket } = ticketRes.json();
@@ -374,8 +374,8 @@ describe('Admin Users, Devices, Sessions & Real-time Revocation (app.inject agai
       payload: {
         ticket,
         publicKey: Buffer.alloc(32, 7).toString('base64'),
-        deviceFingerprint: 'fp-client-revoke-1',
-        hostname: 'client-win11',
+        deviceFingerprint: 'fp-customer-revoke-1',
+        hostname: 'customer-win11',
         agentVersion: '1.0.0',
       },
     });
@@ -385,24 +385,24 @@ describe('Admin Users, Devices, Sessions & Real-time Revocation (app.inject agai
   it('lists sessions, force-disconnects active session on daemon, and returns 502 if daemon fails', async () => {
     const device = await prisma.device.create({
       data: {
-        userId: clientUserId,
-        hostname: 'client-pc',
-        fingerprint: 'fp-client-sess-1',
+        userId: customerUserId,
+        hostname: 'customer-pc',
+        fingerprint: 'fp-customer-sess-1',
         status: DeviceStatus.ACTIVE,
       },
     });
     const peer = await prisma.vpnPeer.create({
       data: {
-        userId: clientUserId,
+        userId: customerUserId,
         deviceId: device.id,
-        publicKey: 'client-sess-pubkey',
+        publicKey: 'customer-sess-pubkey',
         assignedIp: '10.13.13.30',
         isActive: true,
       },
     });
     const session = await prisma.vpnSession.create({
       data: {
-        userId: clientUserId,
+        userId: customerUserId,
         deviceId: device.id,
         peerId: peer.id,
         assignedIp: '10.13.13.30',
@@ -417,8 +417,8 @@ describe('Admin Users, Devices, Sessions & Real-time Revocation (app.inject agai
     });
     expect(listRes.statusCode).toBe(200);
     expect(listRes.json().items).toHaveLength(1);
-    expect(listRes.json().items[0].username).toBe('client.rev');
-    expect(listRes.json().items[0].hostname).toBe('client-pc');
+    expect(listRes.json().items[0].username).toBe('customer.rev');
+    expect(listRes.json().items[0].hostname).toBe('customer-pc');
 
     // Simulate daemon failure -> 502 and session remains ACTIVE
     removePeerMock.mockRejectedValueOnce(new Error('daemon unreachable'));
@@ -439,7 +439,7 @@ describe('Admin Users, Devices, Sessions & Real-time Revocation (app.inject agai
     });
     expect(okRes.statusCode).toBe(200);
     expect(okRes.json().status).toBe(SessionStatus.DISCONNECTED);
-    expect(removePeerMock).toHaveBeenCalledWith({ publicKey: 'client-sess-pubkey' });
+    expect(removePeerMock).toHaveBeenCalledWith({ publicKey: 'customer-sess-pubkey' });
 
     const audit = await prisma.auditLog.findFirst({
       where: { action: 'SESSION_FORCE_DISCONNECTED', targetId: session.id },
@@ -520,7 +520,7 @@ describe('Admin Users, Devices, Sessions & Real-time Revocation (app.inject agai
     });
     const peer2 = await prisma.vpnPeer.create({
       data: {
-        userId: clientUserId,
+        userId: customerUserId,
         deviceId: dev.id,
         publicKey: 'kill-all-pubkey-2',
         assignedIp: '10.13.13.32',
@@ -537,7 +537,7 @@ describe('Admin Users, Devices, Sessions & Real-time Revocation (app.inject agai
           status: SessionStatus.ACTIVE,
         },
         {
-          userId: clientUserId,
+          userId: customerUserId,
           deviceId: dev.id,
           peerId: peer2.id,
           assignedIp: '10.13.13.32',

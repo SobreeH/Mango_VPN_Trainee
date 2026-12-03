@@ -82,7 +82,7 @@ describe('Auth + TOTP + JWT HTTP Seam (app.inject against PostgreSQL)', () => {
     const adminRole = await prisma.role.create({
       data: { name: RoleName.ADMIN, description: 'Admin' },
     });
-    const clientRole = await prisma.role.create({
+    const customerRole = await prisma.role.create({
       data: { name: RoleName.CUSTOMER, description: 'Customer' },
     });
 
@@ -104,7 +104,7 @@ describe('Auth + TOTP + JWT HTTP Seam (app.inject against PostgreSQL)', () => {
         username: 'disabled_user',
         email: 'disabled@mango.internal',
         passwordHash,
-        roleId: clientRole.id,
+        roleId: customerRole.id,
         isActive: false,
         totpEnabled: false,
       },
@@ -285,14 +285,14 @@ describe('Auth + TOTP + JWT HTTP Seam (app.inject against PostgreSQL)', () => {
 
   it('enforces authenticate and requireRole middleware with HS256-pinned JWTs', async () => {
     // Create a CUSTOMER user
-    const clientRole = await prisma.role.findUniqueOrThrow({ where: { name: RoleName.CUSTOMER } });
+    const customerRole = await prisma.role.findUniqueOrThrow({ where: { name: RoleName.CUSTOMER } });
     const passwordHash = await bcrypt.hash(testPassword, 10);
     await prisma.user.create({
       data: {
-        username: 'bob_client',
+        username: 'bob_customer',
         email: 'bob@mango.internal',
         passwordHash,
-        roleId: clientRole.id,
+        roleId: customerRole.id,
         isActive: true,
         totpEnabled: false,
       },
@@ -316,18 +316,18 @@ describe('Auth + TOTP + JWT HTTP Seam (app.inject against PostgreSQL)', () => {
     ).json();
 
     // Get CUSTOMER token
-    const clientLogin = await app.inject({
+    const customerLogin = await app.inject({
       method: 'POST',
       url: '/api/auth/login',
-      payload: { username: 'bob_client', password: testPassword },
+      payload: { username: 'bob_customer', password: testPassword },
     });
-    const clientTokens = (
+    const customerTokens = (
       await app.inject({
         method: 'POST',
         url: '/api/auth/verify-otp',
         payload: {
-          mfaToken: clientLogin.json().mfaToken,
-          code: computeTestTotp(clientLogin.json().secretBase32),
+          mfaToken: customerLogin.json().mfaToken,
+          code: computeTestTotp(customerLogin.json().secretBase32),
         },
       })
     ).json();
@@ -353,12 +353,12 @@ describe('Auth + TOTP + JWT HTTP Seam (app.inject against PostgreSQL)', () => {
       async (req) => ({ ok: true, user: req.authUser }),
     );
 
-    const clientDenied = await roleApp.inject({
+    const customerDenied = await roleApp.inject({
       method: 'GET',
       url: '/admin-only',
-      headers: { authorization: `Bearer ${clientTokens.accessToken}` },
+      headers: { authorization: `Bearer ${customerTokens.accessToken}` },
     });
-    expect(clientDenied.statusCode).toBe(403);
+    expect(customerDenied.statusCode).toBe(403);
 
     const adminAllowed = await roleApp.inject({
       method: 'GET',
