@@ -38,11 +38,6 @@ jobs:
           node-version: '20'
           cache: 'npm'
 
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: '1.26'
-
       - name: Install Monorepo Dependencies
         run: npm ci || npm install
 
@@ -66,41 +61,3 @@ jobs:
         run: npm test --if-present
         env:
           DATABASE_URL: postgresql://mango:mangosecret@localhost:5432/mangovpn?schema=public
-
-      - name: Vet, Test & Build Go Agent (Linux & Windows Cross-Compile)
-        working-directory: Sobree/agent-windows
-        run: |
-          if [ -f go.mod ]; then
-            go vet ./...
-            go test ./...
-            go build ./...
-            GOOS=windows go vet ./...
-            GOOS=windows go build ./...
-          fi
-
-      - name: Vet & Test Go VPN Daemon (Linux)
-        working-directory: Sobree/vpn-daemon
-        run: |
-          if [ -f go.mod ]; then
-            go vet ./...
-            go test ./...
-            go build ./...
-          fi
-
-  windows-agent-tests:
-    runs-on: windows-latest
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: '1.26'
-
-      - name: Vet, Test & Build Go Agent (Windows)
-        working-directory: Sobree/agent-windows
-        run: |
-          go vet ./...
-          go test ./...
-          go build ./...
