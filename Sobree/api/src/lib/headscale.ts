@@ -353,7 +353,7 @@ export class HttpHeadscaleClient implements HeadscaleClient {
         aclTags: params.aclTags,
       },
     );
-    return mapRawPreAuthKey(data.preAuthKey ?? { user: normalized, ...params }, normalized);
+    return mapRawPreAuthKey(data.preAuthKey ?? { ...params, user: normalized }, normalized);
   }
 
   async expirePreAuthKey(user: string, key: string): Promise<void> {
