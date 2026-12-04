@@ -90,6 +90,7 @@ export interface DeleteGatewayResponse {
 export interface HealthResponse {
   status: 'ok' | 'error';
   database: 'connected' | 'disconnected';
+  headscale?: 'connected' | 'disconnected';
   timestamp: string;
 }
 
@@ -506,4 +507,108 @@ export interface AgentErrorResponse {
     code: string;
     message: string;
   };
+}
+
+// ============================================================================
+// MANGO VPN v2 — Headscale & External Auth Directory Contracts
+// ============================================================================
+
+export type AuthDirectoryMode = 'local_prisma' | 'external_db';
+
+export interface HeadscaleNodeDto {
+  id: string;
+  name: string;
+  givenName: string;
+  user: string;
+  ipAddresses: string[];
+  online: boolean;
+  lastSeen: string | null;
+  expiry: string | null;
+  forcedTags: string[];
+  validTags: string[];
+  availableRoutes: string[];
+  approvedRoutes: string[];
+  createdAt: string;
+}
+
+export interface HeadscaleNodeListResponse {
+  items: HeadscaleNodeDto[];
+}
+
+export interface ApproveNodeRoutesRequest {
+  routes: string[];
+}
+
+export interface PreAuthKeyDto {
+  id: string;
+  user: string;
+  key?: string;
+  reusable: boolean;
+  ephemeral: boolean;
+  used: boolean;
+  expiration: string;
+  createdAt: string;
+  aclTags: string[];
+}
+
+export interface PreAuthKeyListResponse {
+  items: PreAuthKeyDto[];
+}
+
+export interface CreatePreAuthKeyRequest {
+  reusable?: boolean;
+  ephemeral?: boolean;
+  ttlMinutes?: number;
+  targetUserId?: string;
+}
+
+export interface CreatePreAuthKeyResponse {
+  preAuthKey: PreAuthKeyDto;
+  loginServerUrl: string;
+  tailscaleUpCommand: string;
+}
+
+export interface ExpirePreAuthKeyRequest {
+  user: string;
+  key: string;
+}
+
+export interface AclPolicySummaryDto {
+  tagOwnersCount: number;
+  aclsCount: number;
+  grantsCount: number;
+  autoApproversCount: number;
+  tags: string[];
+}
+
+export interface AclPolicyDto {
+  policy: string;
+  updatedAt: string | null;
+  summary?: AclPolicySummaryDto;
+}
+
+export interface UpdateAclPolicyRequest {
+  policy: string;
+}
+
+export interface AclPolicyTemplateDto {
+  id: string;
+  name: string;
+  description: string;
+  policy: string;
+}
+
+export interface AclPolicyTemplateListResponse {
+  items: AclPolicyTemplateDto[];
+}
+
+export interface HeadscaleAnalyticsSummaryDto {
+  totalNodes: number;
+  onlineNodes: number;
+  offlineNodes: number;
+  nodesByRole: Record<RoleName, number>;
+  activePreAuthKeys: number;
+  totalUsers: number;
+  usersByRole: Record<RoleName, number>;
+  recentAuditCount: number;
 }
