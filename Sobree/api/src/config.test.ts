@@ -8,7 +8,7 @@ const validEnv = (): NodeJS.ProcessEnv => ({
   JWT_SECRET: 'a'.repeat(32),
   REFRESH_SECRET: 'b'.repeat(32),
   TOTP_ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
-  DAEMON_SHARED_SECRET: 'c'.repeat(32),
+  HEADSCALE_API_KEY: 'hs-test-api-key',
 });
 
 describe('loadConfig (fail-fast environment validation)', () => {
@@ -20,7 +20,10 @@ describe('loadConfig (fail-fast environment validation)', () => {
     expect(config.jwtSecret).toHaveLength(32);
     expect(config.refreshSecret).toHaveLength(32);
     expect(config.totpEncryptionKey).toHaveLength(64);
-    expect(config.daemonSharedSecret).toHaveLength(32);
+    expect(config.headscaleApiKey).toBe('hs-test-api-key');
+    expect(config.headscaleUrl).toBe('http://127.0.0.1:8080');
+    expect(config.headscalePublicUrl).toBe('http://127.0.0.1:8080');
+    expect(config.authDirectoryMode).toBe('local_prisma');
   });
 
   it.each([
@@ -28,7 +31,7 @@ describe('loadConfig (fail-fast environment validation)', () => {
     'JWT_SECRET',
     'REFRESH_SECRET',
     'TOTP_ENCRYPTION_KEY',
-    'DAEMON_SHARED_SECRET',
+    'HEADSCALE_API_KEY',
   ] as const)('throws when %s is missing', (key) => {
     const env = validEnv();
     delete env[key];
@@ -36,7 +39,7 @@ describe('loadConfig (fail-fast environment validation)', () => {
     expect(() => loadConfig(env)).toThrow(key);
   });
 
-  it.each(['JWT_SECRET', 'REFRESH_SECRET', 'DAEMON_SHARED_SECRET'] as const)(
+  it.each(['JWT_SECRET', 'REFRESH_SECRET'] as const)(
     'throws when %s is weaker than 32 characters',
     (key) => {
       const env = validEnv();
@@ -51,5 +54,22 @@ describe('loadConfig (fail-fast environment validation)', () => {
     env.TOTP_ENCRYPTION_KEY = 'not-a-valid-32-byte-hex-key';
 
     expect(() => loadConfig(env)).toThrow('TOTP_ENCRYPTION_KEY');
+  });
+
+  it('throws when AUTH_DIRECTORY_MODE=external_db without COMPANY_DB_URL', () => {
+    const env = validEnv();
+    env.AUTH_DIRECTORY_MODE = 'external_db';
+
+    expect(() => loadConfig(env)).toThrow('COMPANY_DB_URL');
+  });
+
+  it('accepts AUTH_DIRECTORY_MODE=external_db when COMPANY_DB_URL is set', () => {
+    const env = validEnv();
+    env.AUTH_DIRECTORY_MODE = 'external_db';
+    env.COMPANY_DB_URL = 'postgresql://corp:pass@corp-db:5432/employees';
+
+    const config = loadConfig(env);
+    expect(config.authDirectoryMode).toBe('external_db');
+    expect(config.companyDbUrl).toBe('postgresql://corp:pass@corp-db:5432/employees');
   });
 });
