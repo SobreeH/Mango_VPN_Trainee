@@ -65,7 +65,7 @@ describe('Auth + TOTP + JWT HTTP Seam (app.inject against PostgreSQL)', () => {
       TOTP_ENCRYPTION_KEY:
         process.env.TOTP_ENCRYPTION_KEY ??
         '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
-      DAEMON_SHARED_SECRET: process.env.DAEMON_SHARED_SECRET ?? 'c'.repeat(32),
+      HEADSCALE_API_KEY: process.env.HEADSCALE_API_KEY ?? 'hs-test-api-key',
     });
 
     prisma = createPrismaClient(config.databaseUrl);

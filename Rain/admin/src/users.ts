@@ -3,14 +3,17 @@ import type { FastifyInstance } from 'fastify';
 import { Prisma, type PrismaClient } from '@prisma/client';
 import {
   RoleName,
-  SessionStatus,
   type CreateUserRequest,
   type UpdateUserStatusRequest,
   type UserDto,
   type UserListResponse,
 } from '@mango/shared';
 import { writeAuditLog } from './audit.js';
-import { teardownPeersOnDaemon, UUID_REGEX, type AdminVpnDaemonClient } from './revocation.js';
+import {
+  toHeadscaleUsername,
+  UUID_REGEX,
+  type AdminHeadscaleClient,
+} from './headscale-client.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const VALID_ROLES = new Set<string>(Object.values(RoleName));
@@ -38,7 +41,7 @@ function toUserDto(row: {
 export function registerUserRoutes(
   app: FastifyInstance,
   prisma: PrismaClient,
-  vpnDaemon?: AdminVpnDaemonClient,
+  headscale: AdminHeadscaleClient,
 ) {
   app.get('/users', async (_request, reply) => {
     const rows = await prisma.user.findMany({
@@ -109,6 +112,7 @@ export function registerUserRoutes(
           passwordHash,
           roleId: role.id,
           isActive,
+          authSource: 'local_prisma',
         },
         include: { role: { select: { name: true } } },
       });
@@ -173,42 +177,41 @@ export function registerUserRoutes(
 
       const nextActive = request.body.isActive;
       const now = new Date();
-      let removedPublicKeys: string[] = [];
+      let expiredNodesCount = 0;
+      let expiredPreAuthKeysCount = 0;
 
       if (!nextActive) {
-        const activePeers = await prisma.vpnPeer.findMany({
-          where: {
-            userId: id,
-            OR: [
-              { isActive: true },
-              { sessions: { some: { status: SessionStatus.ACTIVE } } },
-            ],
-          },
-          select: {
-            publicKey: true,
-            peerIdentity: true,
-            providerType: true,
-            gatewayId: true,
-          },
-        });
+        const hsUsername = toHeadscaleUsername(targetUser.username);
 
         try {
-          removedPublicKeys = await teardownPeersOnDaemon(
-            vpnDaemon,
-            activePeers.map((p) => ({
-              publicKey: p.publicKey,
-              peerIdentity: p.peerIdentity,
-              providerType: p.providerType,
-              gatewayId: p.gatewayId,
-            })),
-          );
+          const nodes = await headscale.listNodes(hsUsername);
+          for (const node of nodes) {
+            await headscale.expireNode(node.id);
+            expiredNodesCount += 1;
+          }
         } catch (err) {
-          const reason = err instanceof Error ? err.message : 'VPN daemon failed to remove peer';
+          const reason = err instanceof Error ? err.message : 'Headscale failed to expire nodes';
           return reply.status(502).send({
             statusCode: 502,
             error: 'Bad Gateway',
-            message: `VPN daemon failed: ${reason}`,
+            message: `Headscale error: ${reason}`,
           });
+        }
+
+        try {
+          const keys = await headscale.listPreAuthKeys(hsUsername);
+          const nowMs = Date.now();
+          for (const key of keys) {
+            const expMs = new Date(key.expiration).getTime();
+            const isActiveKey =
+              !Number.isNaN(expMs) && expMs > nowMs && (!key.used || key.reusable);
+            if (isActiveKey && key.key) {
+              await headscale.expirePreAuthKey(hsUsername, key.key);
+              expiredPreAuthKeysCount += 1;
+            }
+          }
+        } catch {
+          // User may not have a Headscale user or pre-auth keys yet
         }
       }
 
@@ -223,7 +226,6 @@ export function registerUserRoutes(
         });
 
         let revokedTokensCount = 0;
-        let closedSessionsCount = 0;
 
         if (!nextActive) {
           const tokenRes = await tx.refreshToken.updateMany({
@@ -231,17 +233,6 @@ export function registerUserRoutes(
             data: { revokedAt: now },
           });
           revokedTokensCount = tokenRes.count;
-
-          const sessionRes = await tx.vpnSession.updateMany({
-            where: { userId: id, status: SessionStatus.ACTIVE },
-            data: { status: SessionStatus.DISCONNECTED, disconnectedAt: now },
-          });
-          closedSessionsCount = sessionRes.count;
-
-          await tx.vpnPeer.updateMany({
-            where: { userId: id, isActive: true },
-            data: { isActive: false },
-          });
         }
 
         await tx.auditLog.create({
@@ -255,8 +246,8 @@ export function registerUserRoutes(
               username: user.username,
               isActive: nextActive,
               revokedTokensCount,
-              closedSessionsCount,
-              removedPeersCount: removedPublicKeys.length,
+              expiredNodesCount,
+              expiredPreAuthKeysCount,
             },
           },
         });

@@ -1,8 +1,24 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import { buildApp } from './app.js';
+import { buildApp, type HeadscaleClient } from './app.js';
 import { loadConfig } from './config.js';
 import { createPrismaClient } from './lib/prisma.js';
+
+function createStubHeadscale(healthy = true): HeadscaleClient {
+  return {
+    healthCheck: vi.fn().mockResolvedValue(healthy),
+    ensureUser: vi.fn(),
+    listNodes: vi.fn().mockResolvedValue([]),
+    expireNode: vi.fn(),
+    deleteNode: vi.fn(),
+    approveNodeRoutes: vi.fn(),
+    listPreAuthKeys: vi.fn().mockResolvedValue([]),
+    createPreAuthKey: vi.fn(),
+    expirePreAuthKey: vi.fn(),
+    getPolicy: vi.fn(),
+    setPolicy: vi.fn(),
+  };
+}
 
 describe('GET /health (Fastify app.inject against PostgreSQL)', () => {
   let app: FastifyInstance;
@@ -20,11 +36,11 @@ describe('GET /health (Fastify app.inject against PostgreSQL)', () => {
       TOTP_ENCRYPTION_KEY:
         process.env.TOTP_ENCRYPTION_KEY ??
         '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
-      DAEMON_SHARED_SECRET: process.env.DAEMON_SHARED_SECRET ?? 'c'.repeat(32),
+      HEADSCALE_API_KEY: process.env.HEADSCALE_API_KEY ?? 'hs-test-api-key',
     });
 
     const prisma = createPrismaClient(config.databaseUrl);
-    app = await buildApp({ config, prisma });
+    app = await buildApp({ config, prisma, headscale: createStubHeadscale(true) });
   });
 
   afterAll(async () => {
@@ -33,7 +49,7 @@ describe('GET /health (Fastify app.inject against PostgreSQL)', () => {
     }
   });
 
-  it('returns 200 with status ok and database connected', async () => {
+  it('returns 200 with status ok, database connected, and headscale connected', async () => {
     const response = await app.inject({
       method: 'GET',
       url: '/health',
@@ -43,6 +59,7 @@ describe('GET /health (Fastify app.inject against PostgreSQL)', () => {
     const body = response.json();
     expect(body.status).toBe('ok');
     expect(body.database).toBe('connected');
+    expect(body.headscale).toBe('connected');
     expect(typeof body.timestamp).toBe('string');
     expect(Number.isNaN(Date.parse(body.timestamp))).toBe(false);
   });

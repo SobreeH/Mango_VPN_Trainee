@@ -1,3 +1,5 @@
+import type { AuthDirectoryMode } from '@mango/shared';
+
 export interface ApiConfig {
   nodeEnv: string;
   port: number;
@@ -5,16 +7,17 @@ export interface ApiConfig {
   jwtSecret: string;
   refreshSecret: string;
   totpEncryptionKey: string;
-  daemonSharedSecret: string;
-  vpnDaemonUrl: string;
-  wgServerPublicKey: string;
-  wgServerEndpoint: string;
-  wgDns: string[];
+  headscaleUrl: string;
+  headscalePublicUrl: string;
+  headscaleApiKey: string;
+  authDirectoryMode: AuthDirectoryMode;
+  companyDbUrl?: string;
   corsOrigin: string | string[] | boolean;
 }
 
 const MIN_SECRET_LENGTH = 32;
 const HEX_64_REGEX = /^[0-9a-fA-F]{64}$/;
+const VALID_DIRECTORY_MODES: readonly AuthDirectoryMode[] = ['local_prisma', 'external_db'];
 
 function requireNonEmpty(env: NodeJS.ProcessEnv, key: string): string {
   const value = env[key]?.trim();
@@ -38,7 +41,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
   const databaseUrl = requireNonEmpty(env, 'DATABASE_URL');
   const jwtSecret = requireStrongSecret(env, 'JWT_SECRET');
   const refreshSecret = requireStrongSecret(env, 'REFRESH_SECRET');
-  const daemonSharedSecret = requireStrongSecret(env, 'DAEMON_SHARED_SECRET');
+  const headscaleApiKey = requireNonEmpty(env, 'HEADSCALE_API_KEY');
 
   const totpEncryptionKey = requireNonEmpty(env, 'TOTP_ENCRYPTION_KEY');
   if (!HEX_64_REGEX.test(totpEncryptionKey)) {
@@ -52,10 +55,22 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     throw new Error('Environment variable PORT must be a valid TCP port (1-65535)');
   }
 
-  const wgDns = (env.WG_DNS ?? '1.1.1.1')
-    .split(',')
-    .map((d) => d.trim())
-    .filter(Boolean);
+  const rawDirMode = (env.AUTH_DIRECTORY_MODE?.trim() || 'local_prisma') as AuthDirectoryMode;
+  if (!VALID_DIRECTORY_MODES.includes(rawDirMode)) {
+    throw new Error(
+      `Environment variable AUTH_DIRECTORY_MODE must be one of: ${VALID_DIRECTORY_MODES.join(', ')}`,
+    );
+  }
+
+  const companyDbUrl = env.COMPANY_DB_URL?.trim() || undefined;
+  if (rawDirMode === 'external_db' && !companyDbUrl) {
+    throw new Error(
+      'Environment variable COMPANY_DB_URL is required when AUTH_DIRECTORY_MODE=external_db',
+    );
+  }
+
+  const headscaleUrl = (env.HEADSCALE_URL?.trim() || 'http://127.0.0.1:8080').replace(/\/+$/, '');
+  const headscalePublicUrl = (env.HEADSCALE_PUBLIC_URL?.trim() || headscaleUrl).replace(/\/+$/, '');
 
   return {
     nodeEnv: env.NODE_ENV ?? 'development',
@@ -64,11 +79,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     jwtSecret,
     refreshSecret,
     totpEncryptionKey,
-    daemonSharedSecret,
-    vpnDaemonUrl: (env.VPN_DAEMON_URL ?? 'http://127.0.0.1:50051').replace(/\/+$/, ''),
-    wgServerPublicKey: env.WG_SERVER_PUBLIC_KEY?.trim() ?? '',
-    wgServerEndpoint: env.WG_SERVER_ENDPOINT?.trim() || '127.0.0.1:51820',
-    wgDns: wgDns.length > 0 ? wgDns : ['1.1.1.1'],
+    headscaleUrl,
+    headscalePublicUrl,
+    headscaleApiKey,
+    authDirectoryMode: rawDirMode,
+    companyDbUrl,
     corsOrigin: (() => {
       const devOrigins = [
         'http://localhost:3000',

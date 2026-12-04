@@ -12,10 +12,14 @@ import type {
   RoleName,
   VerifyOtpRequest,
 } from '@mango/shared';
-import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import type { ApiConfig } from '../../config.js';
 import { createAuthenticateHook } from '../../middleware/auth.js';
+import {
+  createUserDirectory,
+  ExternalDirectoryNotImplementedError,
+  type UserDirectoryAdapter,
+} from './directory/index.js';
 import { checkRateLimit, clearRateLimit, recordFailedAttempt } from './rate-limit.js';
 import {
   buildOtpauthUri,
@@ -76,9 +80,14 @@ function signAccessToken(
 
 export async function registerAuthRoutes(
   app: FastifyInstance,
-  { config, prisma }: { config: ApiConfig; prisma: PrismaClient },
+  {
+    config,
+    prisma,
+    userDirectory,
+  }: { config: ApiConfig; prisma: PrismaClient; userDirectory?: UserDirectoryAdapter },
 ): Promise<void> {
   const authenticate = createAuthenticateHook(config, prisma);
+  const directory = userDirectory ?? createUserDirectory(config, prisma);
 
   app.post<{ Body: LoginRequest }>('/api/auth/login', async (request, reply) => {
     const username = request.body?.username?.trim();
@@ -102,12 +111,21 @@ export async function registerAuthRoutes(
       });
     }
 
-    const user = await prisma.user.findUnique({
-      where: { username },
-      include: { role: true },
-    });
+    let authResult;
+    try {
+      authResult = await directory.authenticate(username, password);
+    } catch (err) {
+      if (err instanceof ExternalDirectoryNotImplementedError) {
+        return reply.status(501).send({
+          statusCode: 501,
+          error: 'Not Implemented',
+          message: err.message,
+        });
+      }
+      throw err;
+    }
 
-    if (!user) {
+    if (!authResult) {
       await recordFailedAttempt(prisma, rateKey);
       return reply.status(401).send({
         statusCode: 401,
@@ -116,7 +134,7 @@ export async function registerAuthRoutes(
       });
     }
 
-    if (!user.isActive) {
+    if (!authResult.isActive) {
       return reply.status(403).send({
         statusCode: 403,
         error: 'Forbidden',
@@ -124,9 +142,46 @@ export async function registerAuthRoutes(
       });
     }
 
-    const passwordValid = await bcrypt.compare(password, user.passwordHash);
-    if (!passwordValid) {
-      await recordFailedAttempt(prisma, rateKey);
+    let user;
+    if (directory.source === 'external_db') {
+      const role = await prisma.role.findUnique({
+        where: { name: authResult.role },
+      });
+      if (!role) {
+        return reply.status(500).send({
+          statusCode: 500,
+          error: 'Internal Server Error',
+          message: `Role ${authResult.role} is not configured in local database`,
+        });
+      }
+      user = await prisma.user.upsert({
+        where: { externalId: authResult.externalId },
+        update: {
+          username: authResult.username,
+          email: authResult.email,
+          roleId: role.id,
+          isActive: authResult.isActive,
+          authSource: 'external_db',
+        },
+        create: {
+          externalId: authResult.externalId,
+          username: authResult.username,
+          email: authResult.email,
+          passwordHash: `!external:${crypto.randomBytes(32).toString('hex')}`,
+          roleId: role.id,
+          isActive: authResult.isActive,
+          authSource: 'external_db',
+        },
+        include: { role: true },
+      });
+    } else {
+      user = await prisma.user.findUnique({
+        where: { username: authResult.username },
+        include: { role: true },
+      });
+    }
+
+    if (!user) {
       return reply.status(401).send({
         statusCode: 401,
         error: 'Unauthorized',
