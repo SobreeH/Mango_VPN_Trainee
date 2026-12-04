@@ -68,7 +68,6 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET (min 32 chars) in .env}
       REFRESH_SECRET: ${REFRESH_SECRET:?Set REFRESH_SECRET (min 32 chars) in .env}
       TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:?Set TOTP_ENCRYPTION_KEY (64 hex chars) in .env}
-      DAEMON_SHARED_SECRET: ${DAEMON_SHARED_SECRET:?Set DAEMON_SHARED_SECRET (min 32 chars) in .env}
       HEADSCALE_URL: http://headscale:8080
       HEADSCALE_PUBLIC_URL: ${HEADSCALE_PUBLIC_URL:-http://localhost:8080}
       HEADSCALE_API_KEY: ${HEADSCALE_API_KEY:?Set HEADSCALE_API_KEY in .env}
