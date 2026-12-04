@@ -1,28 +1,21 @@
 import type {
-  AgentVersionDto,
-  AgentVersionListResponse,
+  AclPolicyDto,
+  AclPolicyTemplateListResponse,
+  ApproveNodeRoutesRequest,
   AuditLogListResponse,
   AuditLogQuery,
-  CreateAgentVersionRequest,
+  CreatePreAuthKeyRequest,
+  CreatePreAuthKeyResponse,
   CreateUserRequest,
-  CreateVpnGatewayRequest,
-  CreateVpnPolicyRequest,
-  DeleteGatewayResponse,
-  DeletePolicyResponse,
-  DeviceDto,
-  DeviceListResponse,
-  DisconnectAllSessionsResponse,
-  UpdateAgentVersionRequest,
+  ExpirePreAuthKeyRequest,
+  HeadscaleAnalyticsSummaryDto,
+  HeadscaleNodeDto,
+  HeadscaleNodeListResponse,
+  PreAuthKeyListResponse,
+  UpdateAclPolicyRequest,
   UpdateUserStatusRequest,
-  UpdateVpnGatewayRequest,
   UserDto,
   UserListResponse,
-  VpnGatewayDto,
-  VpnGatewayListResponse,
-  VpnPolicyDto,
-  VpnPolicyListResponse,
-  VpnSessionDto,
-  VpnSessionListResponse,
 } from '@mango/shared';
 import { fetchWithRefresh, type AuthRefreshContext } from '../api/auth';
 import { getApiBaseUrl } from './env';
@@ -64,6 +57,68 @@ async function requestJson<T>(
   return (await response.json()) as T;
 }
 
+// ============================================================================
+// Self-Service VPN Endpoints (/api/vpn/me/*)
+// ============================================================================
+
+export function fetchMyNodes(
+  apiBaseUrl: string,
+  accessToken: string,
+  auth?: AuthRefreshContext,
+): Promise<HeadscaleNodeListResponse> {
+  return requestJson<HeadscaleNodeListResponse>(
+    `${apiBaseUrl}/api/vpn/me/nodes`,
+    accessToken,
+    undefined,
+    auth,
+  );
+}
+
+export function fetchMyPreAuthKeys(
+  apiBaseUrl: string,
+  accessToken: string,
+  auth?: AuthRefreshContext,
+): Promise<PreAuthKeyListResponse> {
+  return requestJson<PreAuthKeyListResponse>(
+    `${apiBaseUrl}/api/vpn/me/preauth-keys`,
+    accessToken,
+    undefined,
+    auth,
+  );
+}
+
+export function createMyPreAuthKey(
+  apiBaseUrl: string,
+  accessToken: string,
+  payload: Omit<CreatePreAuthKeyRequest, 'targetUserId'>,
+  auth?: AuthRefreshContext,
+): Promise<CreatePreAuthKeyResponse> {
+  return requestJson<CreatePreAuthKeyResponse>(
+    `${apiBaseUrl}/api/vpn/me/preauth-keys`,
+    accessToken,
+    { method: 'POST', body: JSON.stringify(payload) },
+    auth,
+  );
+}
+
+export function expireMyPreAuthKey(
+  apiBaseUrl: string,
+  accessToken: string,
+  key: string,
+  auth?: AuthRefreshContext,
+): Promise<{ success: boolean }> {
+  return requestJson<{ success: boolean }>(
+    `${apiBaseUrl}/api/vpn/me/preauth-keys/expire`,
+    accessToken,
+    { method: 'POST', body: JSON.stringify({ key }) },
+    auth,
+  );
+}
+
+// ============================================================================
+// Admin Users & Audit Logs
+// ============================================================================
+
 export function fetchAuditLogs(
   apiBaseUrl: string,
   accessToken: string,
@@ -88,54 +143,6 @@ export function fetchAuditLogs(
   );
 }
 
-export function fetchAgentVersions(
-  apiBaseUrl: string,
-  accessToken: string,
-  auth?: AuthRefreshContext,
-): Promise<AgentVersionListResponse> {
-  return requestJson<AgentVersionListResponse>(
-    `${apiBaseUrl}/api/agent-versions`,
-    accessToken,
-    undefined,
-    auth,
-  );
-}
-
-export function createAgentVersion(
-  apiBaseUrl: string,
-  accessToken: string,
-  payload: CreateAgentVersionRequest,
-  auth?: AuthRefreshContext,
-): Promise<AgentVersionDto> {
-  return requestJson<AgentVersionDto>(
-    `${apiBaseUrl}/api/agent-versions`,
-    accessToken,
-    {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    },
-    auth,
-  );
-}
-
-export function updateAgentVersion(
-  apiBaseUrl: string,
-  accessToken: string,
-  id: string,
-  payload: UpdateAgentVersionRequest,
-  auth?: AuthRefreshContext,
-): Promise<AgentVersionDto> {
-  return requestJson<AgentVersionDto>(
-    `${apiBaseUrl}/api/agent-versions/${encodeURIComponent(id)}`,
-    accessToken,
-    {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    },
-    auth,
-  );
-}
-
 export function fetchUsers(
   apiBaseUrl: string,
   accessToken: string,
@@ -153,10 +160,7 @@ export function createUser(
   return requestJson<UserDto>(
     `${apiBaseUrl}/api/users`,
     accessToken,
-    {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    },
+    { method: 'POST', body: JSON.stringify(payload) },
     auth,
   );
 }
@@ -164,205 +168,165 @@ export function createUser(
 export function updateUserStatus(
   apiBaseUrl: string,
   accessToken: string,
-  id: string,
+  userId: string,
   payload: UpdateUserStatusRequest,
   auth?: AuthRefreshContext,
 ): Promise<UserDto> {
   return requestJson<UserDto>(
-    `${apiBaseUrl}/api/users/${encodeURIComponent(id)}/status`,
+    `${apiBaseUrl}/api/users/${encodeURIComponent(userId)}/status`,
     accessToken,
-    {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    },
+    { method: 'PATCH', body: JSON.stringify(payload) },
     auth,
   );
 }
 
-export function fetchDevices(
-  apiBaseUrl: string,
-  accessToken: string,
-  auth?: AuthRefreshContext,
-): Promise<DeviceListResponse> {
-  return requestJson<DeviceListResponse>(`${apiBaseUrl}/api/devices`, accessToken, undefined, auth);
-}
+// ============================================================================
+// Admin Headscale Nodes, Pre-Auth Keys, ACL Policy & Analytics
+// ============================================================================
 
-export function revokeDevice(
+export function fetchNodes(
   apiBaseUrl: string,
   accessToken: string,
-  id: string,
+  user?: string,
   auth?: AuthRefreshContext,
-): Promise<DeviceDto> {
-  return requestJson<DeviceDto>(
-    `${apiBaseUrl}/api/devices/${encodeURIComponent(id)}/revoke`,
-    accessToken,
-    {
-      method: 'POST',
-      body: JSON.stringify({}),
-    },
-    auth,
-  );
-}
-
-export function fetchSessions(
-  apiBaseUrl: string,
-  accessToken: string,
-  auth?: AuthRefreshContext,
-): Promise<VpnSessionListResponse> {
-  return requestJson<VpnSessionListResponse>(
-    `${apiBaseUrl}/api/sessions`,
+): Promise<HeadscaleNodeListResponse> {
+  const qs = user?.trim() ? `?user=${encodeURIComponent(user.trim())}` : '';
+  return requestJson<HeadscaleNodeListResponse>(
+    `${apiBaseUrl}/api/nodes${qs}`,
     accessToken,
     undefined,
     auth,
   );
 }
 
-export function disconnectSession(
+export function expireNode(
   apiBaseUrl: string,
   accessToken: string,
-  id: string,
+  nodeId: string,
   auth?: AuthRefreshContext,
-): Promise<VpnSessionDto> {
-  return requestJson<VpnSessionDto>(
-    `${apiBaseUrl}/api/sessions/${encodeURIComponent(id)}/disconnect`,
+): Promise<{ success: boolean; id: string }> {
+  return requestJson<{ success: boolean; id: string }>(
+    `${apiBaseUrl}/api/nodes/${encodeURIComponent(nodeId)}/expire`,
     accessToken,
-    {
-      method: 'POST',
-      body: JSON.stringify({}),
-    },
+    { method: 'POST', body: JSON.stringify({}) },
     auth,
   );
 }
 
-export function disconnectAllSessions(
+export function deleteNode(
   apiBaseUrl: string,
   accessToken: string,
+  nodeId: string,
   auth?: AuthRefreshContext,
-): Promise<DisconnectAllSessionsResponse> {
-  return requestJson<DisconnectAllSessionsResponse>(
-    `${apiBaseUrl}/api/sessions/disconnect-all`,
-    accessToken,
-    {
-      method: 'POST',
-      body: JSON.stringify({}),
-    },
-    auth,
-  );
-}
-
-export function fetchPolicies(
-  apiBaseUrl: string,
-  accessToken: string,
-  auth?: AuthRefreshContext,
-): Promise<VpnPolicyListResponse> {
-  return requestJson<VpnPolicyListResponse>(
-    `${apiBaseUrl}/api/policies`,
-    accessToken,
-    undefined,
-    auth,
-  );
-}
-
-export function createPolicy(
-  apiBaseUrl: string,
-  accessToken: string,
-  payload: CreateVpnPolicyRequest,
-  auth?: AuthRefreshContext,
-): Promise<VpnPolicyDto> {
-  return requestJson<VpnPolicyDto>(
-    `${apiBaseUrl}/api/policies`,
-    accessToken,
-    {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    },
-    auth,
-  );
-}
-
-export function deletePolicy(
-  apiBaseUrl: string,
-  accessToken: string,
-  id: string,
-  auth?: AuthRefreshContext,
-): Promise<DeletePolicyResponse> {
-  return requestJson<DeletePolicyResponse>(
-    `${apiBaseUrl}/api/policies/${encodeURIComponent(id)}`,
+): Promise<{ success: boolean; id: string }> {
+  return requestJson<{ success: boolean; id: string }>(
+    `${apiBaseUrl}/api/nodes/${encodeURIComponent(nodeId)}`,
     accessToken,
     { method: 'DELETE' },
     auth,
   );
 }
 
-export function fetchGateways(
+export function approveNodeRoutes(
   apiBaseUrl: string,
   accessToken: string,
+  nodeId: string,
+  payload: ApproveNodeRoutesRequest,
   auth?: AuthRefreshContext,
-): Promise<VpnGatewayListResponse> {
-  return requestJson<VpnGatewayListResponse>(
-    `${apiBaseUrl}/api/gateways`,
+): Promise<HeadscaleNodeDto> {
+  return requestJson<HeadscaleNodeDto>(
+    `${apiBaseUrl}/api/nodes/${encodeURIComponent(nodeId)}/routes`,
+    accessToken,
+    { method: 'POST', body: JSON.stringify(payload) },
+    auth,
+  );
+}
+
+export function fetchPreAuthKeys(
+  apiBaseUrl: string,
+  accessToken: string,
+  user?: string,
+  auth?: AuthRefreshContext,
+): Promise<PreAuthKeyListResponse> {
+  const qs = user?.trim() ? `?user=${encodeURIComponent(user.trim())}` : '';
+  return requestJson<PreAuthKeyListResponse>(
+    `${apiBaseUrl}/api/preauth-keys${qs}`,
     accessToken,
     undefined,
     auth,
   );
 }
 
-export function createGateway(
+export function createPreAuthKey(
   apiBaseUrl: string,
   accessToken: string,
-  payload: CreateVpnGatewayRequest,
+  payload: CreatePreAuthKeyRequest,
   auth?: AuthRefreshContext,
-): Promise<VpnGatewayDto> {
-  return requestJson<VpnGatewayDto>(
-    `${apiBaseUrl}/api/gateways`,
+): Promise<CreatePreAuthKeyResponse> {
+  return requestJson<CreatePreAuthKeyResponse>(
+    `${apiBaseUrl}/api/preauth-keys`,
     accessToken,
-    {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    },
+    { method: 'POST', body: JSON.stringify(payload) },
     auth,
   );
 }
 
-export function updateGateway(
+export function expirePreAuthKey(
   apiBaseUrl: string,
   accessToken: string,
-  id: string,
-  payload: UpdateVpnGatewayRequest,
+  payload: ExpirePreAuthKeyRequest,
   auth?: AuthRefreshContext,
-): Promise<VpnGatewayDto> {
-  return requestJson<VpnGatewayDto>(
-    `${apiBaseUrl}/api/gateways/${encodeURIComponent(id)}`,
+): Promise<{ success: boolean }> {
+  return requestJson<{ success: boolean }>(
+    `${apiBaseUrl}/api/preauth-keys/expire`,
     accessToken,
-    {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    },
+    { method: 'POST', body: JSON.stringify(payload) },
     auth,
   );
 }
 
-export function deleteGateway(
+export function fetchAclPolicy(
   apiBaseUrl: string,
   accessToken: string,
-  id: string,
   auth?: AuthRefreshContext,
-): Promise<DeleteGatewayResponse> {
-  return requestJson<DeleteGatewayResponse>(
-    `${apiBaseUrl}/api/gateways/${encodeURIComponent(id)}`,
+): Promise<AclPolicyDto> {
+  return requestJson<AclPolicyDto>(`${apiBaseUrl}/api/policy`, accessToken, undefined, auth);
+}
+
+export function updateAclPolicy(
+  apiBaseUrl: string,
+  accessToken: string,
+  payload: UpdateAclPolicyRequest,
+  auth?: AuthRefreshContext,
+): Promise<AclPolicyDto> {
+  return requestJson<AclPolicyDto>(
+    `${apiBaseUrl}/api/policy`,
     accessToken,
-    { method: 'DELETE' },
+    { method: 'PUT', body: JSON.stringify(payload) },
     auth,
   );
 }
 
-export function fetchAvailableAgentVersions(
+export function fetchAclPolicyTemplates(
   apiBaseUrl: string,
   accessToken: string,
   auth?: AuthRefreshContext,
-): Promise<AgentVersionListResponse> {
-  return requestJson<AgentVersionListResponse>(
-    `${apiBaseUrl}/api/vpn/agent-versions`,
+): Promise<AclPolicyTemplateListResponse> {
+  return requestJson<AclPolicyTemplateListResponse>(
+    `${apiBaseUrl}/api/policy/templates`,
+    accessToken,
+    undefined,
+    auth,
+  );
+}
+
+export function fetchAnalyticsSummary(
+  apiBaseUrl: string,
+  accessToken: string,
+  auth?: AuthRefreshContext,
+): Promise<HeadscaleAnalyticsSummaryDto> {
+  return requestJson<HeadscaleAnalyticsSummaryDto>(
+    `${apiBaseUrl}/api/analytics/summary`,
     accessToken,
     undefined,
     auth,
