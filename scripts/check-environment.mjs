@@ -1,8 +1,14 @@
 #!/usr/bin/env node
-// MANGO VPN environment readiness check. Zero dependencies; runs on Linux, macOS, and Windows.
+// MANGO VPN v2 environment readiness check. Zero dependencies; runs on Linux, macOS, and Windows.
 import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
 import os from 'node:os';
+import path from 'node:path';
 import process from 'node:process';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ENV_FILE = path.join(ROOT, '.env');
 
 const IS_WINDOWS = process.platform === 'win32';
 const ROLES = ['All', 'Rain', 'Sobree'];
@@ -79,15 +85,6 @@ const CORE_TOOLS = [
 const SOBREE_TOOLS = [
   { name: 'Docker CLI', command: 'docker', args: ['-v'], min: [24, 0, 0], minLabel: '>= 24.0.0', tier: 'sobree' },
   { name: 'Docker Compose', command: 'docker', args: ['compose', 'version'], min: [2, 20, 0], minLabel: '>= v2.20.0', tier: 'sobree' },
-  {
-    name: 'Go Toolchain',
-    command: 'go',
-    args: ['version'],
-    min: [1, 22, 0],
-    minLabel: '>= 1.22.0 (1.26+ for agent)',
-    recommended: [1, 26, 0],
-    tier: 'sobree',
-  },
 ];
 
 const REQUIRED_FOR = {
@@ -95,19 +92,29 @@ const REQUIRED_FOR = {
   sobree: 'Sobree (Senior Dev)',
 };
 
-function nativeTools() {
-  if (IS_WINDOWS) {
-    return [{ name: 'WireGuard (wireguard.exe)', command: 'where.exe', args: ['wireguard.exe'] }];
+function readEnvFile(filePath) {
+  if (!fs.existsSync(filePath)) return {};
+  const result = {};
+  const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/);
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eqIdx = trimmed.indexOf('=');
+    if (eqIdx <= 0) continue;
+    result[trimmed.slice(0, eqIdx).trim()] = trimmed.slice(eqIdx + 1).trim();
   }
-  if (process.platform === 'linux') {
-    return [
-      { name: 'WireGuard (wg)', command: 'wg', args: ['--version'] },
-      { name: 'wg-quick', command: 'sh', args: ['-c', 'command -v wg-quick'] },
-      { name: 'ip', command: 'ip', args: ['-V'] },
-      { name: 'nft', command: 'nft', args: ['--version'] },
-    ];
-  }
-  return [];
+  return result;
+}
+
+function checkHeadscaleEnv() {
+  const envFileValues = readEnvFile(ENV_FILE);
+  const headscaleUrl = process.env.HEADSCALE_URL || envFileValues.HEADSCALE_URL || '';
+  const headscaleApiKey = process.env.HEADSCALE_API_KEY || envFileValues.HEADSCALE_API_KEY || '';
+  return {
+    envExists: fs.existsSync(ENV_FILE),
+    headscaleUrl,
+    headscaleApiKeySet: headscaleApiKey.length > 0,
+  };
 }
 
 function checkTool(tool, role) {
@@ -143,18 +150,6 @@ function checkTool(tool, role) {
   };
 }
 
-function checkNativeTool(tool) {
-  const result = run(tool.command, tool.args);
-  const firstLine = result.ok ? result.output.split(/\r?\n/)[0].trim() : '';
-  return {
-    name: tool.name,
-    status: result.ok ? 'READY' : 'OPTIONAL',
-    detected: result.ok ? firstLine || 'found' : 'Not found on PATH',
-    requiredFor: 'Sobree (real tunnel mode only)',
-    minimum: '-',
-  };
-}
-
 function checkDockerDaemon() {
   try {
     execTool('docker', ['info'], { stdio: 'ignore', timeout: 5000, windowsHide: true });
@@ -177,7 +172,6 @@ function installHint(name) {
       Git: 'winget install Git.Git',
       'Docker CLI': 'winget install Docker.DockerDesktop, then start Docker Desktop',
       'Docker Compose': 'bundled with Docker Desktop',
-      'Go Toolchain': 'winget install GoLang.Go (or the .msi from https://go.dev/dl/)',
     };
     return hints[name];
   }
@@ -187,7 +181,6 @@ function installHint(name) {
     Git: 'install git with your package manager (for example: sudo apt install git)',
     'Docker CLI': 'install Docker Engine from https://docs.docker.com/engine/install/',
     'Docker Compose': 'install the docker-compose-plugin (v2) package',
-    'Go Toolchain': 'install Go 1.26+ from https://go.dev/dl/',
   };
   return hints[name];
 }
@@ -222,12 +215,12 @@ function main() {
   const coreRows = CORE_TOOLS.map((tool) => checkTool(tool, role));
   const sobreeRows = SOBREE_TOOLS.map((tool) => checkTool(tool, role));
   const tools = [...coreRows, ...sobreeRows];
-  const nativeRows = nativeTools().map(checkNativeTool);
   const dockerDaemon = sobreeRows[0].status === 'READY' ? checkDockerDaemon() : 'NOT CHECKED (Docker CLI missing)';
+  const headscaleEnv = checkHeadscaleEnv();
 
   console.log('');
   console.log('============================================================');
-  console.log('   MANGO VPN - Development Environment Readiness Check');
+  console.log('   MANGO VPN v2 - Development Environment Readiness Check');
   console.log('============================================================');
   console.log(`Role      : ${role}`);
   console.log(`Platform  : ${platformLabel()}`);
@@ -235,28 +228,27 @@ function main() {
   console.log('Tool Status:');
   printTable(tools);
   console.log('');
-
-  if (nativeRows.length) {
-    console.log('WireGuard / Gateway Tools (OPTIONAL unless you run a real tunnel):');
-    printTable(nativeRows);
-  } else {
-    console.log('WireGuard / Gateway Tools: not checked on this platform (use Docker vpn-gateway or the mock daemon).');
-  }
-  console.log('');
   console.log(`Docker daemon: ${dockerDaemon}`);
+  console.log(
+    `Headscale v2 (.env): HEADSCALE_URL=${headscaleEnv.headscaleUrl || '(unset)'} | HEADSCALE_API_KEY=${headscaleEnv.headscaleApiKeySet ? 'SET' : 'UNSET'}`,
+  );
+  if (!headscaleEnv.envExists) {
+    console.log('  [NOTE] .env not found. Run `npm run env:init` to generate local secrets and Headscale v2 defaults.');
+  } else if (!headscaleEnv.headscaleApiKeySet) {
+    console.log(
+      '  [NOTE] HEADSCALE_API_KEY is unset. After `docker compose up -d headscale`, run `docker exec mango-headscale headscale apikeys create`.',
+    );
+  }
   console.log('');
 
   const missingCore = coreRows.filter((row) => row.status === 'MISSING');
   const missingSobree = sobreeRows.filter((row) => row.status === 'MISSING');
-  const goRow = sobreeRows.find((row) => row.name === 'Go Toolchain');
-  const goBelowRecommended =
-    goRow?.status === 'READY' && goRow.version && compareVersions(goRow.version, goRow.recommended) < 0;
 
   console.log('Role Readiness Summary:');
   if (missingCore.length === 0) {
     console.log('  [READY] Rain (Junior Dev): Node.js, npm, and Git are installed.');
     console.log(
-      '          Next: npm run db:start | npm run mock:daemon | npm run mock:agent | npm run dev:api | npm run dev:portal',
+      '          Next: npm run db:start | docker compose up -d headscale | npm run dev:api | npm run dev:portal',
     );
   } else {
     console.log(`  [BLOCKED] Rain (Junior Dev): missing ${missingCore.map((row) => row.name).join(', ')}.`);
@@ -264,28 +256,14 @@ function main() {
   }
 
   if (role === 'Rain') {
-    console.log('  [SKIPPED] Sobree readiness is not required for --role Rain (Docker and Go are OPTIONAL).');
-  } else if (missingSobree.length === 0 && !goBelowRecommended) {
-    console.log('  [READY] Sobree (Senior Dev): Node.js, Docker, Docker Compose, and Go are installed.');
+    console.log('  [SKIPPED] Sobree readiness is not required for --role Rain (Docker is OPTIONAL).');
+  } else if (missingSobree.length === 0) {
+    console.log('  [READY] Sobree (Senior Dev): Node.js, Docker, and Docker Compose are installed.');
     console.log(`          Docker daemon: ${dockerDaemon.split(' ')[0]}`);
   } else {
     const label = role === 'Sobree' ? '[BLOCKED]' : '[PARTIAL]';
     console.log(`  ${label} Sobree (Senior Dev):`);
     missingSobree.forEach((row) => console.log(`            - ${row.name} missing: ${installHint(row.name)}`));
-    if (goBelowRecommended) {
-      console.log(`            - Go ${goRow.detected} is below 1.26, which Sobree/agent-windows/go.mod requires.`);
-    }
-    if (IS_WINDOWS) {
-      console.log('          Agent: run from an Administrator PowerShell (cd Sobree\\agent-windows; go run .)');
-    } else {
-      console.log('          Agent: run as root (cd Sobree/agent-windows && sudo -E go run .)');
-    }
-  }
-
-  const sobreeNativeMissing = nativeRows.some((row) => row.status === 'OPTIONAL');
-  if (role !== 'Rain' && sobreeNativeMissing) {
-    console.log('  [NOTE] Native WireGuard tools not found. Docker vpn-gateway or the mock daemon still works;');
-    console.log('         real tunnel activation needs wireguard.exe (Windows) or wg-quick (Linux).');
   }
 
   let exitCode = 0;
