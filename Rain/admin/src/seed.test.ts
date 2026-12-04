@@ -73,6 +73,7 @@ describe('Database Seeder (Rain/admin/src/seed.ts)', () => {
     expect(admin!.role.name).toBe(RoleName.ADMIN);
     expect(admin!.isActive).toBe(true);
     expect(admin!.totpEnabled).toBe(false);
+    expect(admin!.authSource).toBe('local_prisma');
     expect(await bcrypt.compare('StrongAdminPassword!99', admin!.passwordHash)).toBe(true);
 
     // Idempotent second run
@@ -83,46 +84,5 @@ describe('Database Seeder (Rain/admin/src/seed.ts)', () => {
     });
     expect(await prisma.user.count()).toBe(1);
     expect(await prisma.role.count()).toBe(3);
-  });
-});
-
-describe('AgentVersion seed configuration', () => {
-  function mockPrisma() {
-    const agentVersion = { upsert: async (args: unknown) => args };
-    const role = {
-      upsert: async ({ create }: { create: { name: RoleName; description: string } }) => ({ id: create.name, ...create }),
-    };
-    const user = { upsert: async () => ({}) };
-    const vpnGateway = { upsert: async () => ({}) };
-    return { role, user, vpnGateway, agentVersion } as unknown as PrismaClient;
-  }
-
-  const baseEnv = {
-    SEED_ADMIN_USERNAME: 'admin',
-    SEED_ADMIN_PASSWORD: 'StrongAdminPassword!99',
-  };
-
-  it('requires all AgentVersion variables together', async () => {
-    await expect(seedDatabase(mockPrisma(), { ...baseEnv, SEED_AGENT_VERSION: '2.0.0' })).rejects.toThrow(
-      /SEED_AGENT_DOWNLOAD_URL.*SEED_AGENT_SHA256/i,
-    );
-  });
-
-  it('upserts a normalized Windows AgentVersion with required status', async () => {
-    const calls: unknown[] = [];
-    const prisma = mockPrisma() as unknown as { agentVersion: { upsert: (args: unknown) => Promise<unknown> } };
-    prisma.agentVersion.upsert = async (args) => { calls.push(args); return args; };
-    await seedDatabase(prisma as unknown as PrismaClient, {
-      ...baseEnv,
-      SEED_AGENT_VERSION: '2.0.0',
-      SEED_AGENT_DOWNLOAD_URL: ' https://example.test/mango.exe ',
-      SEED_AGENT_SHA256: 'A'.repeat(64),
-      SEED_AGENT_REQUIRED: '1',
-    });
-    expect(calls[0]).toEqual(expect.objectContaining({
-      where: { version_platform: { version: '2.0.0', platform: 'windows-x64' } },
-      create: expect.objectContaining({ checksumSha256: 'a'.repeat(64), isMandatory: true }),
-      update: expect.objectContaining({ checksumSha256: 'a'.repeat(64), isMandatory: true }),
-    }));
   });
 });

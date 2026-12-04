@@ -1,26 +1,27 @@
 import type { FastifyPluginAsync, preHandlerHookHandler } from 'fastify';
 import type { Prisma, PrismaClient } from '@prisma/client';
-import type { AuditLogDto, AuditLogListResponse, DaemonSyncPoliciesRequest } from '@mango/shared';
-import { registerAgentVersionRoutes } from './agent-versions.js';
-import { registerUserRoutes } from './users.js';
-import { registerDeviceRoutes } from './devices.js';
-import { registerSessionRoutes } from './sessions.js';
+import type { AuditLogDto, AuditLogListResponse } from '@mango/shared';
+import { registerAnalyticsRoutes } from './analytics.js';
+import { UUID_REGEX, type AdminHeadscaleClient } from './headscale-client.js';
+import { registerNodeRoutes } from './nodes.js';
 import { registerPolicyRoutes } from './policies.js';
-import { registerGatewayRoutes } from './gateways.js';
-import type { AdminVpnDaemonClient } from './revocation.js';
+import { registerPreAuthKeyRoutes } from './preauth-keys.js';
+import { registerUserRoutes } from './users.js';
 
+export * from './analytics.js';
 export * from './audit.js';
-export * from './agent-versions.js';
-export * from './gateways.js';
+export * from './headscale-client.js';
+export * from './nodes.js';
 export * from './policies.js';
-export * from './revocation.js';
+export * from './preauth-keys.js';
+export * from './users.js';
 
 export interface AdminPluginOptions {
   prisma: PrismaClient;
   authenticate: preHandlerHookHandler;
   requireAdmin: preHandlerHookHandler;
-  vpnDaemon?: AdminVpnDaemonClient;
-  syncPolicies?: (req: DaemonSyncPoliciesRequest) => Promise<void>;
+  headscale: AdminHeadscaleClient;
+  headscalePublicUrl: string;
 }
 
 interface AuditLogsQueryParams {
@@ -34,10 +35,8 @@ interface AuditLogsQueryParams {
   search?: string;
 }
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export const adminPlugin: FastifyPluginAsync<AdminPluginOptions> = async (app, options) => {
-  const { prisma, authenticate, requireAdmin, vpnDaemon, syncPolicies } = options;
+  const { prisma, authenticate, requireAdmin, headscale, headscalePublicUrl } = options;
 
   app.addHook('preHandler', authenticate);
   app.addHook('preHandler', requireAdmin);
@@ -69,14 +68,18 @@ export const adminPlugin: FastifyPluginAsync<AdminPluginOptions> = async (app, o
       if (q.from) {
         const fromDate = new Date(q.from);
         if (Number.isNaN(fromDate.getTime())) {
-          return reply.status(400).send({ statusCode: 400, error: 'Bad Request', message: 'Invalid from date' });
+          return reply
+            .status(400)
+            .send({ statusCode: 400, error: 'Bad Request', message: 'Invalid from date' });
         }
         where.createdAt.gte = fromDate;
       }
       if (q.to) {
         const toDate = new Date(q.to);
         if (Number.isNaN(toDate.getTime())) {
-          return reply.status(400).send({ statusCode: 400, error: 'Bad Request', message: 'Invalid to date' });
+          return reply
+            .status(400)
+            .send({ statusCode: 400, error: 'Bad Request', message: 'Invalid to date' });
         }
         where.createdAt.lte = toDate;
       }
@@ -126,10 +129,9 @@ export const adminPlugin: FastifyPluginAsync<AdminPluginOptions> = async (app, o
     return reply.status(200).send(response);
   });
 
-  registerAgentVersionRoutes(app, prisma);
-  registerUserRoutes(app, prisma, vpnDaemon);
-  registerDeviceRoutes(app, prisma, vpnDaemon);
-  registerSessionRoutes(app, prisma, vpnDaemon);
-  registerPolicyRoutes(app, prisma, syncPolicies);
-  registerGatewayRoutes(app, prisma);
+  registerUserRoutes(app, prisma, headscale);
+  registerNodeRoutes(app, prisma, headscale);
+  registerPreAuthKeyRoutes(app, prisma, headscale, headscalePublicUrl);
+  registerPolicyRoutes(app, prisma, headscale);
+  registerAnalyticsRoutes(app, prisma, headscale);
 };
