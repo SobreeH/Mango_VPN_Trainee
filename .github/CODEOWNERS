@@ -3,6 +3,7 @@
 /packages/shared/        @SobreeH
 /docker-compose.yml      @SobreeH
 /deploy/                 @SobreeH
+/deploy/headscale/       @SobreeH
 /.github/                @SobreeH
 /AGENTS.md               @SobreeH
 /scripts/check-guardrails.mjs @SobreeH
