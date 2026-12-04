@@ -1,0 +1,114 @@
+================================================================================
+  DAILY LOG — Wansobree Hajihama
+  วันที่: 2026-12-01
+================================================================================
+
+  Name:               วันศ็อบรี หะยีหะมะ
+  Role:               Trainee IT Operations Support
+  Mentor:             นาย ภัทราวุธ ธัญโชติภูวดล (พี่แพท)
+  Related Project:    Mango VPN System
+  Related TODO ID:    ไม่มี
+  Working Time:       08:30 - 17:30
+  Submission Time:    17:30
+  สัปดาห์ที่ / วันที่:  สัปดาห์ที่ 4 วันที่ 2
+
+1. วันนี้ทำอะไร (สรุป 2-3 บรรทัด)
+--------------------------------------------------------------------------------
+    วันนี้เป็นวันที่สองของสัปดาห์ที่ 4 ได้ดำเนินงานตามแผนใน `project-timeline-16w.md` โดยขยายสัญญาข้อมูลกลาง (`packages/shared/src/contracts.ts`) ในส่วน `AgentHealthResponse` และพัฒนาการเชื่อมต่อ UI ตามบทบาทผู้ใช้ (`ADMIN`, `STAFF`, `CLIENT`) ร่วมกับการปรับปรุง Client Agent ให้รองรับการทำงานบน Windows เป็นหลัก ทั้งระบบ Tray App, ตัวติดตั้ง NSIS, ระบบอัปเดตเวอร์ชัน, เอกสารคู่มือสองภาษา และ GNS3/Track C Lab รวม 17 คอมมิตใน `Mango_VPN_Trainee` พร้อมทั้งสังเกตการณ์และสนับสนุนทีม IT ในการเตรียมความพร้อม Windows Server สำหรับใช้งานจริง (Production) อย่างต่อเนื่อง
+
+2. รายละเอียดงานที่ทำ (เรียงลำดับ)
+--------------------------------------------------------------------------------
+   1) ลงเวลาเข้างานเวลา 08:30 น.
+   2) ขยายสัญญาข้อมูลกลางและปรับปรุง UI ตามบทบาทสำหรับขั้นตอนจับคู่และอัปเดต Agent (`packages/shared/src/contracts.ts`, `Rain/portal/`):
+      - ทบทวนและขยายโครงสร้าง `AgentHealthResponse` ใน `packages/shared/src/contracts.ts` (ควบคู่กับ `supportsDevUserHint`) โดยเพิ่มฟิลด์ `platform?: string`, `supportsInteractivePairing?: boolean` และ `configLocked?: boolean` ในคอมมิต `2c6ea37` (`feat(shared): add platform and interactive pairing metadata to AgentHealthResponse`)
+      - พัฒนาและปรับปรุงหน้า Portal สำหรับขั้นตอนเตรียมติดตั้งตัวโปรแกรม จับคู่ Agent แบบคลิกเดียว (One-Click Pairing) การเลือก Gateway ที่ใช้งานได้ ข้อความในการ์ดช่วยเหลือ (`Help`) และความสอดคล้องของตัวจำลองใน `Rain/portal/src/App.tsx`, `Rain/portal/src/api/agent.ts`, `Rain/portal/src/components/AgentStatusCard.tsx` และ `scripts/mock-agent.js` (คอมมิต `dbab016`, `827fde9`)
+      - เพิ่มระบบจัดการอัปเดต Windows Agent ใน `Rain/portal/src/lib/agentVersion.ts`, `Rain/portal/src/components/AgentVersionsTab.tsx`, `Rain/admin/src/seed.ts` และ `Rain/portal/nginx.conf` (คอมมิต `92d080a`) พร้อมแก้ไขบั๊ก Render Loop ใน `AgentStatusCard` และเพิ่มการติดตามสถานะ HTTP 426 รวมถึง Unit Test ใน `AgentStatusCard.test.tsx` (คอมมิต `673d870`)
+   3) พัฒนา Client Agent แบบ Windows-First Lifecycle, แอป System Tray, ตัวติดตั้ง และ Unit Tests (`Sobree/agent-windows/`, `scripts/package-agent.sh`, `.github/workflows/build-agent-packages.yml`):
+      - พัฒนาระบบบันทึกการตั้งค่าถาวร (Persisted Config), การรองรับ Custom CA TLS, คำสั่งจัดการบริการผ่าน CLI และโฟลว์ `/pair` ใน `cli.go`, `config.go`, `pair.go`, `service_install_windows.go` และ `service_install_other.go` พร้อม Unit Tests (คอมมิต `36df0f6`) รวมถึงสคริปต์และ CI สำหรับสร้างแพ็กเกจ Windows NSIS (`mango-agent.nsi`) และ Linux deb/rpm (`scripts/package-agent.sh`, `.github/workflows/build-agent-packages.yml`, คอมมิต `e61a4e8`)
+      - เพิ่มการจัดการ Lifecycle ผ่าน Windows Tray, ช่องทาง IPC (`tray_ipc.go`, `tray_ipc_windows.go`), ลูปไอคอนและเมนู Win32 Tray ฉบับสมบูรณ์ (`cmd/mango-agent-tray/main_windows.go`) และปรับแต่งตัวติดตั้ง NSIS (คอมมิต `770e9b5`, `e2eb7ef`) จากนั้นแยกโมเดลเมนูที่ไม่ผูก Build Tag (`cmd/mango-agent-tray/menu.go`) ออกมาเพื่อเขียน Unit Test บน Linux ใน `cmd/mango-agent-tray/tray_test.go` (ครอบคลุมสถานะต่าง ๆ และการตรวจ URL เฉพาะ `http`/`https` ผ่าน `isHTTPOpenableURL`) บนสาขา `wt-win-agent-tray` (คอมมิต `b0c5c71`)
+   4) ปรับปรุงความเสถียรของสภาพแวดล้อม GNS3 / Cloud Deployment และปรับเอกสารคู่มือสองภาษา (`deploy/gns3/`, `deploy/cloud-vm/`, `docs/tutorial/`):
+      - แก้ไขการโหลดไฟล์ Env ใน Lab Compose, Entrypoint ของ Daemon และ `PGDATA` ของ PostgreSQL (`44682ca`), เพิ่ม Flag สำหรับกำหนด/หมุนเวียนรหัสผ่านและตรวจความพร้อมของพอร์ต Ethernet บนเราเตอร์ใน `provision-gns3-lab.py` (`cccd433`), ปรับขั้นตอนสร้าง Pairing Token และติดตั้ง ECS ใน Track C (`46eaeda`), อัปเดตการให้บริการไฟล์ `/downloads/` ผ่าน Caddy และการตั้งค่า GNS3/Cloud VM (`5df173f`) รวมถึงแก้ไขการแปลงค่าบูลีน `disabled` จาก RouterOS ในคำสั่ง `--vpc-internet status` (`6433318`)
+      - ปรับปรุงคู่มือการใช้งานทั้งภาษาอังกฤษ (`093e738`) และภาษาไทย (`695d5f0`) บทที่ `00`–`06` รวมถึงเอกสารติดตั้งใน `deploy/aws-managed/README.md`, `deploy/cloud-vm/README.md` และ `deploy/gns3/README.md` ให้สอดคล้องกับขั้นตอนติดตั้ง Tray และการจับคู่ Agent แบบ Windows-First
+   5) สังเกตการณ์และสนับสนุนทีม IT ในการดำเนินการติดตั้งและตรวจสอบความพร้อมของ Windows Server สำหรับสภาพแวดล้อม Production อย่างต่อเนื่อง
+   6) จัดทำและตรวจสอบบันทึกประจำวันของวันนี้ทั้งภาษาไทยและภาษาอังกฤษตามแผน 16 สัปดาห์และหลักฐานใน Git
+
+3. ผลลัพธ์ที่ได้ (เสร็จอะไร / สร้างอะไร)
+--------------------------------------------------------------------------------
+   - ขยายและคอมมิตสัญญาข้อมูลกลาง `AgentHealthResponse` ใน `packages/shared/src/contracts.ts` (`2c6ea37`) พร้อมส่วนติดต่อผู้ใช้สำหรับ One-Click Pairing, ระบบจัดการอัปเดต Windows Agent (`agentVersion.ts`, การติดตาม HTTP 426), การแก้บั๊ก Render Loop และ Unit Test ใน `AgentStatusCard.test.tsx` (`dbab016`, `92d080a`, `673d870`, `827fde9`)
+   - พัฒนา Client Agent แบบ Windows-First Lifecycle ครบวงจร ทั้ง Persisted Config, Custom CA TLS, `/pair`, ตัวติดตั้ง NSIS, แอป Win32 System Tray + IPC และการแยกโมเดลเมนูพร้อม Unit Tests (`36df0f6`, `e61a4e8`, `770e9b5`, `e2eb7ef`, `b0c5c71`) ซึ่งยืนยันการคอมมิตใน Git และผ่านการตรวจสอบ `go vet`/`go build` ข้ามแพลตฟอร์มตามบันทึกคอมมิต `b0c5c71` แล้ว (ส่วนการทดสอบรันตัวติดตั้ง NSIS และแอป Win32 Tray จริงบนเครื่อง Windows ยังรอดำเนินการ)
+   - ปรับปรุงความเสถียรของสคริปต์ GNS3 Track B/C และ Cloud VM รวมถึงอัปเดตคู่มือทั้งภาษาอังกฤษและภาษาไทยให้สอดคล้องกับโฟลว์ Windows-First (`44682ca`, `cccd433`, `46eaeda`, `5df173f`, `6433318`, `093e738`, `695d5f0`; การทดสอบรัน GNS3 Lab ร่วมกับเครื่อง Windows Desktop แบบครบวงจรจริงยังรอดำเนินการ)
+   - ร่วมสังเกตการณ์และสนับสนุนทีม IT ในขั้นตอนเตรียมความพร้อมและตรวจสอบระบบ Windows Server สำหรับ Production
+   - งานส่วนเครื่องมือตั้งค่าสภาพแวดล้อมแบบ Cross-Platform (`scripts/init-env.mjs`, `scripts/check-environment.mjs`, `scripts/dev-db.mjs`) และการสรุป UI Wireframe แยกตามบทบาทยังคงกำหนดไว้สำหรับสัปดาห์ที่ 4 วันที่ 3 (`2026-12-02`)
+
+4. สิ่งที่ได้เรียนรู้วันนี้
+--------------------------------------------------------------------------------
+   - ระบบ / เครื่องมือ / ขั้นตอนการทำงาน: การขยาย DTO Contract ใน TypeScript (`AgentHealthResponse`) โดยยังคงความเข้ากันได้ย้อนหลัง, การออกแบบบริการ Go บน Windows ร่วมกับ Win32 System Tray และ IPC รวมถึงการแยกโมเดลที่ไม่ผูก Build Tag (`menu.go`) เพื่อให้เขียน Unit Test บน Linux ได้, การทำแพ็กเกจ NSIS และการจัดการ HTTP 426 (`Upgrade Required`) ใน React (`AgentStatusCard`), การปรับปรุงระบบแจกจ่ายไฟล์ดาวน์โหลดผ่าน Caddy และสคริปต์ GNS3/RouterOS รวมถึงขั้นตอนการทำงานของทีม IT ในการตรวจสอบความพร้อมของ Windows Server สำหรับ Production
+   - ศัพท์หรือแนวคิดใหม่ที่เพิ่งรู้: การแยกโมเดล UI ที่ปราศจาก Build Tag ใน Go (`main_windows.go` เทียบกับ `menu.go`), Flag `-ldflags=-H=windowsgui` สำหรับคอมไพล์แอป GUI บน Windows, การแจ้งบังคับอัปเดตเวอร์ชัน Agent ผ่าน HTTP 426 (`Upgrade Required`), การเขียนสคริปต์ตัวติดตั้ง NSIS (`.nsi`) และการแปลงค่าบูลีนจาก RouterOS ในสคริปต์อัตโนมัติของ GNS3
+
+5. สิ่งที่ยังไม่เข้าใจ / ข้อสงสัย
+--------------------------------------------------------------------------------
+   - ไม่มี
+
+6. ปัญหา / Blocker (ถ้ามี)
+--------------------------------------------------------------------------------
+   - ไม่มี
+
+7. ใช้ AI ช่วยอะไร (ถ้ามี)
+--------------------------------------------------------------------------------
+   - ใช้ AI ช่วยแบบเจาะจงจุด: ทบทวนโค้ด (Code Review), ช่วยดีบักปัญหา (`AgentStatusCard` Render Loop และการแก้ไขค่า Env/`PGDATA`/RouterOS ใน GNS3 Lab), ช่วยวางโครงสร้าง Unit Test (`tray_test.go`), ช่วยอัปเดตคู่มือบทเรียนภาษาอังกฤษและภาษาไทย (`093e738`, `695d5f0`) และช่วยร่างพร้อมตรวจสอบบันทึกประจำวันทั้งภาษาไทยและภาษาอังกฤษจากหลักฐาน Git
+
+8. หลักฐาน / Reference (ถ้ามี)
+--------------------------------------------------------------------------------
+   - File / Commit / PR / Document:
+   - `docs/personal/project-timeline-16w.md` (เป้าหมายสัปดาห์ที่ 4)
+   - `packages/shared/src/contracts.ts` (`AgentHealthResponse`, `supportsDevUserHint`)
+   - คอมมิตใน `Mango_VPN_Trainee` สาขา `feature/sobree-gns3-mikrotik-routers`:
+     `44682ca` — `fix(gns3): fix lab compose env loading, daemon entrypoint, and Postgres PGDATA`
+     `cccd433` — `feat(gns3): add password override/rotation flags and router Ethernet readiness check`
+     `46eaeda` — `docs(tutorial): harden Track C pairing token generation and ECS deployment steps`
+   - คอมมิตใน `Mango_VPN_Trainee` สาขา `feature/sobree-simplify-client-agent`:
+     `2c6ea37` — `feat(shared): add platform and interactive pairing metadata to AgentHealthResponse`
+     `36df0f6` — `feat(agent): add persisted config, custom CA TLS, CLI service commands, and /pair flow`
+     `dbab016` — `feat(portal): add one-click agent pairing, installer onboarding, live gateways, and mock parity`
+     `e61a4e8` — `build(agent): add Windows NSIS, Linux deb/rpm packaging, build script, and release CI`
+   - คอมมิตใน `Mango_VPN_Trainee` สาขา `feature/sobree-windows-first-lifecycle`:
+     `5df173f` — `feat(deploy): update GNS3 and cloud VM deployment`
+     `92d080a` — `feat: add Windows agent update management`
+     `673d870` — `fix(portal,gns3): resolve AgentStatusCard render loop, 426 tracking, and GNS3 egress/asset polish`
+     `770e9b5` — `feat(agent): add Windows tray lifecycle support`
+     `e2eb7ef` — `fix(agent-tray,nsis): implement full Win32 tray icon/menu loop and NSIS polish`
+     `695d5f0` — `docs(th): align tutorials with Windows agent workflow`
+     `093e738` — `docs: document Windows-first agent install, tray, and upgrade flow`
+     `827fde9` — `docs(portal): align Help card copy with service, tray, and one-click pairing`
+     `6433318` — `fix(gns3): parse RouterOS disabled boolean cleanly in --vpc-internet status`
+   - คอมมิตใน `Mango_VPN_Trainee` สาขา `wt-win-agent-tray`:
+     `b0c5c71` — `test(agent-tray): extract testable menu model and add tray unit tests`
+
+9. ต้องขอความช่วยเหลือ / ถามใคร (ถ้ามี)
+--------------------------------------------------------------------------------
+   - ยังไม่มี
+
+10. พรุ่งนี้จะทำอะไรต่อ
+--------------------------------------------------------------------------------
+   - ดำเนินงานสัปดาห์ที่ 4 ต่อตาม `project-timeline-16w.md` (วันพุธที่ `2026-12-02` สัปดาห์ที่ 4 วันที่ 3): ตรวจสอบและยืนยันการทำงานของสคริปต์ตั้งค่าสภาพแวดล้อมแบบ Cross-Platform (`scripts/init-env.mjs`, `scripts/check-environment.mjs`, `scripts/dev-db.mjs`) รวมถึงความพร้อมของเครื่องมือ (Node.js, Go, PostgreSQL 16, Docker), สรุป UI Wireframe แยกตามบทบาท (`ADMIN`, `STAFF`, `CLIENT`) ให้ครบถ้วน และตรวจสอบ/รวมความเรียบร้อยของสาขางาน Windows-First Agent & Tray (`wt-win-agent-tray` และ `feature/sobree-windows-first-lifecycle`)
+
+================================================================================
+  Self-Reflection Score: 4/5
+  เหตุผล: เข้าใจภาพรวมสัญญาข้อมูลกลาง (`AgentHealthResponse`), วงจรการทำงานของ Windows-First Agent/Tray/One-Click Pairing และแนวทางปรับปรุงเสถียรภาพ GNS3/Cloud Deployment ได้ดี พร้อมมีผลงานคอมมิตจริง 17 รายการและการสนับสนุนทีม IT เตรียม Windows Server สำหรับ Production โดยยังเหลือการทดสอบรันจริงบนเครื่อง Windows และงานสคริปต์ตั้งค่าสภาพแวดล้อมในวันที่ 3
+================================================================================
+
+  ระดับคะแนน:
+  1 = ยังไม่เข้าใจ
+  2 = เข้าใจบางส่วน ยังต้องให้ช่วยมาก
+  3 = เข้าใจระดับทำต่อได้
+  4 = เข้าใจดี อธิบายให้คนอื่นฟังได้
+  5 = เข้าใจดีมาก มี output ชัดเจน และต่อยอดได้
+
+  Checklist ก่อนส่ง:
+  [x] ระบุ Name / Date / Role / Related Project / Submission Time แล้ว
+  [x] ทุกหัวข้อมีข้อมูล หรือเขียน "ไม่มี" / "ยังไม่มี" (ห้ามปล่อยว่าง)
+  [x] ผลลัพธ์ระบุเป็นรูปธรรม (ไม่ใช่แค่ "ศึกษา")
+  [x] แยกสิ่งที่ยืนยันแล้ว ออกจากสิ่งที่เป็นข้อสันนิษฐาน
+  [x] ตรวจผลลัพธ์จาก AI แล้ว (ถ้าใช้)
+  [x] ไม่มีข้อมูลลับ
+================================================================================

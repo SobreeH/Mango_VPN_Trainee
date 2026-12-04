@@ -1,0 +1,84 @@
+================================================================================
+  DAILY LOG — Wansobree Hajihama
+  Date: 2026-11-30
+================================================================================
+
+  Name:               Wansobree Hajihama
+  Role:               Trainee IT Operations Support
+  Mentor:             Phattarawut Thanchotphuwandon (P'Pat)
+  Related Project:    Mango VPN System
+  Related TODO ID:    None
+  Working Time:       08:30 - 17:30 (Note: Arrived at work at 08:30, but accidentally forgot to clock in inside the app and clocked in at 11:50)
+  Submission Time:    17:30
+  Week / Day:         Week 4, Day 1
+
+1. Today's Summary (2-3 lines)
+--------------------------------------------------------------------------------
+    Today, the first day of Week 4, I began the database design milestone by reviewing and confirming the ER Diagram / Prisma Schema for MANGO VPN per `project-timeline-16w.md`. I also learned how IT roles collaborate to set up and prepare Windows Server for production environments, and redesigned the Track B GNS3 lab into a leaner 2-lab AWS-aligned PoC in commit `022241e`.
+
+2. Work Details (Chronological)
+--------------------------------------------------------------------------------
+   1) Arrived at work and started at 08:30 (Note: Accidentally forgot to clock in inside the attendance app, so the in-app clock-in started at 11:50).
+   2) Started Week 4 tasks per `docs/personal/project-timeline-16w.md` by reviewing and confirming the ER Diagram / Prisma Schema (`Sobree/api/prisma/schema.prisma`), covering the planned core models (`User`, `Device`, `VpnSession`, `VpnPolicy`, `AuditLog`, `ConnectTicket`, `VpnGateway`) and supporting models (`Role`, `VpnPeer`, `AgentVersion`, `RefreshToken`, `AuthRateLimit`), enums (`RoleName`, `DeviceStatus`, `SessionStatus`, `PolicyAction`, `PolicyProtocol`, `VpnProviderType`, `GatewayIpamMode`), per-gateway IPAM uniqueness constraints (`@@unique([gatewayId, assignedIp])`, `@@unique([gatewayId, peerIdentity])`), foreign-key `Cascade`/`SetNull` rules, and indexes.
+   3) Redesigned the Track B GNS3 lab into a lean 2-lab AWS-aligned PoC in commit `022241e` (`feat(gns3): redesign Track B into lean 2-lab AWS-aligned PoC`, branch `feature/sobree-track-b-redesign` in `Mango_VPN_Trainee`, 43 files changed, `+427 / -1607` lines): `Mango-VPN-TrackB1-SingleEC2` (`--lab b1`: a single EC2-style control plane with ISP-A, ISP-B, a VPC router, and three private target zones) and `Mango-VPN-TrackB2-AWS-VPC` (`--lab b2`: the same pseudo-ISP and clients with an AWS VPC-style IGW, public ALB, private ECS API/portal/RDS nodes, and an EC2 WireGuard gateway). Added helper scripts (`deploy/gns3/build-lab-assets.sh`, `deploy/gns3/host-pseudo-isp.sh`, `deploy/gns3/sync-lab.sh`), streamlined `provision-gns3-lab.py`, `deploy/gns3/README.md`, and container assets (`alb-caddy`, `ecs-api`, `ecs-portal`, `rds-postgres`, `router`), and removed unused mock services (`appliance-sim`, `coredns`, `grafana`, `loki`, `openbao`, `prometheus`, `rustfs`, `probe`, `harness`).
+   4) Learned about how IT roles work together to set up and prepare Windows Server for production deployments.
+   5) Prepared today's Thai and English daily logs anchored to the 16-week timeline and verified Git evidence.
+
+3. Outcomes / Deliverables (What was completed or built)
+--------------------------------------------------------------------------------
+   - Confirmed the ER Diagram / Prisma Schema (`Sobree/api/prisma/schema.prisma`) across all planned Week 4 entities, ready to align with the shared data contracts (`packages/shared/src/contracts.ts`) tomorrow.
+   - Completed and committed the lean 2-lab AWS-aligned Track B GNS3 redesign under `deploy/gns3/` in commit `022241e` (verified in Git; end-to-end live execution of the redesigned GNS3 labs and committing additional WIP documentation edits in the working tree remain pending).
+   - Gained practical understanding of how IT roles collaborate to set up Windows Server for production environments.
+
+4. What I Learned Today
+--------------------------------------------------------------------------------
+   - Systems / Tools / Workflows: Reviewing PostgreSQL Prisma Schema modeling for Multi-Provider VPN and Per-Gateway IPAM, streamlining GNS3 lab topologies to mirror real AWS architectures (`SingleEC2` and `AWS-VPC`), and understanding IT Operations roles and workflows when setting up Windows Server for production.
+   - New Terms or Concepts: Per-Gateway Composite Uniqueness in Prisma (`@@unique([gatewayId, assignedIp])` and `@@unique([gatewayId, peerIdentity])`), Pseudo-ISP simulation in GNS3 (`host-pseudo-isp.sh`), and IT role responsibilities during production Windows Server provisioning.
+
+5. Unclear Points / Questions
+--------------------------------------------------------------------------------
+   - None
+
+6. Issues / Blockers (if any)
+--------------------------------------------------------------------------------
+   - None
+
+7. AI Assistance Used (if any)
+--------------------------------------------------------------------------------
+   - Used AI to help review and verify the Week 4 Prisma Schema (`Sobree/api/prisma/schema.prisma`) against the 16-week timeline and Multi-Provider/IPAM requirements, assist in refactoring and documenting the Track B GNS3 2-lab AWS-aligned PoC (`022241e`), and draft and verify today's Thai and English daily logs from Git evidence.
+
+8. Evidence / References (if any)
+--------------------------------------------------------------------------------
+   - File / Commit / PR / Document:
+   - `Sobree/api/prisma/schema.prisma` (MANGO VPN Prisma Schema in `Mango_VPN_Trainee`)
+   - `022241e` — `feat(gns3): redesign Track B into lean 2-lab AWS-aligned PoC` (`deploy/gns3/README.md`, `deploy/gns3/provision-gns3-lab.py`, `deploy/gns3/build-lab-assets.sh`, `deploy/gns3/host-pseudo-isp.sh`, `deploy/gns3/sync-lab.sh`, and container assets under `deploy/gns3/images/`, branch `feature/sobree-track-b-redesign` in `Mango_VPN_Trainee`)
+   - `docs/personal/project-timeline-16w.md` (Week 4 milestones)
+
+9. Help Needed / Who to Ask (if any)
+--------------------------------------------------------------------------------
+   - None yet
+
+10. Plan for Tomorrow
+--------------------------------------------------------------------------------
+   - Continue Week 4 milestones per `project-timeline-16w.md` (Tuesday `2026-12-01`, Week 4 Day 2): specify and review the shared API Contracts (`packages/shared/src/contracts.ts`, including `AgentHealthResponse` and `supportsDevUserHint`), draft role-based UI Wireframes (`ADMIN`, `STAFF`, `CLIENT`), and review cross-platform environment setup tooling (`scripts/init-env.mjs`, `scripts/check-environment.mjs`, `scripts/dev-db.mjs`).
+
+================================================================================
+  Self-Reflection Score: 4/5
+  Reason: I have a solid understanding of the Week 4 Prisma Schema models, relationships, and Multi-Provider/IPAM constraints, as well as the leaner 2-lab AWS-aligned GNS3 PoC redesign and how IT roles collaborate on production Windows Server setup, and I am ready to move forward with shared API contracts and UI wireframes tomorrow.
+================================================================================
+
+  Score Rubric:
+  1 = Do not understand yet
+  2 = Partially understand, still need a lot of help
+  3 = Understand well enough to continue working
+  4 = Understand well, can explain to others
+  5 = Understand very well, clear output, and can build upon it
+
+  Pre-Submission Checklist:
+  [x] Name / Date / Role / Related Project / Submission Time filled in
+  [x] Every section has content or "None" / "None yet" (no blank sections)
+  [x] Outcomes are concrete (not just "studied")
+  [x] Verified facts separated from assumptions
+  [x] AI-generated output reviewed (if used)
+  [x] No secrets or credentials included
+================================================================================

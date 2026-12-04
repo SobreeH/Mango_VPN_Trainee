@@ -1,0 +1,94 @@
+================================================================================
+  DAILY LOG — Wansobree Hajihama
+  Date: 2026-12-03
+================================================================================
+
+  Name:               Wansobree Hajihama
+  Role:               Trainee IT Operations Support
+  Mentor:             Phattarawut Thanchotphuwandon (P'Pat)
+  Related Project:    Mango VPN System
+  Related TODO ID:    None
+  Working Time:       08:30 - 17:30
+  Submission Time:    17:30
+  Week / Day:         Week 4, Day 4
+
+1. Today's Summary (2-3 lines)
+--------------------------------------------------------------------------------
+    Today, the fourth day of Week 4, I advanced the `project-timeline-16w.md` milestones by completing post-refactor cleanup across test fixtures, GNS3 scripts, and documentation via PR `#63` (`fix/post-refactor-cleanup`, 3 commits merged into `main` in `9f866b6`), alongside live verification of the `Mango-VPN-TrackB` GNS3 environment where a minor issue was identified and resolved. I also synced with teammate Rain on shared contracts, the portal, and the `CUSTOMER` role refactor, while continuing to observe and support the IT team with Windows Server production readiness.
+
+2. Work Details (Chronological)
+--------------------------------------------------------------------------------
+   1) Clocked in at 08:30.
+   2) Completed post-refactor cleanup for PR `#61`, PR `#62`, and `ccba93d` on branch `fix/post-refactor-cleanup` (PR `#63`):
+      - Renamed remaining legacy `client` role test fixtures to `customer` across `Rain/portal/src/AdminRevocation.test.tsx`, `Sobree/api/src/admin-audit-versions.test.ts`, `Sobree/api/src/admin-policies.test.ts`, `Sobree/api/src/admin-revocation.test.ts`, `Sobree/api/src/modules/auth/auth.test.ts`, and `test-targets/sites/admin/index.html` (commit `0f04d39`, 6 files, 77 insertions/77 deletions).
+      - Updated Track B descriptions in `README.md` to reflect the removal of Lab 2 (commit `02a78b7`).
+   3) Ran live verification on the `Mango-VPN-TrackB` GNS3 environment and resolved a minor issue encountered during testing:
+      - Updated `sync_gns3_images()` in `deploy/gns3/provision-gns3-lab.py` to emit explicit `stderr` warnings when `/images/sync` raises a `RuntimeError`, finishes with a non-success status, or times out after 60s instead of silently swallowing failures, documented the GNS3 3.1 QEMU discovery refresh (`GET /images?image_type=qemu`), and updated stale comments in `deploy/gns3/mikrotik/vpc.rsc` (`Track B1` -> `Track B`) and `.env.example` (`Client :3002` -> `Customer :3002`) (commit `271e32f`).
+      - Verified and merged PR `#63` into `main` (`9f866b6`).
+   4) Synced and coordinated with teammate Rain on shared contracts, portal updates, and consistency after the `CLIENT` -> `CUSTOMER` role refactor.
+   5) Continued observing and supporting the IT team with Windows Server production readiness checks (no sensitive server details).
+   6) Drafted and verified today's Thai and English daily logs anchored to `project-timeline-16w.md` and Git evidence.
+
+3. Outcomes / Deliverables (What was completed or built)
+--------------------------------------------------------------------------------
+   - Completed and merged PR `#63` (`9f866b6`) from `fix/post-refactor-cleanup` into `main` across 3 verified commits (`02a78b7`, `271e32f`, `0f04d39`), aligning API/Portal test fixtures, `README.md` Track B descriptions, `.env.example`, and `vpc.rsc` comments with the `CUSTOMER` role rename and single-lab Track B layout.
+   - Completed live verification of the `Mango-VPN-TrackB` GNS3 environment and resolved a minor GNS3 3.1 image catalog sync diagnostics gap by adding non-fatal `stderr` warnings in `deploy/gns3/provision-gns3-lab.py` (`271e32f`).
+   - Aligned with teammate Rain on shared contracts, portal alignment, and the `CUSTOMER` role refactor.
+   - Observed and supported the IT team with ongoing Windows Server production readiness.
+   - Verification of cross-platform environment setup scripts (`scripts/init-env.mjs`, `scripts/check-environment.mjs`, `scripts/dev-db.mjs`) and toolchain readiness (Node.js, Go, PostgreSQL 16, Docker), along with compiling the Week 4 weekly report, remains scheduled for tomorrow (Week 4, Day 5).
+
+4. What I Learned Today
+--------------------------------------------------------------------------------
+   - Systems / Tools / Workflows: Performing thorough post-refactor audits across automated test fixtures, config comments, and top-level READMEs after cross-cutting domain changes; surfacing non-fatal provisioning warnings to `stderr` instead of silently swallowing errors during GNS3 3.1 image catalog sync (`sync_gns3_images`); and coordinating contract/role consistency across Backend/Infra and Frontend (`Rain`).
+   - New Terms or Concepts: Non-fatal `stderr` warning vs. silent exception swallowing in GNS3 3.1 image catalog sync automation.
+
+5. Unclear Points / Questions
+--------------------------------------------------------------------------------
+   - None
+
+6. Issues / Blockers (if any)
+--------------------------------------------------------------------------------
+   - None (a minor GNS3 / Track B issue encountered during verification was resolved today)
+
+7. AI Assistance Used (if any)
+--------------------------------------------------------------------------------
+   - Focused assistance: reviewing and cleaning up PR `#63` (spotting remaining legacy `client`/Lab 2 references in test fixtures and docs), verifying the GNS3 provisioning script (`provision-gns3-lab.py`), and drafting and verifying today's daily logs from Git evidence.
+
+8. Evidence / References (if any)
+--------------------------------------------------------------------------------
+   - File / Commit / PR / Document:
+   - `docs/personal/project-timeline-16w.md` (Week 4 milestones)
+   - PR `#63` in `Mango_VPN_Trainee` (branch `fix/post-refactor-cleanup` -> `main`):
+     `9f866b6` — `Merge pull request #63 from SobreeH/fix/post-refactor-cleanup` (`fix: post-refactor cleanup for PR #61, PR #62, and ccba93d`)
+     `0f04d39` — `test(api,portal): rename legacy client role fixtures to customer`
+     `271e32f` — `fix(gns3): warn on image catalog sync errors and clean up comments`
+     `02a78b7` — `docs(readme): update Track B descriptions after Lab 2 removal`
+
+9. Help Needed / Who to Ask (if any)
+--------------------------------------------------------------------------------
+   - None yet
+
+10. Plan for Tomorrow
+--------------------------------------------------------------------------------
+   - Wrap up Week 4 milestones per `project-timeline-16w.md` (Friday `2026-12-04`, Week 4 Day 5 — end of Month 1): verify the cross-platform environment setup scripts (`scripts/init-env.mjs`, `scripts/check-environment.mjs`, `scripts/dev-db.mjs`) and toolchain readiness (Node.js, Go, PostgreSQL 16, Docker) to prepare for Month 2 implementation, and compile the Week 4 weekly internship report.
+
+================================================================================
+  Self-Reflection Score: 4/5
+  Reason: Completed and merged PR #63 post-refactor cleanup cleanly into main, verified the live GNS3 Track B environment and resolved a minor issue along the way, synced with Rain, and continued IT Ops Windows Server production support; cross-platform environment script/toolchain verification and the Week 4 weekly report remain for tomorrow's Month 1 wrap-up.
+================================================================================
+
+  Score Rubric:
+  1 = Do not understand yet
+  2 = Partially understand, still need a lot of help
+  3 = Understand well enough to continue working
+  4 = Understand well, can explain to others
+  5 = Understand very well, clear output, and can build upon it
+
+  Pre-Submission Checklist:
+  [x] Name / Date / Role / Related Project / Submission Time filled in
+  [x] Every section has content or "None" / "None yet" (no blank sections)
+  [x] Outcomes are concrete (not just "studied")
+  [x] Verified facts separated from assumptions
+  [x] AI-generated output reviewed (if used)
+  [x] No secrets or credentials included
+================================================================================

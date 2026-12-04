@@ -1,0 +1,125 @@
+================================================================================
+  DAILY LOG — Wansobree Hajihama
+  Date: 2026-12-02
+================================================================================
+
+  Name:               Wansobree Hajihama
+  Role:               Trainee IT Operations Support
+  Mentor:             Phattarawut Thanchotphuwandon (P'Pat)
+  Related Project:    Mango VPN System
+  Related TODO ID:    None
+  Working Time:       08:30 - 17:30
+  Submission Time:    17:30
+  Week / Day:         Week 4, Day 3
+
+1. Today's Summary (2-3 lines)
+--------------------------------------------------------------------------------
+    Today, the third day of Week 4, I advanced the `project-timeline-16w.md` milestones by aligning the role-based contracts, database schema, and UI/RBAC layer across the stack—renaming the third user role from `CLIENT` to `CUSTOMER`—alongside P1 security hardening, audit/demo readiness fixes, GNS3/Track B lab stabilization, and bilingual documentation reorganization across 28 commits in `Mango_VPN_Trainee`. Alongside development, I continued observing and supporting the IT team with Windows Server production readiness.
+
+2. Work Details (Chronological)
+--------------------------------------------------------------------------------
+   1) Clocked in at 08:30.
+   2) Refactored the third user role from `CLIENT` to `CUSTOMER` across the monorepo (`refactor/rename-client-role-to-customer`):
+      - Renamed `RoleName.CLIENT` to `CUSTOMER` in `packages/shared/src/contracts.ts`, `Sobree/api/prisma/schema.prisma`, and added Prisma migration `20261202000000_rename_client_role_to_customer/migration.sql` (commit `a36e1c9`).
+      - Updated role references and tests across `Rain/admin/`, `Sobree/api/`, and `Sobree/vpn-daemon/main_test.go` (commit `b0622be`), as well as portal role labels and RBAC checks in `Rain/portal/src/` (commit `b172d33`).
+      - Updated Track B target sites, demo scripts (`scripts/dev-demo.mjs`, `scripts/start-all-portals.mjs`), Docker Compose files (`docker-compose.test-targets.yml`, `deploy/cloud-vm/docker-compose.cloud-targets.yml`), GNS3 provisioning/router scripts (`provision-gns3-lab.py`, `setup-target-node.sh`, `isp-a.rsc`, `isp-b.rsc`), and all EN/TH documentation (commits `f383597`, `4a97bc5`).
+   3) Delivered P1 security hardening and audit/demo readiness fixes (`fix/p1-security-hardening`, `fix/audit-demo-readiness`, `fix/per-user-device-fingerprint`, `feature/sobree-windows-first-lifecycle`):
+      - Required `sessionId` on `/disconnect`, added daemon `ephemeralSecret` provisioning, tore down peers across gateways, and serialized atomic `nftables` applies in the VPN daemon (`577cbd4`, `d283503`, `53390be`).
+      - Scoped device fingerprint uniqueness per user in the API (`5f2fbb1`).
+      - Removed synthetic metrics from the portal, hardened CSV export, fixed admin UX gaps (`84bcc27`), clarified the `dev:demo` startup banner (`88dfac1`), aligned EN/TH pairing steps and post-reorg path labels (`2aa1e14`), and cleared `localStorage` between renders in `AgentStatusCard.test.tsx` (`1ba0bf2`).
+   4) Stabilized GNS3 / Track B lab networking and redesigned Track B target sites (`deploy/gns3/`, `test-targets/`):
+      - Fixed `host-pseudo-isp.sh` to bypass libvirt `nftables` isolated-bridge reject and UFW/Docker FORWARD rules (`5344fdf`), fixed `nftables` multiline syntax in `build-control-seed.sh` (`265f487`), and synced the GNS3 3.1 image catalog before creating QEMU templates (`ccba93d`).
+      - Removed Lab 2 (B2) and consolidated Track B under `Mango-VPN-TrackB` (`e73b4af`, `6ef7326`), and redesigned Track B target sites with Edge internal-URL visual verification docs (`02e9fd5`, `5d3e0b3`, `fb4d200`).
+   5) Reorganized documentation under `docs/en/` and `docs/th/`, rewired relative links, and added a bilingual root `README.md` (`0c91b02`, `d345d83`, `d761ff3`, `6661706`, `8df6848`, `5aebcae`, `28e46a9`).
+   6) Continued observing and supporting the IT team with Windows Server production readiness checks (no sensitive server details).
+   7) Drafted and verified today's Thai and English daily logs anchored to `project-timeline-16w.md` and Git evidence.
+
+3. Outcomes / Deliverables (What was completed or built)
+--------------------------------------------------------------------------------
+   - Completed and committed the end-to-end `CLIENT` -> `CUSTOMER` role rename across `packages/shared`, Prisma schema/migration, `Sobree/api`, `Rain/admin`, `Rain/portal`, `Sobree/vpn-daemon`, Track B infrastructure/scripts, and EN/TH docs (`a36e1c9`, `b0622be`, `b172d33`, `f383597`, `4a97bc5`).
+   - Delivered P1 security hardening and demo-readiness fixes: `sessionId`-gated disconnect, `ephemeralSecret` provisioning, serialized atomic `nftables` apply, per-user device fingerprint uniqueness, removal of synthetic portal metrics, CSV export hardening, and the `AgentStatusCard.test.tsx` `localStorage` isolation fix (`577cbd4`, `d283503`, `53390be`, `5f2fbb1`, `84bcc27`, `88dfac1`, `2aa1e14`, `1ba0bf2`).
+   - Hardened GNS3 host/lab networking (`host-pseudo-isp.sh`, `build-control-seed.sh`, GNS3 3.1 image catalog sync), consolidated Track B as `Mango-VPN-TrackB`, and redesigned Track B target sites and docs (`5344fdf`, `265f487`, `ccba93d`, `e73b4af`, `6ef7326`, `02e9fd5`, `5d3e0b3`, `fb4d200`).
+   - Reorganized all project documentation into `docs/en/` and `docs/th/` with updated relative links and a bilingual root `README.md` (`0c91b02`, `d345d83`, `d761ff3`, `6661706`, `8df6848`, `5aebcae`, `28e46a9`).
+   - Observed and supported the IT team with ongoing Windows Server production readiness.
+   - Cross-platform environment script verification (`scripts/init-env.mjs`, `scripts/check-environment.mjs`, `scripts/dev-db.mjs`) and live GNS3 `Mango-VPN-TrackB` / Windows runtime testing remain scheduled for tomorrow (Week 4, Day 4).
+
+4. What I Learned Today
+--------------------------------------------------------------------------------
+   - Systems / Tools / Workflows: Executing a cross-cutting domain refactor (`CLIENT` -> `CUSTOMER`) cleanly across Prisma migrations, shared TypeScript contracts, Go daemon tests, React RBAC, and infra scripts; serializing atomic `nftables` applies and provisioning `ephemeralSecret` between the Control Plane and VPN daemon; debugging libvirt `nftables` isolated-bridge and UFW/Docker FORWARD chains for GNS3 labs; hardening CSV exports; and structuring bilingual documentation under `docs/en/` and `docs/th/`.
+   - New Terms or Concepts: Atomic `nftables` ruleset apply, `ephemeralSecret` provisioning, libvirt isolated-bridge `nftables` reject chain bypass, and per-user device fingerprint uniqueness scoping.
+
+5. Unclear Points / Questions
+--------------------------------------------------------------------------------
+   - None
+
+6. Issues / Blockers (if any)
+--------------------------------------------------------------------------------
+   - None
+
+7. AI Assistance Used (if any)
+--------------------------------------------------------------------------------
+   - Focused assistance: planning and verifying the monorepo-wide `CLIENT` -> `CUSTOMER` refactor, reviewing P1 security hardening (`ephemeralSecret`, atomic `nftables`, per-user device fingerprint, CSV export), debugging GNS3 3.1 / `nftables` lab scripts, reorganizing `docs/en` and `docs/th` documentation, and drafting and verifying today's daily logs from Git evidence.
+
+8. Evidence / References (if any)
+--------------------------------------------------------------------------------
+   - File / Commit / PR / Document:
+   - `docs/personal/project-timeline-16w.md` (Week 4 milestones)
+   - Commits in `Mango_VPN_Trainee` on branch `refactor/rename-client-role-to-customer`:
+     `a36e1c9` — `refactor(shared,db): rename RoleName.CLIENT enum to CUSTOMER`
+     `b0622be` — `refactor(api,admin): update role references and tests from CLIENT to CUSTOMER`
+     `b172d33` — `refactor(portal): rename CLIENT role labels and RBAC checks to CUSTOMER`
+     `f383597` — `refactor(infra,scripts): rename Track B client role targets and scripts to customer`
+     `4a97bc5` — `docs: rename 3rd user role from CLIENT/client to CUSTOMER/customer`
+   - Commits in `Mango_VPN_Trainee` on branches `fix/p1-security-hardening`, `fix/audit-demo-readiness`, `fix/per-user-device-fingerprint`, `feature/sobree-windows-first-lifecycle`:
+     `577cbd4` — `feat(shared): require sessionId on disconnect and add daemon ephemeralSecret fields`
+     `d283503` — `fix(api): harden vpn disconnect, provision ephemeralSecret, and tear down peers across gateways`
+     `53390be` — `fix(vpn-daemon): serialize atomic nftables apply and enforce appliance config/ephemeralSecret`
+     `5f2fbb1` — `fix(api): scope device fingerprint uniqueness per user`
+     `84bcc27` — `fix(portal): remove synthetic metrics, harden CSV export, and fix admin UX gaps`
+     `88dfac1` — `chore(scripts): clarify dev:demo startup banner`
+     `2aa1e14` — `docs: align EN/TH pairing steps, Linux scope, and post-reorg path labels`
+     `1ba0bf2` — `fix(portal): clear localStorage between renders in AgentStatusCard test`
+   - Commits in `Mango_VPN_Trainee` on GNS3 & Track B branches (`feature/sobree-windows-first-lifecycle`, `refactor/remove-gns3-lab2`, `feature/sobree-track-b-static-target-pages`, `docs/track-b-two-labs-tutorial`):
+     `5344fdf` — `fix(gns3): bypass libvirt nftables isolated-bridge reject and UFW/Docker FORWARD in host-pseudo-isp.sh`
+     `265f487` — `fix(gns3): fix nftables multiline syntax in Lab 1 mango-vpc-internet.sh off mode`
+     `ccba93d` — `fix(gns3): sync GNS3 3.1 image catalog before creating QEMU templates`
+     `e73b4af` — `refactor(gns3): remove Lab 2 (B2) and rename Track B to Mango-VPN-TrackB`
+     `6ef7326` — `docs(gns3): remove Lab 2 (B2), rename Track B, and clarify topology`
+     `02e9fd5` — `feat(gns3): redesign Track B target sites`
+     `5d3e0b3` — `docs(track-b): make Edge internal-URL checks the primary visual verification`
+     `fb4d200` — `docs: sync Track B GNS3 docs with built target sites`
+   - Commits in `Mango_VPN_Trainee` on docs branches (`docs/reorganize-docs-folder`, `docs/trim-and-split-en-th`, `docs/track-b-two-labs-tutorial`):
+     `0c91b02` — `docs: reorganize documentation files under docs/`
+     `d345d83` — `docs: rewire relative markdown links for new docs layout`
+     `d761ff3` — `docs: trim redundant docs and split into docs/en and docs/th`
+     `6661706` — `docs: add bilingual root README and rewire en/th links`
+     `5aebcae`, `8df6848`, `28e46a9` — Track B tutorial and GNS3 reference updates
+
+9. Help Needed / Who to Ask (if any)
+--------------------------------------------------------------------------------
+   - None yet
+
+10. Plan for Tomorrow
+--------------------------------------------------------------------------------
+   - Continue Week 4 milestones per `project-timeline-16w.md` (Thursday `2026-12-03`, Week 4 Day 4): verify the cross-platform environment setup scripts (`scripts/init-env.mjs`, `scripts/check-environment.mjs`, `scripts/dev-db.mjs`) and toolchain readiness (Node.js, Go, PostgreSQL 16, Docker), and run live verification of the `Mango-VPN-TrackB` GNS3 environment with Windows.
+
+================================================================================
+  Self-Reflection Score: 4/5
+  Reason: Strong verified output across 28 commits covering the monorepo-wide `CLIENT` -> `CUSTOMER` refactor, P1 security hardening, GNS3/Track B lab stabilization, and bilingual docs reorganization alongside IT Ops Windows Server support; cross-platform env script checks and live GNS3/Windows testing remain for tomorrow.
+================================================================================
+
+  Score Rubric:
+  1 = Do not understand yet
+  2 = Partially understand, still need a lot of help
+  3 = Understand well enough to continue working
+  4 = Understand well, can explain to others
+  5 = Understand very well, clear output, and can build upon it
+
+  Pre-Submission Checklist:
+  [x] Name / Date / Role / Related Project / Submission Time filled in
+  [x] Every section has content or "None" / "None yet" (no blank sections)
+  [x] Outcomes are concrete (not just "studied")
+  [x] Verified facts separated from assumptions
+  [x] AI-generated output reviewed (if used)
+  [x] No secrets or credentials included
+================================================================================

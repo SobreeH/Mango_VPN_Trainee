@@ -1,0 +1,84 @@
+================================================================================
+  DAILY LOG — Wansobree Hajihama
+  วันที่: 2026-11-30
+================================================================================
+
+  Name:               วันศ็อบรี หะยีหะมะ
+  Role:               Trainee IT Operations Support
+  Mentor:             นาย ภัทราวุธ ธัญโชติภูวดล (พี่แพท)
+  Related Project:    Mango VPN System
+  Related TODO ID:    ไม่มี
+  Working Time:       08:30 - 17:30 (หมายเหตุ: ถึงที่ทำงานเวลา 08:30 น. แต่ลืมกดลงเวลาเข้างานในแอป ทำให้เริ่มลงเวลาในแอปเวลา 11:50 น.)
+  Submission Time:    17:30
+  สัปดาห์ที่ / วันที่:  สัปดาห์ที่ 4 วันที่ 1
+
+1. วันนี้ทำอะไร (สรุป 2-3 บรรทัด)
+--------------------------------------------------------------------------------
+    วันนี้เป็นวันแรกของสัปดาห์ที่ 4 ได้เริ่มงานออกแบบและทบทวนโครงสร้างฐานข้อมูล (ER Diagram / Prisma Schema) สำหรับระบบ MANGO VPN ตามแผนใน `project-timeline-16w.md` พร้อมทั้งได้เรียนรู้บทบาทของทีม IT ในการร่วมกันติดตั้งและเตรียมความพร้อม Windows Server สำหรับใช้งานจริง (Production) และได้ปรับโครงสร้าง GNS3 Track B Lab เป็นรูปแบบ 2-Lab ที่กระชับและสอดคล้องกับสถาปัตยกรรม AWS ในคอมมิต `022241e`
+
+2. รายละเอียดงานที่ทำ (เรียงลำดับ)
+--------------------------------------------------------------------------------
+   1) เดินทางถึงที่ทำงานและเริ่มปฏิบัติงานเวลา 08:30 น. (หมายเหตุ: ลืมกดลงเวลาเข้างานในแอปพลิเคชัน จึงเริ่มกดลงเวลาเข้างานในแอปเวลา 11:50 น.)
+   2) เริ่มงานสัปดาห์ที่ 4 ตามแผนใน `docs/personal/project-timeline-16w.md` โดยทบทวนและตรวจสอบความครบถ้วนของโครงสร้างฐานข้อมูล ER Diagram / Prisma Schema (`Sobree/api/prisma/schema.prisma`) ครอบคลุมโมเดลหลักตามแผน (`User`, `Device`, `VpnSession`, `VpnPolicy`, `AuditLog`, `ConnectTicket`, `VpnGateway`) และโมเดลสนับสนุน (`Role`, `VpnPeer`, `AgentVersion`, `RefreshToken`, `AuthRateLimit`) รวมถึง Enum (`RoleName`, `DeviceStatus`, `SessionStatus`, `PolicyAction`, `PolicyProtocol`, `VpnProviderType`, `GatewayIpamMode`), ข้อจำกัดความไม่ซ้ำของ IPAM ต่อเกตเวย์ (`@@unique([gatewayId, assignedIp])`, `@@unique([gatewayId, peerIdentity])`), ความสัมพันธ์แบบ `Cascade`/`SetNull` และ Index ที่จำเป็น
+   3) ปรับปรุงโครงสร้าง Track B GNS3 Lab ให้เป็นแบบ 2-Lab PoC ที่กระชับและสอดคล้องกับสถาปัตยกรรม AWS ในคอมมิต `022241e` (`feat(gns3): redesign Track B into lean 2-lab AWS-aligned PoC`, สาขา `feature/sobree-track-b-redesign` ใน `Mango_VPN_Trainee`, แก้ไข 43 ไฟล์ `+427 / -1607` บรรทัด) แบ่งเป็น `Mango-VPN-TrackB1-SingleEC2` (`--lab b1`: Control Plane แบบ Single EC2 พร้อม ISP-A, ISP-B, VPC router และ 3 Private Target Zones) และ `Mango-VPN-TrackB2-AWS-VPC` (`--lab b2`: Pseudo-ISP พร้อม IGW, Public ALB, Private ECS API/Portal/RDS และ EC2 WireGuard Gateway) โดยเพิ่มสคริปต์ช่วยจัดการ (`deploy/gns3/build-lab-assets.sh`, `deploy/gns3/host-pseudo-isp.sh`, `deploy/gns3/sync-lab.sh`), ปรับปรุง `provision-gns3-lab.py`, `deploy/gns3/README.md` และ Dockerfile/entrypoint ของ `alb-caddy`, `ecs-api`, `ecs-portal`, `rds-postgres`, `router` พร้อมตัดบริการจำลองที่ไม่จำเป็นออก (`appliance-sim`, `coredns`, `grafana`, `loki`, `openbao`, `prometheus`, `rustfs`, `probe`, `harness`)
+   4) เรียนรู้กระบวนการทำงานและบทบาทของฝ่าย IT ในการร่วมกันติดตั้งและเตรียมระบบ Windows Server สำหรับสภาพแวดล้อม Production
+   5) จัดทำบันทึกประจำวันของวันนี้ทั้งภาษาไทยและภาษาอังกฤษตามแผน 16 สัปดาห์และหลักฐานใน Git
+
+3. ผลลัพธ์ที่ได้ (เสร็จอะไร / สร้างอะไร)
+--------------------------------------------------------------------------------
+   - ยืนยันความพร้อมและความครบถ้วนของโครงสร้างฐานข้อมูล ER Diagram / Prisma Schema (`Sobree/api/prisma/schema.prisma`) สำหรับทุก Entity หลักของสัปดาห์ที่ 4 พร้อมสำหรับนำไปเชื่อมต่อกับการกำหนดสัญญาข้อมูลกลาง (`packages/shared/src/contracts.ts`) ในวันถัดไป
+   - ปรับโครงสร้าง Track B GNS3 Lab ใน `deploy/gns3/` เป็นแบบ 2-Lab AWS-aligned PoC เสร็จสิ้นและบันทึกในคอมมิต `022241e` แล้ว (ยืนยันใน Git แล้ว ส่วนการรันทดสอบ Lab จริงแบบครบวงจรและการคอมมิตงานแก้ไขเอกสารที่ยังค้างอยู่ใน working tree ยังไม่ได้ดำเนินการในวันนี้)
+   - ได้ความรู้และภาพรวมการทำงานจริงเกี่ยวกับบทบาทของทีม IT ในการติดตั้งและเตรียมความพร้อม Windows Server สำหรับ Production
+
+4. สิ่งที่ได้เรียนรู้วันนี้
+--------------------------------------------------------------------------------
+   - ระบบ / เครื่องมือ / ขั้นตอนการทำงาน: การออกแบบและตรวจสอบความสัมพันธ์ของ Prisma Schema บน PostgreSQL สำหรับระบบ VPN แบบ Multi-Provider และ Per-Gateway IPAM, แนวทางการลดความซับซ้อนของสภาพแวดล้อมจำลอง GNS3 ให้สอดคล้องกับสถาปัตยกรรม AWS จริง (`SingleEC2` และ `AWS-VPC`), และบทบาทหน้าที่ของฝ่าย IT Operations ในการเตรียมความพร้อมและติดตั้ง Windows Server สำหรับระบบ Production
+   - ศัพท์หรือแนวคิดใหม่ที่เพิ่งรู้: Per-Gateway Composite Uniqueness ใน Prisma (`@@unique([gatewayId, assignedIp])` และ `@@unique([gatewayId, peerIdentity])`), การจำลอง Pseudo-ISP ใน GNS3 (`host-pseudo-isp.sh`) และขั้นตอนการแบ่งบทบาททีม IT ในการเตรียม Windows Server ขึ้น Production
+
+5. สิ่งที่ยังไม่เข้าใจ / ข้อสงสัย
+--------------------------------------------------------------------------------
+   - ไม่มี
+
+6. ปัญหา / Blocker (ถ้ามี)
+--------------------------------------------------------------------------------
+   - ไม่มี
+
+7. ใช้ AI ช่วยอะไร (ถ้ามี)
+--------------------------------------------------------------------------------
+   - ใช้ AI ช่วยทบทวนและตรวจสอบความสอดคล้องของโครงสร้าง Prisma Schema (`Sobree/api/prisma/schema.prisma`) ให้ตรงกับแผนสัปดาห์ที่ 4 และแนวคิด Multi-Provider/IPAM, ช่วยปรับโครงสร้างและสรุปเอกสารสำหรับ Track B GNS3 2-Lab AWS-aligned PoC (`022241e`), และช่วยร่างพร้อมตรวจสอบบันทึกประจำวันทั้งภาษาไทยและภาษาอังกฤษจากหลักฐาน Git
+
+8. หลักฐาน / Reference (ถ้ามี)
+--------------------------------------------------------------------------------
+   - File / Commit / PR / Document:
+   - `Sobree/api/prisma/schema.prisma` (โครงสร้าง Prisma Schema ของระบบ MANGO VPN ใน `Mango_VPN_Trainee`)
+   - `022241e` — `feat(gns3): redesign Track B into lean 2-lab AWS-aligned PoC` (`deploy/gns3/README.md`, `deploy/gns3/provision-gns3-lab.py`, `deploy/gns3/build-lab-assets.sh`, `deploy/gns3/host-pseudo-isp.sh`, `deploy/gns3/sync-lab.sh`, และ container assets ใน `deploy/gns3/images/`, สาขา `feature/sobree-track-b-redesign` ใน `Mango_VPN_Trainee`)
+   - `docs/personal/project-timeline-16w.md` (เป้าหมายสัปดาห์ที่ 4)
+
+9. ต้องขอความช่วยเหลือ / ถามใคร (ถ้ามี)
+--------------------------------------------------------------------------------
+   - ยังไม่มี
+
+10. พรุ่งนี้จะทำอะไรต่อ
+--------------------------------------------------------------------------------
+   - ดำเนินงานสัปดาห์ที่ 4 ต่อตาม `project-timeline-16w.md` (วันอังคารที่ `2026-12-01` สัปดาห์ที่ 4 วันที่ 2): กำหนดและทบทวนสเปกสัญญาข้อมูลกลาง (`packages/shared/src/contracts.ts` รวมถึง `AgentHealthResponse` และ `supportsDevUserHint`), ร่าง UI Wireframe แยกตามบทบาท (`ADMIN`, `STAFF`, `CLIENT`), และเตรียมตรวจสอบเครื่องมือตั้งค่าสภาพแวดล้อมแบบ Cross-Platform (`scripts/init-env.mjs`, `scripts/check-environment.mjs`, `scripts/dev-db.mjs`)
+
+================================================================================
+  Self-Reflection Score: 4/5
+  เหตุผล: เข้าใจโครงสร้างฐานข้อมูล Prisma Schema ความสัมพันธ์ระหว่างโมเดลและข้อจำกัดด้าน Multi-Provider/IPAM ได้ดี รวมถึงเข้าใจแนวคิดการปรับ GNS3 Lab ให้สอดคล้องกับ AWS และบทบาทของฝ่าย IT ในการเตรียม Windows Server สำหรับ Production สามารถอธิบายและเดินหน้าต่องานสัญญาข้อมูลกลางและ UI Wireframe ในวันพรุ่งนี้ได้อย่างราบรื่น
+================================================================================
+
+  ระดับคะแนน:
+  1 = ยังไม่เข้าใจ
+  2 = เข้าใจบางส่วน ยังต้องให้ช่วยมาก
+  3 = เข้าใจระดับทำต่อได้
+  4 = เข้าใจดี อธิบายให้คนอื่นฟังได้
+  5 = เข้าใจดีมาก มี output ชัดเจน และต่อยอดได้
+
+  Checklist ก่อนส่ง:
+  [x] ระบุ Name / Date / Role / Related Project / Submission Time แล้ว
+  [x] ทุกหัวข้อมีข้อมูล หรือเขียน "ไม่มี" / "ยังไม่มี" (ห้ามปล่อยว่าง)
+  [x] ผลลัพธ์ระบุเป็นรูปธรรม (ไม่ใช่แค่ "ศึกษา")
+  [x] แยกสิ่งที่ยืนยันแล้ว ออกจากสิ่งที่เป็นข้อสันนิษฐาน
+  [x] ตรวจผลลัพธ์จาก AI แล้ว (ถ้าใช้)
+  [x] ไม่มีข้อมูลลับ
+================================================================================

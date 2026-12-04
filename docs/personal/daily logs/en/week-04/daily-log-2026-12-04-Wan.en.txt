@@ -1,0 +1,90 @@
+================================================================================
+  DAILY LOG — Wansobree Hajihama
+  Date: 2026-12-04
+================================================================================
+
+  Name:               Wansobree Hajihama
+  Role:               Trainee IT Operations Support
+  Mentor:             Phattarawut Thanchotphuwandon (P'Pat)
+  Related Project:    Mango VPN System
+  Related TODO ID:    None
+  Working Time:       08:30 - 17:30
+  Submission Time:    17:30
+  Week / Day:         Week 4, Day 5
+
+1. Today's Summary (2-3 lines)
+--------------------------------------------------------------------------------
+    Today marks the final day of Week 4 and wraps up Month 1 (Planning & Design) per `project-timeline-16w.md`. I focused on verifying the cross-platform environment setup scripts and toolchain readiness (`Node.js`, `Go`, `Docker`, `WireGuard`/`nftables`) via `scripts/check-environment.mjs`, which passed for all roles, and coordinated with teammate Rain on environment parity and the Week 4/Month 1 wrap-up review ahead of Month 2 implementation (Week 5).
+
+2. Work Details (Chronological)
+--------------------------------------------------------------------------------
+   1) Clocked in at 08:30.
+   2) Verified the cross-platform environment setup scripts (Windows/Linux) in `Mango_VPN_Trainee` per Week 4 milestones:
+      - Reviewed `scripts/init-env.mjs` (cross-platform `.env` and WireGuard X25519 keypair initializer), `scripts/dev-db.mjs` (local PostgreSQL 16 runner via `embedded-postgres`), and `scripts/check-environment.mjs`.
+      - Executed `node scripts/check-environment.mjs` on Linux (`x64`), confirming `Result: PASSED (exit 0)` for both `Rain (Junior Dev)` and `Sobree (Senior Dev)`:
+        * Core Tools: `Node.js v26.13.1`, `npm 12.2.3`, `Git 2.56.1`
+        * Containers & Go: `Docker CLI 29.10.1`, `Docker Compose 5.8.1`, `Docker daemon: REACHABLE`, `Go go1.27.4`
+        * Gateway / Tunnel Tools: `wg` (`wireguard-tools v1.0.20260223`), `wg-quick`, `ip` (`iproute2-7.3.0`), `nft` (`nftables v1.1.7`)
+   3) Coordinated with teammate Rain on development environment parity, Month 2 (Week 5) handoff readiness, and a wrap-up review of Week 4 and Month 1 deliverables.
+   4) Drafted and verified today's Thai and English daily logs anchored to `project-timeline-16w.md`.
+
+3. Outcomes / Deliverables (What was completed or built)
+--------------------------------------------------------------------------------
+   - Verified development environment and toolchain readiness via `node scripts/check-environment.mjs` (`PASSED`, exit code `0`) across both `Rain (Junior Dev)` and `Sobree (Senior Dev)` profiles, including gateway tools (`wg`, `wg-quick`, `ip`, `nft`) and Docker daemon reachability.
+   - Confirmed availability and scope of the cross-platform setup scripts (`scripts/init-env.mjs`, `scripts/check-environment.mjs`, `scripts/dev-db.mjs`) for local `.env` initialization and PostgreSQL 16 setup entering Month 2.
+   - Completed alignment with Rain on environment parity and the Week 4 / Month 1 wrap-up review.
+   - Completed and verified today's Thai and English daily logs for `2026-12-04`.
+
+4. What I Learned Today
+--------------------------------------------------------------------------------
+   - Systems / Tools / Workflows: Using role-scoped environment readiness checks (`check-environment.mjs`) alongside cross-platform bootstrap scripts (`init-env.mjs`, `dev-db.mjs`) to eliminate developer machine drift before starting Month 2 implementation.
+   - New Terms or Concepts: Development Environment Parity and Role-based Toolchain Readiness Check.
+
+5. Unclear Points / Questions
+--------------------------------------------------------------------------------
+   - None
+
+6. Issues / Blockers (if any)
+--------------------------------------------------------------------------------
+   - None
+
+7. AI Assistance Used (if any)
+--------------------------------------------------------------------------------
+   - Used AI to inspect and verify the environment setup scripts (`scripts/check-environment.mjs`, `scripts/init-env.mjs`, `scripts/dev-db.mjs`) and to draft and verify today's Thai and English daily logs.
+
+8. Evidence / References (if any)
+--------------------------------------------------------------------------------
+   - File / Commit / PR / Document:
+   - `docs/personal/project-timeline-16w.md` (Week 4 milestones and Month 2 / Week 5 transition plan)
+   - Scripts in `Mango_VPN_Trainee`: `scripts/check-environment.mjs`, `scripts/init-env.mjs`, `scripts/dev-db.mjs`
+   - Verification run: `node scripts/check-environment.mjs` (`Result: PASSED (exit 0)` for both `Rain (Junior Dev)` and `Sobree (Senior Dev)`)
+   - Note: No new Git commits in `Mango_VPN_Trainee` for `2026-12-04`
+
+9. Help Needed / Who to Ask (if any)
+--------------------------------------------------------------------------------
+   - None yet
+
+10. Plan for Tomorrow
+--------------------------------------------------------------------------------
+   - Kick off Month 2 (Monday `2026-12-07`, Week 5 Day 1) per `project-timeline-16w.md`: build the database layer and authentication system (`@mango/shared`, `@mango/api`), run Prisma migrations and initial seed data, and begin implementing the core Control Plane API (`.env` validation, `bcryptjs` password login, TOTP MFA, rotating JWT/refresh tokens, and RBAC middleware).
+
+================================================================================
+  Self-Reflection Score: 4/5
+  Reason: Wrapped up Week 4 and Month 1 milestones on schedule, verified the cross-platform environment scripts and toolchain readiness for all roles, and aligned with Rain for a smooth handoff into Month 2 Control Plane API development.
+================================================================================
+
+  Score Rubric:
+  1 = Do not understand yet
+  2 = Partially understand, still need a lot of help
+  3 = Understand well enough to continue working
+  4 = Understand well, can explain to others
+  5 = Understand very well, clear output, and can build upon it
+
+  Pre-Submission Checklist:
+  [x] Name / Date / Role / Related Project / Submission Time filled in
+  [x] Every section has content or "None" / "None yet" (no blank sections)
+  [x] Outcomes are concrete (not just "studied")
+  [x] Verified facts separated from assumptions
+  [x] AI-generated output reviewed (if used)
+  [x] No secrets or credentials included
+================================================================================

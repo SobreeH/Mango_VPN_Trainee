@@ -1,0 +1,114 @@
+================================================================================
+  DAILY LOG — Wansobree Hajihama
+  Date: 2026-12-01
+================================================================================
+
+  Name:               Wansobree Hajihama
+  Role:               Trainee IT Operations Support
+  Mentor:             Phattarawut Thanchotphuwandon (P'Pat)
+  Related Project:    Mango VPN System
+  Related TODO ID:    None
+  Working Time:       08:30 - 17:30
+  Submission Time:    17:30
+  Week / Day:         Week 4, Day 2
+
+1. Today's Summary (2-3 lines)
+--------------------------------------------------------------------------------
+    Today, the second day of Week 4, I advanced the `project-timeline-16w.md` milestones by extending the shared API contracts (`packages/shared/src/contracts.ts`, `AgentHealthResponse`) and role-based UI onboarding/pairing UX (`ADMIN`, `STAFF`, `CLIENT`), backed by 17 commits in `Mango_VPN_Trainee` covering Windows-first client agent lifecycle/tray/packaging/update management, bilingual tutorial updates, and GNS3/Track C lab hardening. Alongside development, I continued observing and supporting the IT team with Windows Server production setup and readiness checks.
+
+2. Work Details (Chronological)
+--------------------------------------------------------------------------------
+   1) Clocked in at 08:30.
+   2) Extended shared API contracts and role-based portal onboarding, pairing, and update flows (`packages/shared/src/contracts.ts`, `Rain/portal/`):
+      - Reviewed and extended `AgentHealthResponse` in `packages/shared/src/contracts.ts` (alongside `supportsDevUserHint`) with `platform?: string`, `supportsInteractivePairing?: boolean`, and `configLocked?: boolean` in commit `2c6ea37` (`feat(shared): add platform and interactive pairing metadata to AgentHealthResponse`).
+      - Implemented and refined role-based portal installer onboarding, one-click agent pairing, live gateway selection, Help card copy, and mock agent parity across `Rain/portal/src/App.tsx`, `Rain/portal/src/api/agent.ts`, `Rain/portal/src/components/AgentStatusCard.tsx`, and `scripts/mock-agent.js` (commits `dbab016`, `827fde9`).
+      - Added Windows agent update management (`Rain/portal/src/lib/agentVersion.ts`, `Rain/portal/src/components/AgentVersionsTab.tsx`, `Rain/admin/src/seed.ts`, `Rain/portal/nginx.conf`, commit `92d080a`) and fixed an `AgentStatusCard` render loop plus HTTP 426 tracking with unit tests in `AgentStatusCard.test.tsx` (commit `673d870`).
+   3) Simplified the client agent and built the Windows-first lifecycle, Win32 tray app, installer packaging, and unit tests (`Sobree/agent-windows/`, `scripts/package-agent.sh`, `.github/workflows/build-agent-packages.yml`):
+      - Implemented persisted agent configuration, custom CA TLS support, CLI service commands, and the `/pair` flow (`cli.go`, `config.go`, `pair.go`, `service_install_windows.go`, `service_install_other.go` with tests, commit `36df0f6`), along with Windows NSIS (`mango-agent.nsi`) and Linux deb/rpm packaging scripts and release CI (`scripts/package-agent.sh`, `.github/workflows/build-agent-packages.yml`, commit `e61a4e8`).
+      - Added Windows tray lifecycle support, tray IPC (`tray_ipc.go`, `tray_ipc_windows.go`), a full Win32 tray icon/menu loop (`cmd/mango-agent-tray/main_windows.go`), and NSIS installer polish (commits `770e9b5`, `e2eb7ef`), then extracted a build-tag-free testable menu model (`cmd/mango-agent-tray/menu.go`) with Linux-runnable unit tests (`cmd/mango-agent-tray/tray_test.go`, covering tray states and the `isHTTPOpenableURL` http/https-only guard) on branch `wt-win-agent-tray` (commit `b0c5c71`).
+   4) Hardened GNS3 / cloud deployments and updated bilingual documentation (`deploy/gns3/`, `deploy/cloud-vm/`, `docs/tutorial/`):
+      - Fixed GNS3 lab compose env loading, daemon entrypoint, and Postgres `PGDATA` (`44682ca`), added password override/rotation flags and router Ethernet readiness checks in `provision-gns3-lab.py` (`cccd433`), hardened Track C pairing token generation and ECS deployment steps (`46eaeda`), updated GNS3 & cloud VM Caddy `/downloads/` serving and provisioning (`5df173f`), and fixed RouterOS `disabled` boolean parsing in `--vpc-internet status` (`6433318`).
+      - Aligned both English (`093e738`) and Thai (`695d5f0`) tutorials (chapters `00`–`06`) and deployment READMEs (`deploy/aws-managed/README.md`, `deploy/cloud-vm/README.md`, `deploy/gns3/README.md`) with the Windows-first agent install, tray, one-click pairing, and upgrade workflow.
+   5) Continued observing and supporting the IT team with Windows Server production setup and readiness checks (no sensitive server details).
+   6) Drafted and verified today's Thai and English daily logs anchored to `project-timeline-16w.md` and Git evidence.
+
+3. Outcomes / Deliverables (What was completed or built)
+--------------------------------------------------------------------------------
+   - Extended and committed the shared `AgentHealthResponse` contract in `packages/shared/src/contracts.ts` (`2c6ea37`), alongside portal one-click pairing, Windows agent update management (`agentVersion.ts`, HTTP 426 tracking), the `AgentStatusCard` render-loop fix, and unit tests in `AgentStatusCard.test.tsx` (`dbab016`, `92d080a`, `673d870`, `827fde9`).
+   - Delivered the Windows-first client agent lifecycle—persisted config, custom CA TLS, `/pair`, NSIS installer packaging, Win32 tray app + IPC, and an extracted testable tray menu model with unit tests (`36df0f6`, `e61a4e8`, `770e9b5`, `e2eb7ef`, `b0c5c71`; verified in Git with cross-platform `go vet`/`go build` checks noted in commit `b0c5c71`, while live runtime verification of the NSIS installer and Win32 tray app on an actual Windows host remains pending).
+   - Hardened GNS3 Track B/C lab & cloud VM deployment scripts/Caddy configs and aligned both English and Thai tutorials/deploy READMEs (`44682ca`, `cccd433`, `46eaeda`, `5df173f`, `6433318`, `093e738`, `695d5f0`; full live end-to-end execution of the updated GNS3/Windows desktop lab remains pending).
+   - Observed and supported the IT team's ongoing Windows Server production setup and readiness checks.
+   - Week 4 cross-platform environment setup scripts (`scripts/init-env.mjs`, `scripts/check-environment.mjs`, `scripts/dev-db.mjs`) and final role-based UI wireframe wrap-up remain scheduled for Day 3 (`2026-12-02`).
+
+4. What I Learned Today
+--------------------------------------------------------------------------------
+   - Systems / Tools / Workflows: Extending shared TypeScript DTO contracts (`AgentHealthResponse`) backward-compatibly, structuring Windows-first Go service + Win32 tray + IPC components and extracting build-tag-free models (`menu.go`) so Windows UI state logic can be unit-tested on Linux, NSIS packaging and HTTP 426 upgrade gating in React (`AgentStatusCard`), Caddy download distribution and GNS3/RouterOS lab automation, and practical IT Operations workflows during Windows Server production readiness checks.
+   - New Terms or Concepts: Build-tag-free testable UI model separation in Go (`main_windows.go` vs `menu.go`), Windows GUI subsystem link flag (`-ldflags=-H=windowsgui`), HTTP 426 (`Upgrade Required`) agent version gating, NSIS Windows installer scripting (`.nsi`), and RouterOS boolean parsing in GNS3 provisioning scripts.
+
+5. Unclear Points / Questions
+--------------------------------------------------------------------------------
+   - None
+
+6. Issues / Blockers (if any)
+--------------------------------------------------------------------------------
+   - None
+
+7. AI Assistance Used (if any)
+--------------------------------------------------------------------------------
+   - Focused assistance: code review, debugging (`AgentStatusCard` render loop and GNS3 lab env/`PGDATA`/RouterOS fixes), unit test scaffolding (`tray_test.go`), English and Thai tutorial updates (`093e738`, `695d5f0`), and drafting and verifying today's Thai and English daily logs from Git evidence.
+
+8. Evidence / References (if any)
+--------------------------------------------------------------------------------
+   - File / Commit / PR / Document:
+   - `docs/personal/project-timeline-16w.md` (Week 4 milestones)
+   - `packages/shared/src/contracts.ts` (`AgentHealthResponse`, `supportsDevUserHint`)
+   - Commits in `Mango_VPN_Trainee` on branch `feature/sobree-gns3-mikrotik-routers`:
+     `44682ca` — `fix(gns3): fix lab compose env loading, daemon entrypoint, and Postgres PGDATA`
+     `cccd433` — `feat(gns3): add password override/rotation flags and router Ethernet readiness check`
+     `46eaeda` — `docs(tutorial): harden Track C pairing token generation and ECS deployment steps`
+   - Commits in `Mango_VPN_Trainee` on branch `feature/sobree-simplify-client-agent`:
+     `2c6ea37` — `feat(shared): add platform and interactive pairing metadata to AgentHealthResponse`
+     `36df0f6` — `feat(agent): add persisted config, custom CA TLS, CLI service commands, and /pair flow`
+     `dbab016` — `feat(portal): add one-click agent pairing, installer onboarding, live gateways, and mock parity`
+     `e61a4e8` — `build(agent): add Windows NSIS, Linux deb/rpm packaging, build script, and release CI`
+   - Commits in `Mango_VPN_Trainee` on branch `feature/sobree-windows-first-lifecycle`:
+     `5df173f` — `feat(deploy): update GNS3 and cloud VM deployment`
+     `92d080a` — `feat: add Windows agent update management`
+     `673d870` — `fix(portal,gns3): resolve AgentStatusCard render loop, 426 tracking, and GNS3 egress/asset polish`
+     `770e9b5` — `feat(agent): add Windows tray lifecycle support`
+     `e2eb7ef` — `fix(agent-tray,nsis): implement full Win32 tray icon/menu loop and NSIS polish`
+     `695d5f0` — `docs(th): align tutorials with Windows agent workflow`
+     `093e738` — `docs: document Windows-first agent install, tray, and upgrade flow`
+     `827fde9` — `docs(portal): align Help card copy with service, tray, and one-click pairing`
+     `6433318` — `fix(gns3): parse RouterOS disabled boolean cleanly in --vpc-internet status`
+   - Commit in `Mango_VPN_Trainee` on branch `wt-win-agent-tray`:
+     `b0c5c71` — `test(agent-tray): extract testable menu model and add tray unit tests`
+
+9. Help Needed / Who to Ask (if any)
+--------------------------------------------------------------------------------
+   - None yet
+
+10. Plan for Tomorrow
+--------------------------------------------------------------------------------
+   - Continue Week 4 milestones per `project-timeline-16w.md` (Wednesday `2026-12-02`, Week 4 Day 3): review and verify the cross-platform environment setup scripts (`scripts/init-env.mjs`, `scripts/check-environment.mjs`, `scripts/dev-db.mjs`) and toolchain readiness (Node.js, Go, PostgreSQL 16, Docker), finalize role-based UI Wireframes (`ADMIN`, `STAFF`, `CLIENT`), and reconcile/verify the Windows-first agent & tray branches (`wt-win-agent-tray` and `feature/sobree-windows-first-lifecycle`).
+
+================================================================================
+  Self-Reflection Score: 4/5
+  Reason: Solid understanding of the shared API contracts (`AgentHealthResponse`), the Windows-first agent/tray/pairing lifecycle, and GNS3/cloud deployment hardening with concrete verified outputs across 17 commits alongside ongoing IT Windows Server production readiness work, while live Windows host testing and Day 3 cross-platform environment scripts remain next.
+================================================================================
+
+  Score Rubric:
+  1 = Do not understand yet
+  2 = Partially understand, still need a lot of help
+  3 = Understand well enough to continue working
+  4 = Understand well, can explain to others
+  5 = Understand very well, clear output, and can build upon it
+
+  Pre-Submission Checklist:
+  [x] Name / Date / Role / Related Project / Submission Time filled in
+  [x] Every section has content or "None" / "None yet" (no blank sections)
+  [x] Outcomes are concrete (not just "studied")
+  [x] Verified facts separated from assumptions
+  [x] AI-generated output reviewed (if used)
+  [x] No secrets or credentials included
+================================================================================

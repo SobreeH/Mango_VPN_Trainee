@@ -1,0 +1,125 @@
+================================================================================
+  DAILY LOG — Wansobree Hajihama
+  วันที่: 2026-12-02
+================================================================================
+
+  Name:               วันศ็อบรี หะยีหะมะ
+  Role:               Trainee IT Operations Support
+  Mentor:             นาย ภัทราวุธ ธัญโชติภูวดล (พี่แพท)
+  Related Project:    Mango VPN System
+  Related TODO ID:    ไม่มี
+  Working Time:       08:30 - 17:30
+  Submission Time:    17:30
+  สัปดาห์ที่ / วันที่:  สัปดาห์ที่ 4 วันที่ 3
+
+1. วันนี้ทำอะไร (สรุป 2-3 บรรทัด)
+--------------------------------------------------------------------------------
+    วันนี้เป็นวันที่สามของสัปดาห์ที่ 4 ได้ดำเนินงานตามแผนใน `project-timeline-16w.md` โดยปรับแก้สัญญาข้อมูลกลาง สคีมาฐานข้อมูล และสิทธิ์ตามบทบาทผู้ใช้จาก `CLIENT` เป็น `CUSTOMER` ครบทั้งระบบ (Shared, Prisma, API, Admin, Portal, Track B และเอกสาร) ควบคู่กับการยกระดับความปลอดภัย (P1 Security Hardening), การตรวจสอบความพร้อมก่อนเดโม (Audit & Demo Readiness), การแก้ไขปัญหา GNS3/Track B Lab และการจัดระเบียบเอกสารสองภาษา รวม 28 คอมมิตใน `Mango_VPN_Trainee` พร้อมทั้งสังเกตการณ์และสนับสนุนทีม IT ในการเตรียมความพร้อม Windows Server สำหรับใช้งานจริง (Production) อย่างต่อเนื่อง
+
+2. รายละเอียดงานที่ทำ (เรียงลำดับ)
+--------------------------------------------------------------------------------
+   1) ลงเวลาเข้างานเวลา 08:30 น.
+   2) ปรับแก้บทบาทผู้ใช้ลำดับที่ 3 จาก `CLIENT` เป็น `CUSTOMER` ให้สอดคล้องกันทั้งระบบ (`refactor/rename-client-role-to-customer`):
+      - อัปเดต Enum `RoleName.CLIENT` เป็น `CUSTOMER` ใน `packages/shared/src/contracts.ts`, `Sobree/api/prisma/schema.prisma` และสร้าง Migration `20261202000000_rename_client_role_to_customer/migration.sql` (คอมมิต `a36e1c9`)
+      - ปรับปรุงการอ้างอิงบทบาทและชุดทดสอบใน `Rain/admin/`, `Sobree/api/` และ `Sobree/vpn-daemon/main_test.go` (คอมมิต `b0622be`) รวมถึงป้ายกำกับ UI และ RBAC Checks ใน `Rain/portal/src/` (คอมมิต `b172d33`)
+      - ปรับ Target Sites, สคริปต์เดโม (`scripts/dev-demo.mjs`, `scripts/start-all-portals.mjs`), Docker Compose (`docker-compose.test-targets.yml`, `deploy/cloud-vm/docker-compose.cloud-targets.yml`), สคริปต์ GNS3 (`provision-gns3-lab.py`, `setup-target-node.sh`, `isp-a.rsc`, `isp-b.rsc`) และเอกสาร EN/TH ทั้งหมดให้ใช้ `CUSTOMER`/`customer` (คอมมิต `f383597`, `4a97bc5`)
+   3) ยกระดับความปลอดภัยและแก้ไขความพร้อมสำหรับการสาธิตระบบ (`fix/p1-security-hardening`, `fix/audit-demo-readiness`, `fix/per-user-device-fingerprint`, `feature/sobree-windows-first-lifecycle`):
+      - บังคับส่ง `sessionId` เมื่อสั่ง `/disconnect`, เพิ่มฟิลด์ `ephemeralSecret` สำหรับ Daemon, สั่งถอดถอน Peer ข้าม Gateway และรัน `nftables` แบบ Atomic โดยเรียงลำดับการทำงานใน VPN Daemon (`577cbd4`, `d283503`, `53390be`)
+      - แก้ไขความซ้ำซ้อนของ Device Fingerprint ให้ผูกขอบเขตต่อผู้ใช้แต่ละรายใน API (`5f2fbb1`)
+      - ลบข้อมูลตัวเลขจำลอง (Synthetic Metrics) ออกจาก Portal, เสริมความปลอดภัยให้ CSV Export และปรับปรุง UX ของฝั่ง Admin (`84bcc27`), ปรับข้อความ Banner ใน `scripts/dev-demo.mjs` (`88dfac1`), ปรับขั้นตอน Pairing ในเอกสาร EN/TH (`2aa1e14`) และแก้ไข Test `AgentStatusCard.test.tsx` ให้ล้าง `localStorage` ระหว่างการ Render (`1ba0bf2`)
+   4) ปรับปรุง GNS3 / Track B Lab และหน้าเว็บเป้าหมายสำหรับทดสอบ (`deploy/gns3/`, `test-targets/`):
+      - แก้ไข `host-pseudo-isp.sh` ให้ข้าม Libvirt `nftables` isolated-bridge reject และ UFW/Docker FORWARD (`5344fdf`), แก้ syntax `nftables` แบบหลายบรรทัดในโหมดปิดอินเทอร์เน็ตของ `build-control-seed.sh` (`265f487`) และเพิ่มการซิงค์ Image Catalog ของ GNS3 3.1 ก่อนสร้างเทมเพลต QEMU (`ccba93d`)
+      - ตัด Lab 2 (B2) ออกเพื่อรวมเป็น `Mango-VPN-TrackB` เดียวที่ชัดเจนขึ้น (`e73b4af`, `6ef7326`) และออกแบบหน้าเว็บเป้าหมาย Track B ใหม่ (`02e9fd5`, `5d3e0b3`, `fb4d200`)
+   5) จัดระเบียบโครงสร้างเอกสารใหม่ภายใต้ `docs/` แยก `docs/en/` และ `docs/th/` พร้อมตรวจลิงก์ภายในและเพิ่ม `README.md` สองภาษา (`0c91b02`, `d345d83`, `d761ff3`, `6661706`, `8df6848`, `5aebcae`, `28e46a9`)
+   6) สังเกตการณ์และสนับสนุนทีม IT ในการเตรียมความพร้อมของ Windows Server สำหรับสภาพแวดล้อม Production อย่างต่อเนื่อง
+   7) จัดทำและตรวจสอบบันทึกประจำวันของวันนี้ทั้งภาษาไทยและภาษาอังกฤษตามแผน 16 สัปดาห์และหลักฐานใน Git
+
+3. ผลลัพธ์ที่ได้ (เสร็จอะไร / สร้างอะไร)
+--------------------------------------------------------------------------------
+   - ปรับเปลี่ยนบทบาท `CLIENT` เป็น `CUSTOMER` ครบทั้ง Monorepo (`packages/shared`, Prisma migration, `Sobree/api`, `Rain/admin`, `Rain/portal`, `Sobree/vpn-daemon`, Track B targets/scripts และเอกสาร EN/TH) โดยยืนยันการคอมมิตแล้วใน `a36e1c9`, `b0622be`, `b172d33`, `f383597`, `4a97bc5`
+   - ส่งมอบการอุดช่องโหว่ระดับ P1 และการเตรียมความพร้อมก่อนเดโม ทั้ง `sessionId` disconnect, `ephemeralSecret` provisioning, Atomic `nftables` apply, per-user device fingerprint uniqueness, การลบ synthetic metrics และเสริมความปลอดภัย CSV export รวมถึงแก้ปัญหา `AgentStatusCard.test.tsx` (`577cbd4`, `d283503`, `53390be`, `5f2fbb1`, `84bcc27`, `88dfac1`, `2aa1e14`, `1ba0bf2`)
+   - แก้ไขความเสถียรของสคริปต์ GNS3 (`host-pseudo-isp.sh`, `build-control-seed.sh`, GNS3 3.1 image catalog sync), รวมโครงสร้าง Track B เป็น `Mango-VPN-TrackB` และปรับหน้าเว็บเป้าหมายพร้อมคู่มือ (`5344fdf`, `265f487`, `ccba93d`, `e73b4af`, `6ef7326`, `02e9fd5`, `5d3e0b3`, `fb4d200`)
+   - จัดระเบียบเอกสารทั้งหมดเข้าใต้ `docs/en/` และ `docs/th/` พร้อมอัปเดตลิงก์อ้างอิงและ `README.md` สองภาษา (`0c91b02`, `d345d83`, `d761ff3`, `6661706`, `8df6848`, `5aebcae`, `28e46a9`)
+   - ร่วมสังเกตการณ์และสนับสนุนทีม IT ในขั้นตอนเตรียมความพร้อม Windows Server สำหรับ Production
+   - งานตรวจสอบสคริปต์ตั้งค่าสภาพแวดล้อมแบบ Cross-Platform (`scripts/init-env.mjs`, `scripts/check-environment.mjs`, `scripts/dev-db.mjs`) และการทดสอบรัน GNS3 Track B / Windows จริงยังคงกำหนดไว้ดำเนินการต่อในวันถัดไป (สัปดาห์ที่ 4 วันที่ 4)
+
+4. สิ่งที่ได้เรียนรู้วันนี้
+--------------------------------------------------------------------------------
+   - ระบบ / เครื่องมือ / ขั้นตอนการทำงาน: การทำ Cross-Cutting Refactor (`CLIENT` -> `CUSTOMER`) อย่างเป็นระบบตั้งแต่ Database Schema/Migration, Shared Contracts, Backend/Daemon, Frontend RBAC ไปจนถึง Infrastructure Scripts และเอกสาร, การทำ Atomic `nftables` Apply และการจัดการ `ephemeralSecret` ใน VPN Daemon, การดีบักกฎ `nftables` ของ Libvirt/UFW/Docker บนโฮสต์ Linux สำหรับ GNS3, การป้องกัน CSV Formula Injection และการจัดโครงสร้างเอกสารสองภาษาแบบแยกโฟลเดอร์ `docs/en` / `docs/th`
+   - ศัพท์หรือแนวคิดใหม่ที่เพิ่งรู้: Atomic `nftables` ruleset apply, Ephemeral Secret provisioning ระหว่าง Control Plane กับ Gateway Daemon, การข้าม Libvirt isolated-bridge reject chain ใน `nftables`, และการแยก Scope ความซ้ำซ้อนของ Device Fingerprint ต่อ User (`per-user uniqueness`)
+
+5. สิ่งที่ยังไม่เข้าใจ / ข้อสงสัย
+--------------------------------------------------------------------------------
+   - ไม่มี
+
+6. ปัญหา / Blocker (ถ้ามี)
+--------------------------------------------------------------------------------
+   - ไม่มี
+
+7. ใช้ AI ช่วยอะไร (ถ้ามี)
+--------------------------------------------------------------------------------
+   - ใช้ AI ช่วยแบบเจาะจงจุด: ช่วยวางแผนและตรวจสอบการ Refactor บทบาท `CLIENT` เป็น `CUSTOMER` ครบทั้ง Monorepo, ช่วยตรวจสอบและแก้ไขประเด็นความปลอดภัย P1 (`ephemeralSecret`, atomic `nftables`, per-user device fingerprint, CSV export), ช่วยดีบักกฎ `nftables`/GNS3 3.1 ในสคริปต์ Lab, ช่วยจัดระเบียบเอกสาร `docs/en` และ `docs/th` รวมถึงช่วยร่างและตรวจสอบบันทึกประจำวันจากหลักฐาน Git
+
+8. หลักฐาน / Reference (ถ้ามี)
+--------------------------------------------------------------------------------
+   - File / Commit / PR / Document:
+   - `docs/personal/project-timeline-16w.md` (เป้าหมายสัปดาห์ที่ 4)
+   - คอมมิตใน `Mango_VPN_Trainee` สาขา `refactor/rename-client-role-to-customer`:
+     `a36e1c9` — `refactor(shared,db): rename RoleName.CLIENT enum to CUSTOMER`
+     `b0622be` — `refactor(api,admin): update role references and tests from CLIENT to CUSTOMER`
+     `b172d33` — `refactor(portal): rename CLIENT role labels and RBAC checks to CUSTOMER`
+     `f383597` — `refactor(infra,scripts): rename Track B client role targets and scripts to customer`
+     `4a97bc5` — `docs: rename 3rd user role from CLIENT/client to CUSTOMER/customer`
+   - คอมมิตใน `Mango_VPN_Trainee` สาขา `fix/p1-security-hardening`, `fix/audit-demo-readiness`, `fix/per-user-device-fingerprint`, `feature/sobree-windows-first-lifecycle`:
+     `577cbd4` — `feat(shared): require sessionId on disconnect and add daemon ephemeralSecret fields`
+     `d283503` — `fix(api): harden vpn disconnect, provision ephemeralSecret, and tear down peers across gateways`
+     `53390be` — `fix(vpn-daemon): serialize atomic nftables apply and enforce appliance config/ephemeralSecret`
+     `5f2fbb1` — `fix(api): scope device fingerprint uniqueness per user`
+     `84bcc27` — `fix(portal): remove synthetic metrics, harden CSV export, and fix admin UX gaps`
+     `88dfac1` — `chore(scripts): clarify dev:demo startup banner`
+     `2aa1e14` — `docs: align EN/TH pairing steps, Linux scope, and post-reorg path labels`
+     `1ba0bf2` — `fix(portal): clear localStorage between renders in AgentStatusCard test`
+   - คอมมิตใน `Mango_VPN_Trainee` สาขา GNS3 & Track B (`feature/sobree-windows-first-lifecycle`, `refactor/remove-gns3-lab2`, `feature/sobree-track-b-static-target-pages`, `docs/track-b-two-labs-tutorial`):
+     `5344fdf` — `fix(gns3): bypass libvirt nftables isolated-bridge reject and UFW/Docker FORWARD in host-pseudo-isp.sh`
+     `265f487` — `fix(gns3): fix nftables multiline syntax in Lab 1 mango-vpc-internet.sh off mode`
+     `ccba93d` — `fix(gns3): sync GNS3 3.1 image catalog before creating QEMU templates`
+     `e73b4af` — `refactor(gns3): remove Lab 2 (B2) and rename Track B to Mango-VPN-TrackB`
+     `6ef7326` — `docs(gns3): remove Lab 2 (B2), rename Track B, and clarify topology`
+     `02e9fd5` — `feat(gns3): redesign Track B target sites`
+     `5d3e0b3` — `docs(track-b): make Edge internal-URL checks the primary visual verification`
+     `fb4d200` — `docs: sync Track B GNS3 docs with built target sites`
+   - คอมมิตใน `Mango_VPN_Trainee` สาขาเอกสาร (`docs/reorganize-docs-folder`, `docs/trim-and-split-en-th`, `docs/track-b-two-labs-tutorial`):
+     `0c91b02` — `docs: reorganize documentation files under docs/`
+     `d345d83` — `docs: rewire relative markdown links for new docs layout`
+     `d761ff3` — `docs: trim redundant docs and split into docs/en and docs/th`
+     `6661706` — `docs: add bilingual root README and rewire en/th links`
+     `5aebcae`, `8df6848`, `28e46a9` — ปรับปรุงคู่มือ Track B และ GNS3 Reference
+
+9. ต้องขอความช่วยเหลือ / ถามใคร (ถ้ามี)
+--------------------------------------------------------------------------------
+   - ยังไม่มี
+
+10. พรุ่งนี้จะทำอะไรต่อ
+--------------------------------------------------------------------------------
+   - ดำเนินงานสัปดาห์ที่ 4 ต่อตาม `project-timeline-16w.md` (วันพฤหัสบดีที่ `2026-12-03` สัปดาห์ที่ 4 วันที่ 4): ตรวจสอบและยืนยันการทำงานของสคริปต์ตั้งค่าสภาพแวดล้อมแบบ Cross-Platform (`scripts/init-env.mjs`, `scripts/check-environment.mjs`, `scripts/dev-db.mjs`) พร้อมความพร้อมของ Toolchain (Node.js, Go, PostgreSQL 16, Docker) และทดสอบการทำงานจริงของสภาพแวดล้อม GNS3 `Mango-VPN-TrackB` ร่วมกับฝั่ง Windows
+
+================================================================================
+  Self-Reflection Score: 4/5
+  เหตุผล: มีผลงานที่เป็นรูปธรรมชัดเจนถึง 28 คอมมิตครอบคลุมการปรับบทบาท `CLIENT` -> `CUSTOMER` ทั้งระบบ การยกระดับความปลอดภัย P1 การแก้ปัญหาความเสถียรของ GNS3/Track B และการจัดระเบียบเอกสารสองภาษา ควบคู่กับการสนับสนุนทีม IT ด้าน Windows Server Production โดยยังคงเหลือการรันตรวจสคริปต์สภาพแวดล้อมและการทดสอบ GNS3/Windows จริงในวันพรุ่งนี้
+================================================================================
+
+  ระดับคะแนน:
+  1 = ยังไม่เข้าใจ
+  2 = เข้าใจบางส่วน ยังต้องให้ช่วยมาก
+  3 = เข้าใจระดับทำต่อได้
+  4 = เข้าใจดี อธิบายให้คนอื่นฟังได้
+  5 = เข้าใจดีมาก มี output ชัดเจน และต่อยอดได้
+
+  Checklist ก่อนส่ง:
+  [x] ระบุ Name / Date / Role / Related Project / Submission Time แล้ว
+  [x] ทุกหัวข้อมีข้อมูล หรือเขียน "ไม่มี" / "ยังไม่มี" (ห้ามปล่อยว่าง)
+  [x] ผลลัพธ์ระบุเป็นรูปธรรม (ไม่ใช่แค่ "ศึกษา")
+  [x] แยกสิ่งที่ยืนยันแล้ว ออกจากสิ่งที่เป็นข้อสันนิษฐาน
+  [x] ตรวจผลลัพธ์จาก AI แล้ว (ถ้าใช้)
+  [x] ไม่มีข้อมูลลับ
+================================================================================

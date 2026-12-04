@@ -3,17 +3,17 @@ name: daily-log
 description: Document a daily internship log (บันทึกประจำวัน) for MANGO VPN in both Thai and English, driven primarily by the 16-week co-op plan (project-timeline-16w.md) and supported by git commit snippets. Use when asked to write, backfill, or update a daily log.
 ---
 
-Create two verified daily log files for the target date under `/mnt/nvme/Projects/Trainee/Mango_VPN_Personal/docs/personal/daily logs/`:
-- **Thai version**: save to `th/daily-log-YYYY-MM-DD-Wan.txt` using [`TEMPLATE.txt`](TEMPLATE.txt)
-- **English version**: save to `en/daily-log-YYYY-MM-DD-Wan.en.txt` using [`TEMPLATE.en.txt`](TEMPLATE.en.txt)
+Create two verified daily log files for the target date under `/mnt/nvme/Projects/Trainee/Mango_VPN_Personal/docs/personal/daily logs/` in the matching zero-padded week subdirectory (`week-XX`, e.g., `week-01` for `2026-11-09`–`2026-11-13`):
+- **Thai version**: save to `th/week-XX/daily-log-YYYY-MM-DD-Wan.txt` using [`TEMPLATE.txt`](TEMPLATE.txt)
+- **English version**: save to `en/week-XX/daily-log-YYYY-MM-DD-Wan.en.txt` using [`TEMPLATE.en.txt`](TEMPLATE.en.txt)
 
-Always keep the Thai log in the `th/` subdirectory and the English log in the `en/` subdirectory.
+Always keep the Thai log in `th/week-XX/` and the English log in `en/week-XX/` (create `week-XX/` on demand when entering a new week).
 
 ## Paths and Constants
 
 - **16-week timeline (primary source)**: `/mnt/nvme/Projects/Trainee/Mango_VPN_Personal/docs/personal/project-timeline-16w.md`
 - **Personal docs repo**: `/mnt/nvme/Projects/Trainee/Mango_VPN_Personal`
-- **Output directories**: `/mnt/nvme/Projects/Trainee/Mango_VPN_Personal/docs/personal/daily logs/th/` (Thai) and `/mnt/nvme/Projects/Trainee/Mango_VPN_Personal/docs/personal/daily logs/en/` (English)
+- **Output directories**: `/mnt/nvme/Projects/Trainee/Mango_VPN_Personal/docs/personal/daily logs/th/week-XX/` (Thai) and `/mnt/nvme/Projects/Trainee/Mango_VPN_Personal/docs/personal/daily logs/en/week-XX/` (English)
 - **Codebase repo (supporting snippets)**: `/mnt/nvme/Projects/Trainee/Mango_VPN_Trainee`
 - **Internship start**: `2026-11-09` (Week 1, Day 1 — Monday). Calculate `สัปดาห์ที่ X วันที่ Y` from Mon–Fri weeks starting `2026-11-09`.
 - **Author filter**: `sobreeh\|SobreeH\|Wansobree` (excludes teammate Rain).
@@ -23,7 +23,7 @@ Always keep the Thai log in the `th/` subdirectory and the English log in the `e
 Determine the target date `YYYY-MM-DD` (default: today) and compute `สัปดาห์ที่ X วันที่ Y`. Collect:
 
 1. **16-week timeline (main driver)**: Read the matching week (`สัปดาห์ที่ X`) and monthly table row in `project-timeline-16w.md` to establish the day's core tasks, deliverables, and learning scope.
-2. **Previous day's continuity**: Find the most recent file in `daily logs/th/` (supporting both `daily-log-YYYY-MM-DD-Wan.txt` and the legacy `daily-log-DD-MM-YYYY-wan.txt` naming) and read its `10. พรุ่งนี้จะทำอะไรต่อ` section. When a matching English log `daily logs/en/daily-log-YYYY-MM-DD-Wan.en.txt` exists for the same date, read its `10. Plan for Tomorrow` section as well.
+2. **Previous day's continuity**: Find the most recent file across `daily logs/th/week-*/` (supporting both `daily-log-YYYY-MM-DD-Wan.txt` and the legacy `daily-log-DD-MM-YYYY-wan.txt` naming) and read its `10. พรุ่งนี้จะทำอะไรต่อ` section. When a matching English log `daily logs/en/week-XX/daily-log-YYYY-MM-DD-Wan.en.txt` exists for the same date, read its `10. Plan for Tomorrow` section as well.
 3. **Git commit snippets (supporting evidence)**: Run a concise log query for the target date (and optionally nearby commits if backfilling):
    ```bash
    git -C /mnt/nvme/Projects/Trainee/Mango_VPN_Trainee log --all --author="sobreeh\|SobreeH\|Wansobree" --since="YYYY-MM-DD 00:00:00" --until="YYYY-MM-DD 23:59:59" --oneline --no-merges
@@ -50,8 +50,8 @@ Wait for the user's reply before writing the file.
 ## Step 3: Draft, Verify, and Save (Thai + English)
 
 Create **both** versions anchored to `project-timeline-16w.md` and backed by git commit snippets:
-- **Thai version**: Fill [`TEMPLATE.txt`](TEMPLATE.txt) in natural, concrete Thai and save as `daily logs/th/daily-log-YYYY-MM-DD-Wan.txt`.
-- **English version**: Fill [`TEMPLATE.en.txt`](TEMPLATE.en.txt) in clear, concrete English (matching the same facts, outcomes, and references) and save as `daily logs/en/daily-log-YYYY-MM-DD-Wan.en.txt`. Reference recent `daily logs/en/daily-log-YYYY-MM-DD-Wan.en.txt` files when needed to keep English terminology, project naming, and tone consistent across days.
+- **Thai version**: Fill [`TEMPLATE.txt`](TEMPLATE.txt) in natural, concrete Thai and save as `daily logs/th/week-XX/daily-log-YYYY-MM-DD-Wan.txt`.
+- **English version**: Fill [`TEMPLATE.en.txt`](TEMPLATE.en.txt) in clear, concrete English (matching the same facts, outcomes, and references) and save as `daily logs/en/week-XX/daily-log-YYYY-MM-DD-Wan.en.txt`. Reference recent `daily logs/en/week-*/daily-log-YYYY-MM-DD-Wan.en.txt` files when needed to keep English terminology, project naming, and tone consistent across days.
 
 For both files:
 - Structure Sections `1`–`4` and `10` primarily around the week's planned milestones in `project-timeline-16w.md`, weaving in concrete commit snippets (changed files, commit hashes, implemented modules) for Sections `2`, `3`, and `8`.
