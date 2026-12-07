@@ -1,9 +1,0 @@
-<!doctype html>
-<html>
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>ADMIN MANGO VPN v2 Harness</title><link rel="stylesheet" href="styles.css"></head>
-<body data-role="ADMIN">
-<nav><strong>MANGO VPN v2 / ADMIN</strong><a href="index.html">Overview</a><a href="admin.html">ADMIN</a><a href="staff.html">STAFF</a><a href="customer.html">CUSTOMER</a><a href="http://localhost:3000">React Portal</a></nav>
-<main><h1><span class="role">ADMIN</span> Tailscale role harness</h1>
-<section class="panel"><h2>Expected Headscale ACL access</h2><table><tr><th>Target</th><th>Expected</th></tr><tr><td>10.99.0.10</td><td>ALLOW</td></tr><tr><td>10.20.0.10</td><td>ALLOW</td></tr><tr><td>10.30.0.10</td><td>ALLOW</td></tr></table><p class="hint">Connect an official Tailscale client to MANGO Headscale with an ADMIN role tag, then probe the target routes below.</p></section>
-<section class="panel"><h2>Probe targets</h2><button id="probe">Probe All 3 Tailscale Targets</button><pre id="probes">No probe yet.</pre><p><a href="http://10.99.0.10">Admin :80</a> · <a href="https://10.99.0.10">Admin :443</a> · <a href="http://10.20.0.10">Staff :80</a> · <a href="https://10.20.0.10">Staff :443</a> · <a href="http://10.30.0.10">Customer :80</a> · <a href="https://10.30.0.10">Customer :443</a></p><p class="hint">For HTTPS diagnostics use <code>curl -k https://&lt;ip&gt;/health.json</code> after the Tailscale client is connected.</p></section>
-</main><script src="app.js"></script></body></html>
