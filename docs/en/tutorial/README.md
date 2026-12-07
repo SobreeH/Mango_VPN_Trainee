@@ -1,31 +1,31 @@
-> 🌐 **Language / ภาษา**: **English (`docs/en/tutorial/README.md`)** | [🇹🇭 ภาษาไทย (`docs/th/tutorial/README.md`)](../../th/tutorial/README.md)
+# MANGO VPN v2 Tutorial Handbook
 
-# MANGO VPN v2: First-Time Tutorial (Index)
+> 🌐 **Language / ภาษา**: **English** | [🇹🇭 ภาษาไทย](../../th/tutorial/README.md)
 
-Welcome! This handbook takes you from a fresh clone to a working MANGO VPN v2 setup on **Windows (PowerShell)** or **Linux (Bash)**. It is split into short chapters so you can read only the part you need. Start with chapter 00, then follow the track you chose.
+This handbook introduces MANGO VPN v2, a role-based remote-access system built on the **Headscale Control Plane** and official **Tailscale clients**. Follow chapters 00 and 01 for a local development setup, then use chapter 04 to enroll test Nodes for all three roles.
 
-> **Safety note:** This is a local development and demo setup, not a production deployment. Keep your `.env` file private, and do not reuse its generated secrets anywhere else.
+> **Scope and safety:** This handbook is for local development and demonstration. It is not a production hardening guide. Keep `.env`, API keys, passwords, and Pre-Auth Keys private. Never commit them.
 
-## Which Track Should I Choose?
+## Choose a path
 
-| Track | Choose this if… | What it proves | What you need |
-|---|---|---|---|
-| **Track A: Docker-free local dev** ([chapter 01](01-track-a-local-dev.md)) | You are learning the portal and Admin CRUD, or do not want to configure a real tunnel yet. | Sign-in with TOTP, the API, Admin CRUD, gateway peer and policy requests, and the simulated agent UI. The mock daemon and mock agent do **not** activate a real WireGuard tunnel or `nftables` enforcement. | Node.js, Git, and an authenticator app. **No Docker required.** Works on Windows and Linux. |
-| **Track B: GNS3 mock cloud lab** ([chapter 02](02-track-b-gns3-mock-cloud.md)) | You want the real Go agent, gateway, and WireGuard tunnel behind one cloud Linux server running Docker Compose. | Real ticket flow, agent key generation, real tunnel activation, and gateway peer and policy programming. The lab is project `Mango-VPN-TrackB` (15 nodes). | GNS3 v3.1+ on Linux with QEMU/KVM, Docker, Go 1.26+ (to build the Windows installer), `wireguard-tools`, a MikroTik CHR template, the Ubuntu 24.04 cloud image, and Windows 10/11 QEMU templates. Run Part 0 first. |
-| **Track C: Cloud VM** ([chapter 03](03-track-c-cloud-deployment.md)) | You want the whole Docker stack running on one Linux server you control, reachable over the Internet with real HTTPS. | The API, portal, PostgreSQL, and gateway containers on one AWS EC2 Ubuntu 24.04 VM behind Caddy, using the staged `deploy/cloud-vm/` files. | An AWS account (or another Linux VM provider), Docker with Compose v2, and a domain name or `<IP>.sslip.io` for HTTPS (plus an SSH port-forward fallback). |
+| Path | Use it for | What it covers |
+|---|---|---|
+| **Local development** ([chapter 01](01-track-a-local-dev.md)) | Building and exercising the portal and API on one development machine. | PostgreSQL, Headscale, MANGO API, the portal, TOTP, role-based Pre-Auth Keys, and enrollment with official Tailscale clients. |
+| **Single-VM cloud deployment** ([chapter 03](03-track-c-cloud-deployment.md)) | Planning a remotely reachable deployment on one Linux VM. | Network and TLS design, service boundaries, and the current readiness limitation in the checked-in deployment files. |
 
-Track A is the right first step for nearly everyone. Tracks B and C need more setup and cost more to run.
+> **Deployment readiness:** `deploy/cloud-vm/docker-compose.cloud.yml` does not yet describe the v2 Headscale stack. Chapter 03 is a deployment plan and readiness check, not a command-by-command deployment recipe. Do not launch that Compose file as a v2 deployment until it is updated and verified.
 
-## Chapter Directory
+Older GNS3 material is archived at `archive/v1-gns3/`; it is not an active tutorial track.
+
+## Chapters
 
 | # | Chapter | Contents |
 |---|---|---|
-| 00 | [Overview & Setup](00-overview-and-setup.md) | The big picture, the v2 connection lifecycle, readiness checks, and `.env` setup. |
-| 01 | [Track A: Local Dev (Docker-free)](01-track-a-local-dev.md) | Embedded PostgreSQL, the admin seed, and the five-terminal startup. |
-| 02 | [Track B: GNS3 Mock Cloud Lab](02-track-b-gns3-mock-cloud.md) | Part 0 host setup, then one GNS3 lab, `Mango-VPN-TrackB`: two simulated ISPs, three Windows desktops, and an EC2-style Linux server running the control plane in Docker Compose. |
-| 03 | [Track C: Cloud VM Deployment](03-track-c-cloud-deployment.md) | One AWS EC2 Ubuntu VM running the Docker Compose stack behind Caddy, with automatic HTTPS. |
-| 04 | [Testing Playbook](04-testing-playbook.md) | Missions 1 to 4 in the portal, gateway inspection, and the automated suite. |
-| 05 | [Troubleshooting & Reference](05-troubleshooting-and-reference.md) | Symptom tables, the environment variable reference, and clean shutdown for every track. |
-| 06 | [Appendix: Local Docker Smoke Test](06-appendix-local-docker-smoke-test.md) | The Docker stack, optional test targets, and the localhost role harness. |
+| 00 | [Overview & Setup](00-overview-and-setup.md) | Architecture, connection lifecycle, prerequisites, and secret setup. |
+| 01 | [Local Development](01-track-a-local-dev.md) | Start local services, seed an Admin, and launch the API and portal. |
+| 03 | [Single-VM Cloud Deployment](03-track-c-cloud-deployment.md) | Intended cloud architecture, security boundaries, and deployment readiness. |
+| 04 | [Testing Playbook](04-testing-playbook.md) | TOTP, Admin governance, and enrollment/testing for ADMIN, STAFF, and CUSTOMER Nodes. |
+| 05 | [Troubleshooting & Reference](05-troubleshooting-and-reference.md) | Common failures, environment settings, and clean shutdown. |
+| 06 | [Appendix: Local Docker Smoke Test](06-appendix-local-docker-smoke-test.md) | A local Compose-based service smoke test and optional client enrollment. |
 
-If you are new, read in this order: **00, then 01, then 04**. Use **05** whenever something does not match the expected result.
+**Suggested order:** 00 → 01 → 04. Consult 05 when a result differs from the expected behavior.

@@ -1,306 +1,90 @@
+# 04 · Testing Playbook
+
 > 🌐 **Language / ภาษา**: **English** | [🇹🇭 ภาษาไทย](../../th/tutorial/04-testing-playbook.md)
+>
+> 🏠 [Tutorial index](README.md) · [00 Overview](00-overview-and-setup.md) · [01 Local Development](01-track-a-local-dev.md) · [03 Cloud Deployment](03-track-c-cloud-deployment.md) · **04 Testing** · [05 Reference](05-troubleshooting-and-reference.md) · [06 Docker Smoke Test](06-appendix-local-docker-smoke-test.md)
 
-> 🏠 [Tutorial index](README.md) › [00 Overview & Setup](00-overview-and-setup.md) › [01 Track A](01-track-a-local-dev.md) · [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · **04 Testing** › [05 Troubleshooting](05-troubleshooting-and-reference.md) · [06 Appendix](06-appendix-local-docker-smoke-test.md)
+Use this chapter after completing [local development](01-track-a-local-dev.md). The aim is to verify the MANGO identity flow, server-side role mapping, Headscale Nodes, Pre-Auth Keys, and ACL Policy. A portal status alone does not prove network reachability; test from an enrolled Tailscale client and against a destination covered by a working route and ACL rule.
 
----
+## Mission 1: Sign in and complete TOTP
 
-# 04 · Step-by-Step Testing Playbook
+1. Open the Admin portal instance, normally `http://localhost:3000`.
+2. Sign in as the Admin account created during seeding.
+3. On first sign-in, enroll TOTP with an authenticator app. On later sign-ins, enter the current code.
 
-This chapter is the interactive part: Missions 1 to 4 in the portal, then the gateway inspection and automated checks. Finish [chapter 01](01-track-a-local-dev.md) first (Track A) or the matching setup chapter for Tracks B and C.
+**Expected:** The authenticated Admin experience loads. A non-Admin role must not see Admin governance controls.
 
-The portal defaults to **Thai (`TH`)**. Use the **language toggle** (`EN` / `TH`) to switch to English, and the theme toggle for light or dark mode. This handbook uses English labels.
+## Mission 2: Create STAFF and CUSTOMER Users
 
-On the **Admin dashboard**, the left sidebar groups navigation into three collapsible sections:
+From **Users**, create a test account for `STAFF` and another for `CUSTOMER`. Use unique usernames and private passwords meeting the application’s password requirements; do not reuse sample passwords from documentation. Sign out and confirm each account can complete its own TOTP enrollment or verification.
 
-- **VPN & Live Monitoring:** **VPN Connect**, **Sessions**, **Analytics**
-- **Management:** **Users**, **Devices**, **Policies**, **Gateways**
-- **Audit & System:** **Audit Logs**, **Agent Versions**
+**Expected:** Each User is shown with the role selected by the Admin. Staff and Customer accounts do not receive Admin governance access.
 
-Above the active tab, four KPI cards (**Total Users**, **Devices**, **Active Sessions**, **Security Posture**) summarize system state. They are hidden on **VPN Connect** for a cleaner layout.
+## Mission 3: Review the active ACL Policy
 
-**Verify live Admin Analytics (PR #65):** Click **Analytics** and confirm its SVG charts populate from real API data fetched from `/api/users`, `/api/devices`, `/api/sessions`, `/api/policies`, and `/api/audit-logs`.
+Open **Policies** as Admin. Load or adapt the **Zero-Trust Role Baseline** template, then validate and save the policy. Verify that its `tagOwners` and access rules express the intended permissions for `tag:admin`, `tag:staff`, and `tag:customer`.
 
----
+For a sample policy, grant Admin broad access, Staff only the required internal application ports, and Customer only the designated customer-facing service. Apply least privilege and adapt destinations to the resources in your own lab. A policy change is live tailnet state, so inspect the diff carefully before saving.
 
-## 🎯 Mission 1: First sign-in and TOTP authenticator setup
+If the destination is on a private LAN rather than a tailnet Node, confirm a Subnet Router advertises the route, that an Admin has approved it, and that return routing exists. ACL rules do not create routes.
 
-1. Open `http://localhost:3000`. Enter username `admin` and the password you set during seeding, then click **Sign In**.
+## Mission 4: Enroll a Tailscale Node for each role
 
-   **What you should see:** A **Set Up Authenticator** screen on first sign-in. If the account already enrolled TOTP, you see **Two-Factor Verification** instead.
+Use a different test device or VM for each role where possible. The three-role test should not reuse one active client identity as though it represented three simultaneous Nodes.
 
-2. On first enrollment, scan the QR code with Google Authenticator, Microsoft Authenticator, Authy, or another compatible TOTP app. You can also enter the displayed Base32 key manually. Keep the key private; it can generate your sign-in codes.
+For each role:
 
-   **What you should see:** The app creates a rotating six-digit code for MANGO VPN.
+1. Sign in to the portal as the intended User and open **Connect with Tailscale**.
+2. Generate a short-lived, single-use Pre-Auth Key. The API derives the Role Tag from the User’s server-side role; do not attempt to supply a tag from the client.
+3. Install the official Tailscale client on that device and run the one-time `tailscale up` command shown by the portal. The command contains a secret key; keep it private and do not save it in shared shell history.
+4. Confirm the client reports connected to the configured Headscale login server. Refresh **My Connected Nodes** and the Admin **Nodes** view.
+5. In the Admin view, verify the Node’s User and Role Tag match the account used for enrollment.
 
-3. Enter the current code in **6-Digit Code**, then click **Verify**. If the code rolls over while you type, wait for the next one and enter it promptly.
+**Expected role mapping:**
 
-   **What you should see:** The Admin dashboard. The sidebar footer shows `admin` and the `ADMIN` role, the KPI cards appear at the top, and **Audit Logs** is selected by default.
+| MANGO User role | Required Role Tag |
+|---|---|
+| `ADMIN` | `tag:admin` |
+| `STAFF` | `tag:staff` |
+| `CUSTOMER` | `tag:customer` |
 
----
+A Pre-Auth Key is for enrollment, not ongoing authentication. Expire unused keys from **Pre-Auth Keys** after the test.
 
-## 🎯 Mission 2: Pair the local agent and connect to the VPN
+## Mission 5: Verify allowed and denied access
 
-1. Click **VPN Connect** in the sidebar under **VPN & Live Monitoring**. In the agent card, check that the agent is reachable. For the mock, it should say **Agent Reachable (Unpaired)** and show version `v2.0.0`. Click **Pair Agent (One Click)**. The agent's pairing page opens. Click **Approve** there. You do not copy a token. The advanced token form is for troubleshooting only.
+From each enrolled Node, test only destinations configured in your ACL Policy. For a test environment with an Admin-only subnet, a Staff subnet, and a Customer service, the intended policy matrix may look like this:
 
-   **What you should see:** **Agent Paired & Ready**, `Tunnel State: disconnected`, a **VPN Provider** selector (default `WireGuard (Default)`, with a refresh button for registered gateways), and a **Connect VPN** button. If pairing fails, check the agent's status in its terminal (mock) or the tray (Windows agent), then see [chapter 05](05-troubleshooting-and-reference.md).
+| Node Role Tag | Admin-only destination | Staff destination | Customer destination |
+|---|---:|---:|---:|
+| `tag:admin` | Allow | Allow | Allow |
+| `tag:staff` | Deny | Allow | Allow |
+| `tag:customer` | Deny | Deny | Allow |
 
-2. Click **Connect VPN**. The portal requests a single-use ticket that is valid for 60 seconds. The agent creates a fresh Curve25519 keypair in memory and presents the ticket and public key to the API. The API allocates the first free IP (normally `10.13.13.2`) and asks the gateway to add the peer and its role policies. With the Windows agent, the agent then brings up the tunnel with `wireguard.exe`. The mock only simulates the agent state.
+Use the destination’s actual address and permitted protocol/port. Record both successful and blocked probes. If a test times out, check route advertisement, route approval, host firewalls, return routes, and the active ACL Policy before concluding that role enforcement is wrong.
 
-   **What you should see (mock demo):** The card turns green as **connected**, with an interactive three-hop **Network Topology** view, **Assigned VPN IP** (`10.13.13.2`), **Active Role** (`ADMIN`), **Protocol Status** (`WireGuard`), live **Data Usage** counters, **Permitted Networks** (click **Technical Details** to see the `Curve25519 Key` and `Protocol`), and a **Disconnect** button.
+## Mission 6: Test governance and revocation
 
-   For a real tunnel (Tracks B and C), the **WireGuard for Windows** app shows the `mango0` tunnel on your PC, and the tray shows `Connected: <ip> (<provider>)`. The mock's displayed state and counters are **not** proof of real WireGuard traffic.
+As Admin:
 
----
+- **Nodes:** inspect owner, addresses, tags, online/last-seen status, and expire or delete only a disposable test Node.
+- **Pre-Auth Keys:** verify the owning Headscale User, expiration, single-use/reusable setting, and tags. Expire a disposable unused key and confirm it can no longer enroll a Node.
+- **Subnet Routers:** review advertised routes and explicitly approve only the routes required by the lab.
+- **Policies:** make a narrowly scoped test change, save it, confirm the live policy reflects it, then restore the intended policy.
+- **Audit Logs:** confirm governance actions are recorded.
 
-## 🎯 Mission 3: Test every Admin governance tab
+Headscale is the source of truth for network state. If an action succeeds in MANGO but the Node/key/route/policy view does not reflect it, report the API error and inspect the live Headscale state rather than treating a UI notification as proof.
 
-Audit Logs is active by default. Work through the tabs in the order below so you create data first, then inspect the audit history last.
+## Automated checks
 
-### 1. Users
-
-1. Click **Users**. Under **Create User**, enter username `staff01`, email `staff01@mangovpn.local`, password `StaffTestPass#2026`, and role `STAFF`. Click **Create User**.
-2. Create another user: username `customer01`, email `customer01@mangovpn.local`, password `CustomerTestPass#2026`, role `CUSTOMER`. Click **Create User**.
-3. Find `customer01` in the list. Click **Disable**, wait for the status to change to `Disabled`, then click **Enable**.
-
-**What you should see:** Both users appear with their selected roles. `customer01` changes from `Active` to `Disabled` and back to `Active`. Admin-created passwords must be at least 12 characters.
-
-### 2. Policies
-
-1. Click **Policies**. Under **Create Zero-Trust Policy**, create Policy 1:
-
-   | Field | Value |
-   |---|---|
-   | Policy Name | `Allow Internal Web` |
-   | Role | `STAFF` |
-   | Target CIDR | `10.20.0.0/16` |
-   | Protocol | `TCP` |
-   | Port Range (TCP/UDP) | `443` |
-   | Action | `ALLOW` |
-   | Priority | `100` |
-
-   Click **Create Policy**.
-
-2. Create Policy 2:
-
-   | Field | Value |
-   |---|---|
-   | Policy Name | `Block Admin Subnet` |
-   | Role | `CUSTOMER` |
-   | Target CIDR | `10.99.0.0/24` |
-   | Protocol | `ANY` |
-   | Port Range (TCP/UDP) | Leave blank |
-   | Action | `DENY` |
-   | Priority | `50` |
-
-   Click **Create Policy**. A port range applies only to TCP or UDP, so leave it blank for `ANY`.
-
-**What you should see:** Both policies appear with the correct role, CIDR, action, protocol, and priority. You can also try the **Search** box and the **Role** and **Action** filters. Optional: create a throwaway policy, click its **Delete** button, and confirm it disappears without an error.
-
-### 3. Gateways
-
-Click **Gateways** under **Management**.
-
-**What you should see:** The seeded `Primary WireGuard Gateway` (`WIREGUARD`, `10.13.13.0/24`, `API_MANAGED`, `Default`). Optional: register an extra gateway (`WIREGUARD`, `FORTINET`, or `CISCO`), filter by provider or search term, toggle enable or disable, or delete a test gateway.
-
-### 4. Agent Versions
-
-1. Click **Agent Versions**. Under **Publish Agent Version**, enter:
-
-   | Field | Value |
-   |---|---|
-   | Version | `2.0.0` |
-   | Platform | `windows-x64` (the only platform the Windows agent installer and the mock report by default) |
-   | Download URL | `http://localhost:3000/downloads/mango-agent-setup-2.0.0.exe` (Track A; see [chapter 01](01-track-a-local-dev.md#optional-test-the-installer-download-and-the-update-prompt)) |
-   | SHA-256 Checksum | the 64-character hash on the `SHA256SUMS.txt` line for the installer |
-
-   The Download URL must serve the installer you hashed. A wrong checksum makes the installer fail verification.
-
-2. Leave **Required** unticked, then click **Publish Version**.
-
-   **What you should see:** Version `2.0.0` appears as Active. It is **Required** only if you tick the box.
-
-3. **Optional enforcement test (careful):** Disconnect the VPN if connected. Publish version `2.1.0` with a valid URL and a 64-hex checksum, tick **Required**, and publish. On the agent card, click **Connect VPN** again.
-
-   **What you should see:** The API rejects the agent's `2.0.0` version with HTTP `426` and `AGENT_VERSION_OUTDATED`. In **Agent Versions**, click **Mark Optional** on `2.1.0`, and the `2.0.0` agent can connect again. Alternatively, **Deactivate** on the `2.1.0` record blocks that exact version. Do not deactivate `2.0.0` by mistake.
-
-### 5. Devices
-
-Click **Devices**.
-
-**What you should see:** A summary strip (**Total**, **Active**, **Revoked**), search and status filters, **Refresh**, and **Export CSV**. Your connected machine appears with an OS icon, hostname, device fingerprint, user `admin`, last-seen timestamp, and status `ACTIVE`. Click **Inspect** for device details. The mock fingerprint is generated from the hostname unless you set `AGENT_DEVICE_FINGERPRINT`.
-
-### 6. Sessions
-
-Click **Sessions**.
-
-**What you should see:** A live `ACTIVE` session for `admin`, normally with assigned IP `10.13.13.2`. The view has an **Auto 5s** auto-refresh toggle, **Refresh**, **Export CSV**, search and status filters (`ALL`, `ACTIVE`, `DISCONNECTED`, `EXPIRED`), a per-row **Disconnect** action, and an emergency **Terminate All Active** button.
-
-### 7. Audit Logs
-
-Click **Audit Logs**. Look for security events from the actions above, such as `VPN_TICKET_ISSUED`, `VPN_CONNECTED`, `USER_CREATED`, `POLICY_CREATED`, and an agent-version creation event (shown by the API as `agent_version.create`). Try the **Action filter**, **Target type filter**, and **Search** boxes. For example, search for `admin` or filter by `USER_CREATED`.
-
-**What you should see:** Recent events in a timestamped table. Click **Inspect** to open an event's audit payload, and **Close** to dismiss it. An empty result is shown honestly as `No audit logs found.`
-
----
-
-## 🎯 Mission 4: Real-time revocation and non-admin RBAC (`STAFF` sign-in)
-
-You can test every role on the single portal URL (`http://localhost:3000`) by signing out and back in. In development the portal sends `X-Mango-Dev-User`, and `scripts/mock-agent.js` keeps each user's agent state and device fingerprint separate (`-<username>`).
-
-1. As `admin`, click **Sessions**, then click **Disconnect** on the active session.
-
-   **What you should see:** The session changes to `DISCONNECTED`, and the gateway removes its peer. For the mock, the local card may still show its previous state until you click **Disconnect VPN** or restart the mock. Admin disconnection removes the server-side peer. It does not push a state change into the agent process.
-
-2. **Device revocation is permanent for that fingerprint.** Clicking **Revoke** in **Devices** blocks that fingerprint from reconnecting. Leave your main demo device active unless you specifically want to test this. To use a fresh mock identity instead, stop the mock with `Ctrl+C`, set a new fingerprint, and restart it:
-
-   **Windows (PowerShell):**
-
-   ```powershell
-   $env:AGENT_DEVICE_FINGERPRINT="mock-device-02"
-   npm run mock:agent
-   ```
-
-   **Linux / macOS (Bash):**
-
-   ```bash
-   export AGENT_DEVICE_FINGERPRINT="mock-device-02"
-   npm run mock:agent
-   ```
-
-   **What you should see:** A new mock startup box. Click **Pair Agent (One Click)** in the portal and approve. If you revoked `mock-device-02` earlier, choose another unused fingerprint. Clear the variable afterwards with `Remove-Item Env:AGENT_DEVICE_FINGERPRINT` (PowerShell) or `unset AGENT_DEVICE_FINGERPRINT` (Bash).
-
-   **Per-user fingerprint isolation (mock agent):** `scripts/mock-agent.js` builds the fingerprint from the base value (`AGENT_DEVICE_FINGERPRINT`, or a hash of the hostname) and **appends `-<username>`** when the portal sends `X-Mango-Dev-User`. Each of `admin`, `staff01`, and `customer01` therefore gets its own agent state and device identity. The Windows agent does **not** add this suffix. On real PCs, each install has its own identity, so use one PC or VM per user.
-
-3. Before switching users, disconnect the local agent if it still shows connected. Click **Log Out**, then sign in as `staff01` with `StaffTestPass#2026`. The first sign-in for `staff01` enrolls its own TOTP: scan its QR code (or enter its Base32 key), type the current **6-Digit Code**, and click **Verify**.
-
-   **What you should see:** The Staff sidebar dashboard showing `staff01 · STAFF`, with three tabs: **Connection**, **Profile & Security**, and **Help**. Staff users do not see the **Admin Governance** tabs. Click **Help** to confirm the **Download MANGO Agent Installer** card loads active releases from `GET /api/vpn/agent-versions`, including the `2.0.0` release from Mission 3, with its SHA-256 copy button and download link. If you sign in as `customer01`, you see a focused **CUSTOMER PORTAL** with only the VPN connection card.
-
-4. With the **mock agent**, `staff01` already gets its own fingerprint suffix (`-staff01`). You may only need to click **Connect VPN**, or click **Pair Agent (One Click)** again if you restarted the mock. To test with an explicit fingerprint instead, set `AGENT_DEVICE_FINGERPRINT` before restarting the mock:
-
-   **Windows (PowerShell):**
-
-   ```powershell
-   $env:AGENT_DEVICE_FINGERPRINT="mock-device-staff01"
-   npm run mock:agent
-   ```
-
-   **Linux / macOS (Bash):**
-
-   ```bash
-   export AGENT_DEVICE_FINGERPRINT="mock-device-staff01"
-   npm run mock:agent
-   ```
-
-   Click **Pair Agent (One Click)**, then click **Connect VPN**.
-
-   **What you should see:** `staff01` connects as `STAFF`. Because Mission 3 created an `ALLOW` policy for `STAFF`, **Permitted Networks** includes `10.20.0.0/16`. It may list other allowed networks depending on the policy data. The Admin Governance tabs stay hidden. The fingerprint must differ from the one used for `admin`.
-
----
-
-## Phase 5: Gateway inspection and automated checks
-
-### 5.1 Inspect the Docker gateway while a peer is registered (Tracks B and C only)
-
-Skip this section for Track A. `npm run mock:daemon` runs on your host and has no `wg0` interface or `mango_vpn` nftables table.
-
-With a session connected in Track B or C, run the command for your track. Each one runs inside the gateway container:
-
-| Track | Where to run it | Command |
-|---|---|---|
-| B (`Mango-VPN-TrackB`) | SSH to `lab@203.0.113.10` (`ssh -i deploy/gns3/.local/lab_ed25519 lab@203.0.113.10`), then run the commands on `cloud-ec2-server` | `docker exec mango-gns3-vpn-gateway wg show` and `docker exec mango-gns3-vpn-gateway nft list table inet mango_vpn` |
-| C (cloud VM) | On the cloud VM, in the repository directory | `docker compose -f deploy/cloud-vm/docker-compose.cloud.yml exec vpn-gateway wg show` and `docker compose -f deploy/cloud-vm/docker-compose.cloud.yml exec vpn-gateway nft list table inet mango_vpn` |
-
-The commands in this table are the ones the Track B and C guides use. The `docker exec` commands in Track A do not apply here.
-
-**What you should see:** `wg show` lists interface `wg0`, the listening port, and a peer with its public key and allowed IPs. The `nft` command prints the `inet mango_vpn` table and its forwarding rules. These commands show gateway configuration. A mock session still does not establish a real client tunnel or prove that traffic flows.
-
-On a Windows PC with a real tunnel, use the WireGuard for Windows app to view the `mango0` tunnel.
-
-### 5.2 Probe the local agent
-
-This probe is for developers. Replace `<your-pairing-token>` with the `PairingToken:` line printed by the mock. The installed Windows agent does not print a token, so probe `/health` only. A wrong or stale token returns `401`.
-
-**Windows (PowerShell):**
-
-```powershell
-Invoke-RestMethod http://127.0.0.1:47821/health
-Invoke-RestMethod http://127.0.0.1:47821/status -Headers @{ "X-Mango-Agent-Token" = "<your-pairing-token>" }
-```
-
-**Linux / macOS (Bash):**
-
-```bash
-curl -s http://127.0.0.1:47821/health
-curl -s http://127.0.0.1:47821/status -H "X-Mango-Agent-Token: <your-pairing-token>"
-```
-
-**What you should see:** `/health` returns `status` (`ok`), `service`, `version`, `uptimeSeconds`, and the `tunnelActive` boolean. The mock's `/health` also returns `supportsDevUserHint: true`, which the Go agent does not send. `/status` returns the agent state, version, and, when connected, the assigned IP, endpoint, and allowed IPs, plus `bytesReceived` and `bytesSent`. With the mock, the byte counters are simulated. With the Go agent, they reflect the agent's implementation and can remain zero.
-
-### 5.3 Run the automated checks
-
-Run the guardrail scanner from the repository root:
-
-```bash
-node scripts/check-guardrails.mjs
-```
-
-**What you should see:** `Guardrail check passed (0 violations).`
-
-Build the TypeScript monorepo:
+From the repository root:
 
 ```bash
 npm run build
-```
-
-**What you should see:** Successful builds for the shared contracts and the applicable workspaces, with zero TypeScript errors.
-
-Before running tests, confirm the `.env` database URL is present. Do not paste its value into a public log or chat.
-
-**Windows (PowerShell):**
-
-```powershell
-if ($env:DATABASE_URL) { 'DATABASE_URL is set in this PowerShell session.' } else { 'DATABASE_URL is not exported in this PowerShell session; npm scripts load the root .env where configured. Check .env and the database if tests cannot connect.' }
 npm test
 ```
 
-**Linux / macOS (Bash):**
-
-```bash
-if [ -n "${DATABASE_URL:-}" ]; then echo 'DATABASE_URL is set in this shell.'; else echo 'DATABASE_URL is not exported in this shell; npm scripts load the root .env where configured. Check .env and the database if tests cannot connect.'; fi
-npm test
-```
-
-The Vitest suites run across the API, Admin, and Portal workspaces. PostgreSQL must be running and the database must have the current v2 schema. For Track A, that means the embedded instance from `npm run db:start` (keep it running) with `mangovpn_v2_test` migrated as shown in Step A1. If a test expects an exported `DATABASE_URL`, set it for this terminal with the same URL from `.env`, then rerun `npm test`.
-
-**What you should see:** Test suites report passed tests. If tests fail because PostgreSQL is unreachable or the schema is old, use [chapter 05](05-troubleshooting-and-reference.md) before treating the failure as a code defect.
-
-For the Go modules, run these checks from the repository root.
-
-**Windows (PowerShell):**
-
-```powershell
-Push-Location Sobree/agent-windows
-go vet ./...
-go test ./...
-Pop-Location
-
-Push-Location Sobree/vpn-daemon
-go vet ./...
-go test ./...
-Pop-Location
-```
-
-**Linux / macOS (Bash):** The parentheses run each `cd` in a subshell, so your shell stays in the repository root.
-
-```bash
-(cd Sobree/agent-windows && go vet ./... && go test ./... && GOOS=windows go vet ./...)
-(cd Sobree/vpn-daemon && go vet ./... && go test ./...)
-```
-
-**What you should see:** `go vet` and `go test` complete without errors in each module. In PowerShell, keep `Push-Location` and `Pop-Location` paired so the shell returns to the repository root. The Bash `GOOS=windows go vet` line checks that the agent also compiles for Windows.
+`npm test` may require the local PostgreSQL service and migrated test database according to the workspace test setup. Follow any failing test’s setup instructions; do not substitute a mock success result for an unavailable dependency.
 
 ---
 
 **Next:** [05 Troubleshooting & Reference](05-troubleshooting-and-reference.md) →
-
-> 🏠 [Tutorial index](README.md) › [00 Overview & Setup](00-overview-and-setup.md) › [01 Track A](01-track-a-local-dev.md) · [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · **04 Testing** › [05 Troubleshooting](05-troubleshooting-and-reference.md) · [06 Appendix](06-appendix-local-docker-smoke-test.md)
