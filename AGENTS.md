@@ -51,7 +51,7 @@ MANGO VPN v2 is a **Headscale-backed, Zero-Trust Role-Based Remote Access & Poli
 
 ### A. Primary Ownership vs. Cross-Folder Editing
 - **Rain (`Rain/`)** primarily drives Frontend UI (`Rain/portal`) and Admin CRUD (`Rain/admin`).
-- **Sobree (`Sobree/`)** primarily drives Control Plane API (`Sobree/api`), Prisma Schema, Go Windows Agent (`Sobree/agent-windows`), and Go Linux Daemon (`Sobree/vpn-daemon`).
+- **Sobree (`Sobree/`)** primarily drives Control Plane API (`Sobree/api`), Prisma Schema, `UserDirectoryAdapter`, and Headscale Control Plane (`deploy/headscale/`).
 - **Cross-Boundary Permission (UNLOCKED)**:
   - **Either developer's AI may edit files in `packages/shared/`, `Rain/`, or `Sobree/`** when implementing a feature or fix that crosses boundaries.
   - *Example 1*: If Rain is fixing Admin route authentication, Rain's AI can import/reuse auth middleware from `Sobree/api` or update `Sobree/api/src/app.ts` and `Rain/admin/src/index.ts` together.
@@ -176,7 +176,7 @@ While both AIs follow the exact same architectural rules above, adapt your commu
 
 ### ⚡ When Assisting Sobree (`Sobree` — Systems, Security & Control Plane Lead)
 - **Focus**: Emphasize zero-trust security invariants, threat modeling, concurrency safety (`sync.RWMutex`, Prisma `$transaction`), and clean error handling.
-- **Full-Stack Completeness**: When Sobree updates `Sobree/api`, `Sobree/agent-windows`, or `packages/shared`, ensure `Rain/admin`, `Rain/portal`, and `scripts/mock-agent.js` are updated (or checked via `npm run build`) so Rain's workflow is never broken.
+- **Full-Stack Completeness**: When Sobree updates `Sobree/api`, `deploy/headscale/`, or `packages/shared`, ensure `Rain/admin` and `Rain/portal` are updated (and verified via `npm run build`) so Rain's workflow is never broken.
 
 ---
 

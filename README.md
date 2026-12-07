@@ -16,7 +16,6 @@
 - [ADR 0002: Headscale Control Plane & Official Tailscale Client Architecture](docs/adr/0002-headscale-control-plane.md)
 - [Comprehensive Project Guide](docs/en/README.md)
 - [Step-by-Step Tutorial Handbook](docs/en/tutorial/README.md)
-- [GNS3 Deployment Reference](docs/en/deploy/gns3.md)
 
 **Quick start:** `npm install`, then `npm run build`, then `npm run env:init` to create `.env`.
 
@@ -36,7 +35,6 @@
 - [ADR 0002: สถาปัตยกรรม Headscale Control Plane และแอป Tailscale อย่างเป็นทางการ](docs/adr/0002-headscale-control-plane.md)
 - [คู่มือโปรเจกต์ฉบับเต็ม](docs/th/README.md)
 - [คู่มือเริ่มต้นใช้งานและทดสอบระบบทีละขั้นตอน](docs/th/tutorial/README.md)
-- [เอกสารอ้างอิง GNS3](docs/th/deploy/gns3.md)
 - [คู่มือการพัฒนาด้วย AI](docs/th/AGENTS.md)
 
 **เริ่มต้นใช้งาน:** รัน `npm install`, `npm run build` แล้วจึงรัน `npm run env:init` เพื่อสร้างไฟล์ `.env`
@@ -53,8 +51,8 @@
 
 ```text
 docs/
-├── en/       # English docs: project guide, tutorial/, deploy/
-├── th/       # Thai docs: project guide, tutorial/, deploy/, AI development guide
+├── en/       # English docs: project guide, tutorial/
+├── th/       # Thai docs: project guide, tutorial/, AI development guide
 ├── adr/      # Architecture Decision Records
 └── agents/   # Agent skill config: issue tracker, triage labels, domain docs
 ```
