@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# 1. Block direct commits to main
+branch="$(git symbolic-ref --quiet --short HEAD || true)"
+if [[ "$branch" == "main" && "${ALLOW_MAIN_COMMIT:-0}" != "1" ]]; then
+  echo "ERROR: Direct commits to 'main' are blocked."
+  echo "Create a feature branch instead: git checkout -b feat/<your-task>"
+  exit 1
+fi
+
+# 2. Block staged secret/key files
+staged_files="$(git diff --cached --name-only --diff-filter=ACM)"
+if [[ -n "$staged_files" ]]; then
+  while IFS= read -r file; do
+    base="$(basename "$file")"
+    case "$base" in
+      .env.example|.env.sample|nginx.conf|harness.conf)
+        continue
+        ;;
+      .env|.env.*|*.key|*.pem|*.crt|*.csr|*.p12|*.pfx|*.conf|privatekey|presharedkey)
+        echo "ERROR: Refusing to commit potential secret/config file: $file"
+        echo "Commit an .env.example template instead, and keep real secrets untracked."
+        exit 1
+        ;;
+    esac
+  done <<< "$staged_files"
+
+  # 3. Block private key material inside staged diffs
+  if git diff --cached -U0 -- ':!.githooks/*' ':!.github/workflows/*' | grep -E '^\+.*-----BEGIN ([A-Z ]+ )?PRIVATE KEY-----' >/dev/null 2>&1; then
+    echo "ERROR: Detected private key material in staged changes. Aborting commit."
+    exit 1
+  fi
+fi
