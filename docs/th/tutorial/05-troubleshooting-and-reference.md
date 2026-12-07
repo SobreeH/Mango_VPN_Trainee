@@ -1,12 +1,26 @@
 > 🌐 **Language / ภาษา**: [🇬🇧 English](../../en/tutorial/05-troubleshooting-and-reference.md) | **🇹🇭 ภาษาไทย**
 
-> 🏠 [สารบัญคู่มือ](README.md) › [00 ภาพรวมและการเตรียมระบบ](00-overview-and-setup.md) › [01 Track A](01-track-a-local-dev.md) · [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · [04 การทดสอบ](04-testing-playbook.md) · **05 การแก้ไขปัญหา** · [06 ภาคผนวก](06-appendix-local-docker-smoke-test.md)
+> 🏠 [สารบัญคู่มือ](README.md) › [00 ภาพรวมและการเตรียมระบบ](00-overview-and-setup.md) › [01 Track A](01-track-a-local-dev.md) · [03 Track C](03-track-c-cloud-deployment.md) · [04 การทดสอบ](04-testing-playbook.md) · **05 การแก้ไขปัญหา** · [06 ภาคผนวก](06-appendix-local-docker-smoke-test.md)
 
 ---
 
 # 05 · การแก้ไขปัญหา ข้อมูลอ้างอิงตัวแปรสภาพแวดล้อม และการปิดระบบ
 
-ใช้บทนี้เมื่อขั้นตอนใดก็ตามใน Track ใดๆ ทำงานไม่ตรงกับหัวข้อ **สิ่งที่ควรเห็น** ค้นหาอาการในตารางแล้วทำตามวิธีแก้ ส่วนอ้างอิงท้ายบทรวบรวมตัวแปรสภาพแวดล้อมทั้งหมดที่คู่มือใช้ และส่วนการปิดระบบแสดงวิธีหยุดแต่ละ Track โดยไม่สูญเสียข้อมูลที่ต้องการเก็บไว้
+---
+
+## ตารางพอร์ตของ MANGO VPN v2
+
+| บริการ | พอร์ต (ภายใน) | พอร์ต (Host mapping) | โพรโทคอล |
+|---|---|---|---|
+| เว็บพอร์ทัล (Portal) | `3000` | `3000` (Admin), `3001` (Staff), `3002` (Customer) | HTTP |
+| Control Plane API | `4000` | `4000` | HTTP |
+| Headscale Control Plane | `8080` | `8080` | HTTP |
+| PostgreSQL | `5432` | `15432` | TCP |
+| Headscale Metrics | `9090` | ไม่ expose | HTTP |
+| Test Harness | — | `3090` | HTTP |
+| Caddy (Cloud) | `80`, `443` | `80`, `443` | HTTP/HTTPS |
+
+> **หมายเหตุ:** MANGO VPN v2 ใช้ Headscale Control Plane และ Tailscale clients แทน Gateway Daemon และ Custom Agent แบบเดิม
 
 ---
 
@@ -14,147 +28,135 @@
 
 | อาการ | ความหมายโดยทั่วไป | สิ่งที่ควรทำ |
 |---|---|---|
-| `502 Bad Gateway` ระหว่าง Connect, การสร้างหรือ sync นโยบาย หรือการเพิกถอน | API เข้าถึง gateway daemon ไม่ได้ หรือ daemon secret ไม่ตรงกัน | **Track A:** ตรวจว่า `npm run mock:daemon` ทำงานอยู่และฟังที่ `http://127.0.0.1:50051` และ `DAEMON_SHARED_SECRET` ใน `.env` ยาวอย่างน้อย 32 ตัวอักษร (ตัวจำลองจะไม่เริ่มทำงานหากไม่ผ่าน) **Track B และ C:** รัน `docker compose ps vpn-gateway` และรอจนขึ้น `healthy` รวมถึงตรวจว่า `DAEMON_SHARED_SECRET` ใน `.env` ที่รากตรงกับการตั้งค่าของ Compose และ API หากรัน `Sobree/vpn-daemon` แบบ Native บน Linux ให้หยุดคอนเทนเนอร์ `vpn-gateway` ของ Docker เพื่อให้พอร์ต `50051` ว่าง API ที่รันบน Host ใช้ `http://127.0.0.1:50051` ส่วนคอนเทนเนอร์ API ใช้ `http://vpn-gateway:50051` |
-| Agent ตอบ `401 Unauthorized` / `INVALID_PAIRING_TOKEN` | เฉพาะการพัฒนา/ทดสอบ Track A: โทเคน mock หายไป พิมพ์ผิด หรือเปลี่ยนหลัง Agent รีสตาร์ต | Track A เท่านั้น: คัดลอก `PairingToken:` ล่าสุดจาก mock แล้วลองจับคู่ใหม่ ผู้ใช้ Windows ใน Track B/C ให้ติดตั้ง Agent จาก `/downloads/` และคลิก **Pair Agent (One Click)** โดยไม่กรอก token เอง |
-| `403 FORBIDDEN_ORIGIN` | Origin ของเบราว์เซอร์ของพอร์ทัลไม่อยู่ใน allow-list ของ Agent | **Track A dev/test:** ใช้ `http://localhost:3000` (หรือ `http://127.0.0.1:3000`) และถ้ารัน Go Agent จาก source ให้ตรวจ `AGENT_ALLOWED_ORIGINS` ให้ตรงทุกตัวอักษร ห้ามใช้ Wildcard Origin **Track B/C:** เปิด Portal ด้วย HTTPS origin เดียวกับที่กำหนดให้ Agent; หากยังถูกปฏิเสธ ให้ตรวจการตั้งค่า origin ของ installer/Agent ตามวิธี Deploy ของ Track นั้น |
-| `426 AGENT_VERSION_OUTDATED` / `AGENT_VERSION_INACTIVE` / `AGENT_VERSION_INVALID` | เวอร์ชันที่กำหนดให้ต้องใช้ใหม่กว่า Agent, เวอร์ชันนี้ถูก Deactivate ไปแล้ว หรือรูปแบบเวอร์ชันหรือ platform ไม่ถูกต้อง | ใน **Agent Versions** ให้เปลี่ยนเวอร์ชันที่กำหนดให้เป็น optional ด้วย **Mark Optional** หรือเปิดใช้เวอร์ชันที่ถูกต้อง และตรวจว่ารูปแบบเวอร์ชันเป็น `X.Y.Z` พร้อมระบุ platform ให้ครบ อย่า Deactivate เวอร์ชันที่กำลังทดสอบ |
-| เวอร์ชัน Agent ถูกปฏิเสธสำหรับ platform ของคุณ | ค่า **Platform** ใน **Agent Versions** ไม่ตรงกับ OS ของ Host | ผู้ใช้ปลายทางทุกบทบาทใช้ Windows: เผยแพร่ `windows-x64` พร้อม URL ไปยัง installer `.exe` ที่มีอยู่ใต้ `/downloads/` ส่วน Linux/mock ใช้เฉพาะการพัฒนา/ทดสอบ Track A |
-| `Device has been revoked` (HTTP `403`) | Agent กำลังเชื่อมต่อใหม่ด้วย device fingerprint ที่ถูกเพิกถอนถาวรแล้ว | ใช้ fingerprint ใหม่ที่ยังไม่ได้ใช้สำหรับอุปกรณ์ใหม่ ติดต่อผู้ดูแลหากเป็น Agent ที่ติดตั้งจริง หากกำลังทดสอบ mock ใน Track A ให้ตั้ง `AGENT_DEVICE_FINGERPRINT` ใหม่และเริ่ม `npm run mock:agent` อีกครั้ง |
-| รายการ Devices แสดงคำต่อท้าย `-<username>` | การแยก fingerprint ของผู้ใช้แต่ละคนใน mock agent ทำงานตามที่ออกแบบไว้ | พฤติกรรมนี้เป็นของ mock ใน Track A เท่านั้น หากต้องการรีเซ็ต ให้ตั้ง `AGENT_DEVICE_FINGERPRINT` เป็นค่าฐานใหม่ (PowerShell `$env:...` หรือ Bash `export ...`) แล้วรีสตาร์ต mock |
-| `RoleName` ไม่มีอยู่ หรือไม่พบตาราง `connect_tickets` | ฐานข้อมูลยังเป็น schema v1 หรือ migration เก่า การรีเซ็ตจะลบข้อมูลฐานข้อมูลในเครื่อง | หากคุณลบฐานข้อมูลในเครื่องได้อย่างปลอดภัย ให้รัน `npx prisma migrate reset --force --schema=Sobree/api/prisma/schema.prisma` แล้วรัน `npm run db:seed` พร้อมตัวแปรแอดมิน การรีเซ็ตนี้ทำลายข้อมูลฐานข้อมูลในเครื่องทั้งหมด |
-| `Connect ticket has expired` (HTTP `401`) | ตั๋วใช้ได้ครั้งเดียวและมีอายุ 60 วินาที คุณรอนานเกินไป หรือตั๋วถูกใช้ไปแล้ว | คลิก **Connect VPN** อีกครั้งเพื่อขอตั๋วใหม่ |
-| `docker info` แจ้ง `error during connect` (Windows) หรือ `Cannot connect to the Docker daemon` (Linux) (Track B และ C) | Engine ของ Docker Desktop หยุดทำงานหรือกำลังเริ่มต้น (Windows) หรือบริการ Docker Engine ไม่ทำงาน (Linux) | **Windows:** เปิด **Docker Desktop** รอจนแถบสถานะขึ้น **Engine running** แล้วลองใหม่ **Linux:** รัน `sudo systemctl start docker` หากพบ `permission denied` ให้รัน `sudo usermod -aG docker "$USER"` ออกจากระบบแล้วล็อกอินใหม่ จากนั้นลอง `docker info` อีกครั้ง |
-| ไม่พบ `wireguard.exe` หรือ `wireguard.exe install failed` (Windows) | การพัฒนา/ทดสอบ Go Agent ใน Track A อาจไม่พบ WireGuard for Windows หรือสิทธิ์ที่จำเป็น | **Track A dev/test:** ตรวจว่าติดตั้ง WireGuard for Windows แล้ว เปิด Administrator PowerShell และอ่าน error ของ Go Agent ก่อนลองใหม่ ผู้ใช้จริงใน Track B/C ให้ใช้ Windows installer จาก `/downloads/` และไม่ต้องรัน `go run .` |
-| `wg-quick up failed` หรือ `wg-quick: command not found` (Linux) | การพัฒนา/ทดสอบ Go Agent แบบ Linux ใน Track A ไม่มี `wireguard-tools` หรือสิทธิ์ที่จำเป็น | เฉพาะ Track A dev/test: ติดตั้ง `wireguard-tools`, `iproute2` และ `nftables` (ดู[บทที่ 00](00-overview-and-setup.md)) และทำตาม error ที่ Agent แสดง ผู้ใช้ทุกบทบาทใน Track B/C ใช้ Windows installer |
-| `wg-quick` แจ้ง `resolvconf: command not found` (Linux) | การทดสอบแบบ Linux ใน Track A ต้องใช้ตัวจัดการ DNS สำหรับบรรทัด `DNS =` | เฉพาะ Track A dev/test: ติดตั้งตัวจัดการ DNS เช่น `openresolv` (`sudo apt install -y openresolv`) หรือใช้ `systemd-resolved` แล้วลองใหม่ ใน Track B ให้คง `WG_DNS=""` ว่างไว้ตามที่กำหนด |
-| `mango0` หรือ WireGuard handshake ไม่ปรากฏ (Track B/C) | Windows Agent อาจยังไม่ได้ติดตั้ง/จับคู่ หรือ public key, endpoint หรือการเข้าถึง UDP ของ Gateway มีปัญหา | บน Windows ตรวจว่า Agent ติดตั้งแล้วและ Portal แสดง paired; เปิด WireGuard for Windows เพื่อตรวจ `mango0` และ handshake ตรวจ `WG_SERVER_PUBLIC_KEY`, `WG_SERVER_ENDPOINT` และการเข้าถึง UDP `51820` ที่ Gateway ตาม Track ที่ใช้ |
-| provision แจ้งว่าไม่มี `virbr-gns3` หรือ pseudo-ISP เริ่มไม่ได้ (Track B) | ยังไม่ได้สร้าง persistent libvirt bridge | ทำขั้นตอน 0.2 ใน[บท tutorial 02](02-track-b-gns3-mock-cloud.md#02-สร้าง-persistent-host-bridge-virbr-gns3) ให้เสร็จ: define/autostart/start `gns3-lab`, ตรวจ `ip -br link show virbr-gns3` และตรวจว่า default NAT `virbr0` ยังทำงานสำหรับ `oob-nat` |
-| พอร์ทัลที่ `http://` ระยะไกลเข้าถึง Agent ไม่ได้ | Private Network Access ของเบราว์เซอร์บล็อกหน้าที่ไม่ได้อยู่ในเครื่องจากการเรียก `127.0.0.1:47821` | ใช้ `http://localhost:3000` สำหรับงานในเครื่อง เชื่อถือใบรับรอง Internal CA ของ Caddy สำหรับ `https://vpn.mango.lab` ใน[บทที่ 02](02-track-b-gns3-mock-cloud.md) หรือให้บริการ Track C ผ่าน HTTPS จาก Caddy (`<IP>.sslip.io` / โดเมนกำหนดเอง) ตาม[บทที่ 03](03-track-c-cloud-deployment.md); SSH tunnel เป็นทางถอยสำหรับ dev เท่านั้น |
-| ไคลเอนต์ GNS3 เข้าถึงโซนเป้าหมายได้ก่อนเชื่อมต่อ (Track B) | ISP router มี route เพิ่มเติม หรือขาด forward filter หรือเริ่ม lab จากโปรเจกต์เก่า | เปิด console ของ `isp-a-router` หรือ `isp-b-router` ใน GNS3 แล้วล็อกอินด้วยชื่อ `admin` รหัสผ่านคือ `mikrotik_admin_password` ใน `deploy/gns3/.local/lab-secrets.json` รัน `/ip route print` ควรแสดงเฉพาะ route ที่เชื่อมต่ออยู่และ default route `0.0.0.0/0` ผ่าน `203.0.113.1` โดยไม่มี `10.13.13.0/24`, `10.99.0.0/24`, `10.20.0.0/16` หรือ `10.30.0.0/24` รัน `/ip firewall filter print` เพื่อยืนยันว่ามี forward drop สำหรับ `10.0.0.0/8` และ `172.16.0.0/12` ฝั่ง WAN และ `/ip dns static print` เพื่อตรวจชื่อของ lab หากไม่ตรง ให้ใช้ `python3 deploy/gns3/provision-gns3-lab.py --configure-routers` เพื่อตั้งค่าใหม่ หากโปรเจกต์ล้าสมัย ให้ใช้ `--recreate` |
-| เป้าหมาย GNS3 timeout แม้ WireGuard เชื่อมต่อแล้ว (Track B) | ไม่มี return route บน `vpc-router` หรือมีกฎ firewall ทิ้งทราฟฟิก | บน `vpc-router` รัน `/ip route print` ใน RouterOS console ต้องมี `10.13.13.0/24` ผ่าน `172.28.0.2` `vpc-router` ไม่มีกฎ firewall หาก route หรือกฎไม่ตรง ให้ใช้ `python3 deploy/gns3/provision-gns3-lab.py --configure-routers` จากนั้นตรวจ `nft list table inet mango_vpn` ภายในคอนเทนเนอร์ gateway (`mango-gns3-vpn-gateway`) รัน `./deploy/gns3/sync-lab.sh` อีกครั้งหากการตั้งค่า gateway ล้าสมัย |
-| Caddy ออกใบรับรอง Let's Encrypt บน `sslip.io` หรือโดเมนกำหนดเองไม่สำเร็จ (Track C) | พอร์ต `80` หรือ `443` ถูกบล็อกใน Security Group ของคลาวด์ หรือ DNS ชี้ไปยัง IP ผิด | อนุญาต TCP ขาเข้า `80` และ `443` ใน Security Group ของ VM ยืนยันว่า `MANGO_DOMAIN` resolve ไปยัง IP สาธารณะของ VM หรือใช้ SSH tunnel + fallback พอร์ต `:80` ตามที่ระบุใน `deploy/cloud-vm/Caddyfile` |
-| Agent แสดง `Agent Unreachable` | ไม่มี process ของ Agent ฟังอยู่บนพอร์ต loopback | ผู้ใช้ Windows: ตรวจว่า Agent installer ติดตั้งและ Agent กำลังทำงานอยู่ แล้วลอง **Refresh** ใน Portal; หากยังไม่สำเร็จ ให้ตรวจพอร์ต `47821` ด้วย `netstat -ano \| findstr 47821` บน Windows สำหรับ Track A mock ให้ตรวจว่า `npm run mock:agent` ยังทำงานอยู่ |
-| API ล้มเหลวตอนเริ่มทำงานด้วย error ว่าตัวแปรที่จำเป็นหายไป | ไม่มีไฟล์ `.env` หรือ Secret ที่จำเป็นไม่ถูกต้อง | ตรวจว่า `DATABASE_URL`, `JWT_SECRET`, `REFRESH_SECRET` และ `DAEMON_SHARED_SECRET` ถูกตั้งค่า Secret สามตัวต้องยาวอย่างน้อย 32 ตัวอักษรแต่ละตัว และ `TOTP_ENCRYPTION_KEY` ต้องเป็นเลขฐานสิบหก 64 ตัวพอดี |
+| API เริ่มไม่สำเร็จด้วย error ว่าตัวแปรที่จำเป็นหายไป | ไม่มีไฟล์ `.env` หรือ Secret/HEADSCALE_API_KEY ไม่ถูกต้อง | ตรวจว่า `DATABASE_URL`, `JWT_SECRET`, `REFRESH_SECRET`, `TOTP_ENCRYPTION_KEY` และ `HEADSCALE_API_KEY` ถูกตั้งค่า |
+| Headscale ไม่เริ่มหรือ health check ไม่ผ่าน | Config ไม่ถูกต้อง หรือพอร์ต `8080` ถูกใช้งานอยู่ | ตรวจ `deploy/headscale/config.yaml`, รัน `docker compose logs headscale` และแน่ใจว่าพอร์ต `8080` ว่าง |
+| Pre-Auth Key สร้างไม่ได้ หรือ API ตอบ `502 Bad Gateway` | API เข้าถึง Headscale ไม่ได้ หรือ `HEADSCALE_API_KEY` ไม่ถูกต้อง | ตรวจ `HEADSCALE_URL` (ภายใน Docker: `http://headscale:8080`) และ `HEADSCALE_API_KEY` ใน `.env` ตรงกับ key ที่สร้างจาก `docker exec mango-headscale headscale apikeys create` |
+| Tailscale client เชื่อมต่อ Headscale ไม่สำเร็จ | `login-server` URL ไม่ถูกต้อง หรือ Pre-Auth Key หมดอายุ | ตรวจ `--login-server` ชี้ไปที่ Headscale ที่ถูกต้อง และ Pre-Auth Key ยังไม่หมดอายุ |
+| Nodes ไม่ปรากฏใน Headscale | Client ยังไม่ได้ใช้ Pre-Auth Key หรือการเชื่อมต่อล้มเหลว | รัน `docker exec mango-headscale headscale nodes list` และตรวจ log ของ Tailscale client |
+| นโยบาย ACL ไม่ทำงานตามที่คาด | HuJSON ACL policy ไม่ครอบคลุม Role Tag หรือ subnet ที่ต้องการ | ตรวจ HuJSON ACL policy ผ่าน Admin Portal หรือ `headscale policies view` และตรวจว่า ACL rules ครอบคลุม `tag:*` และ CIDR ที่ต้องการ |
+| `docker info` แจ้ง `error during connect` | Docker Engine ไม่ทำงาน | **Windows:** เปิด Docker Desktop รอจนขึ้น **Engine running** **Linux:** `sudo systemctl start docker` |
+| Caddy ออกใบรับรอง Let's Encrypt ไม่สำเร็จ (Cloud) | พอร์ต `80`/`443` ถูกบล็อก หรือ DNS ไม่ชี้ไป IP ถูกต้อง | อนุญาต TCP ขาเข้า `80`/`443` ใน Security Group ยืนยันว่า `MANGO_DOMAIN` resolve ไปยัง IP สาธารณะของ VM |
+| API ล้มเหลวตอนเริ่มทำงาน | Secret หายไปหรือ `HEADSCALE_API_KEY` ไม่มีค่า | ตรวจว่า `.env` มี `JWT_SECRET`, `REFRESH_SECRET`, `TOTP_ENCRYPTION_KEY` และ `HEADSCALE_API_KEY` ถูกตั้งค่า |
 
 ---
 
 ## ข้อมูลอ้างอิงตัวแปรสภาพแวดล้อม
 
-ค่าทั้งหมดมาจาก `.env` ที่รากของโปรเจกต์ (สร้างด้วย `npm run env:init`) เว้นแต่แถวจะระบุไว้เป็นอย่างอื่น ตั้งค่าหรือ export ตัวแปรเฉพาะในเทอร์มินัลที่ต้องการใช้งานเท่านั้น
-
 ### ฐานข้อมูลและ API
 
 | ตัวแปร | ค่าเริ่มต้นหรือตัวอย่าง | ถูกใช้โดย |
 |---|---|---|
-| `POSTGRES_USER` | `mango` | PostgreSQL แบบฝังตัว, Docker `postgres` |
-| `POSTGRES_PASSWORD` | สร้างอัตโนมัติ | PostgreSQL แบบฝังตัว, Docker `postgres` |
-| `POSTGRES_DB` | `mangovpn` | PostgreSQL แบบฝังตัว, Docker `postgres` |
-| `POSTGRES_PORT` | `15432` (พอร์ต Host สำหรับ `5432` ของคอนเทนเนอร์) | Compose |
-| `DATABASE_URL` | `postgresql://mango:<password>@localhost:15432/mangovpn?schema=public` | Prisma, API ที่รันบน Host ถ้าใช้ `.env` ให้ปล่อยไว้ไม่ตั้งค่าในเทอร์มินัลที่รัน `dev:api` |
-| `JWT_SECRET`, `REFRESH_SECRET` | สร้างอัตโนมัติ ยาวอย่างน้อย 32 ตัวอักษร | API |
-| `TOTP_ENCRYPTION_KEY` | สร้างอัตโนมัติ เลขฐานสิบหกพอดี 64 ตัว | API |
-| `DAEMON_SHARED_SECRET` | สร้างอัตโนมัติ ยาวอย่างน้อย 32 ตัวอักษร | API, gateway daemon, mock daemon |
-| `NODE_ENV`, `PORT`, `API_PORT` | `PORT` คือพอร์ตที่โปรเซส API ฟัง (ค่าเริ่มต้น `4000`); `API_PORT` คือพอร์ต Host ที่ Docker Compose แมปไปยังพอร์ตในคอนเทนเนอร์ API | API |
-| `CORS_ORIGIN` | `http://localhost:3000`; ในโหมดที่ไม่ใช่ production ระบบจะอนุญาต Origin สำหรับพัฒนาในเครื่องเพิ่มให้อัตโนมัติ 6 ค่า (`localhost` / `127.0.0.1` บนพอร์ต `3000`–`3002`) | API |
+| `POSTGRES_USER` | `mango` | PostgreSQL, Docker |
+| `POSTGRES_PASSWORD` | สร้างอัตโนมัติ | PostgreSQL |
+| `POSTGRES_DB` | `mangovpn` | PostgreSQL |
+| `POSTGRES_PORT` | `15432` | Compose (Host mapping ของ `5432`) |
+| `DATABASE_URL` | `postgresql://mango:<password>@localhost:15432/mangovpn?schema=public` | Prisma, API บน Host |
+| `JWT_SECRET`, `REFRESH_SECRET` | สร้างอัตโนมัติ ≥ 32 ตัวอักษร | API |
+| `TOTP_ENCRYPTION_KEY` | สร้างอัตโนมัติ 64 hex ตัว | API |
+| `NODE_ENV`, `PORT`, `API_PORT` | `PORT` = `4000` | API |
+| `CORS_ORIGIN` | `http://localhost:3000` | API |
 
-### การ Seed (ตั้งค่าต่อคำสั่ง แล้วค่อยยกเลิก)
-
-| ตัวแปร | วัตถุประสงค์ |
-|---|---|
-| `SEED_ADMIN_USERNAME` | ชื่อผู้ใช้ของบัญชี ADMIN คนแรก (`admin` ในคู่มือนี้) |
-| `SEED_ADMIN_PASSWORD` | รหัสผ่าน อย่างน้อย 12 ตัวอักษร จะไม่ถูกแสดงออกมา |
-| `SEED_ADMIN_EMAIL` | ไม่บังคับ ค่าเริ่มต้นคือ `<username>@mangovpn.local` |
-
-### Gateway และ WireGuard
+### Headscale
 
 | ตัวแปร | ค่าเริ่มต้นหรือตัวอย่าง | ถูกใช้โดย |
 |---|---|---|
-| `WG_INTERFACE` | `wg0` | Gateway |
-| `WG_LISTEN_PORT` | `51820` (UDP) | Gateway |
-| `WG_GATEWAY_CIDR` | `10.13.13.1/24` | Gateway |
-| `WG_DNS` | `1.1.1.1` | คอนฟิกฝั่งไคลเอนต์ |
-| `WG_SERVER_ENDPOINT` | `127.0.0.1:51820` | API (ส่งให้ Agent) |
-| `WG_PRIVATE_KEY` | สร้างอัตโนมัติ | เฉพาะ Gateway เก็บเป็นความลับ |
-| `WG_SERVER_PUBLIC_KEY` | สร้างอัตโนมัติ | API และ Agent |
-| `VPN_DAEMON_URL` | `http://127.0.0.1:50051` (API ที่รันบน Host) | API |
+| `HEADSCALE_URL` | `http://127.0.0.1:8080` (Host) / `http://headscale:8080` (Docker) | API ติดต่อ Headscale |
+| `HEADSCALE_PUBLIC_URL` | `http://localhost:8080` (dev) / `https://vpn.example.com` (prod) | Pre-Auth Key login server URL, Tailscale clients |
+| `HEADSCALE_API_KEY` | สร้างจาก `docker exec mango-headscale headscale apikeys create` | API ยืนยันตัวตนกับ Headscale |
+| `HEADSCALE_PORT` | `8080` | Docker Compose |
+
+### UserDirectoryAdapter
+
+| ตัวแปร | ค่าเริ่มต้น | วัตถุประสงค์ |
+|---|---|---|
+| `AUTH_DIRECTORY_MODE` | `local_prisma` | `local_prisma` (dev/test) หรือ `external_db` (บริษัท login database) |
 
 ### พอร์ทัล
 
 | ตัวแปร | ค่าเริ่มต้น | ถูกใช้โดย |
 |---|---|---|
 | `VITE_API_URL` | `http://localhost:4000` | พอร์ทัล |
-| `VITE_AGENT_URL` | `http://127.0.0.1:47821` | พอร์ทัล |
 | `PORTAL_PORT` | `3000` | พอร์ต Host ของพอร์ทัลใน Compose |
 
-### Agent บนเครื่อง (ค่าพัฒนา/ทดสอบ Track A หรือ Build Agent)
-
-ตัวแปรเหล่านี้เกี่ยวข้องกับการพัฒนา/ทดสอบ Track A หรือ Build Agent เท่านั้น ผู้ใช้จริงทุกบทบาทติดตั้ง `.exe` จาก `/downloads/` และจับคู่ผ่าน Portal ไม่ต้องกำหนด environment variables เหล่านี้ด้วยตนเอง
-
-| ตัวแปร | ตัวอย่าง | วัตถุประสงค์ |
-|---|---|---|
-| `AGENT_LISTEN_ADDR` | `127.0.0.1:47821` | Address แบบ Loopback ที่ Agent รับฟัง |
-| `AGENT_ALLOWED_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000,http://localhost:3090,http://127.0.0.1:3090` | Origin ของเบราว์เซอร์ที่คั่นด้วยคอมมา ห้ามใช้ Wildcard |
-| `AGENT_PAIRING_TOKEN` | ข้อความส่วนตัวใดก็ได้ | โทเคนจับคู่ หากไม่ตั้งค่า Go agent จะสร้างให้ตอนเริ่มทำงาน |
-| `API_URL` | `http://localhost:4000` | Control Plane API ที่ Agent เรียกใช้ |
-| `AGENT_DEVICE_FINGERPRINT` | `mock-device-02` | แทนที่ตัวตนอุปกรณ์ในการทดสอบ mock; mock ใน Track A อาจเพิ่ม `-<username>` เมื่อพอร์ทัลส่ง dev-user hint |
-| `AGENT_PLATFORM` | `windows-x64` | แทนที่การตรวจจับ platform ในการพัฒนา/ทดสอบ Agent |
-
-### ทดสอบ (ภาคผนวก Track B)
+### การ Seed
 
 | ตัวแปร | วัตถุประสงค์ |
 |---|---|
-| `TEST_HARNESS_PORT` | พอร์ตของ Role Harness บน localhost (ค่าเริ่มต้น `3090`) ดู[บทที่ 06](06-appendix-local-docker-smoke-test.md) |
+| `SEED_ADMIN_USERNAME` | ชื่อผู้ใช้ของบัญชี ADMIN คนแรก |
+| `SEED_ADMIN_PASSWORD` | รหัสผ่าน อย่างน้อย 12 ตัวอักษร |
+| `SEED_ADMIN_EMAIL` | ไม่บังคับ ค่าเริ่มต้น `<username>@mangovpn.local` |
+
+### ทดสอบ
+
+| ตัวแปร | วัตถุประสงค์ |
+|---|---|
+| `TEST_HARNESS_PORT` | พอร์ตของ Role Harness (ค่าเริ่มต้น `3090`) |
+| `TAILSCALE_ROUTER_AUTHKEY` | Pre-Auth Key สำหรับ Subnet Router `tag:router` ใน test-targets |
+
+---
+
+## คำสั่ง Headscale CLI สำหรับแก้ไขปัญหา
+
+```bash
+# ดูรายการ Nodes
+docker exec mango-headscale headscale nodes list
+
+# ดูรายการ Pre-Auth Keys
+docker exec mango-headscale headscale preauthkeys list -u <username>
+
+# ดู Routes ที่โฆษณา
+docker exec mango-headscale headscale routes list
+
+# อนุมัติ Routes ทั้งหมด
+docker exec mango-headscale headscale routes enable --all
+
+# ดู HuJSON ACL Policy ปัจจุบัน
+docker exec mango-headscale headscale policies view
+
+# ดู API keys
+docker exec mango-headscale headscale apikeys list
+
+# สร้าง API key ใหม่
+docker exec mango-headscale headscale apikeys create
+
+# ดู log ของ Headscale
+docker compose logs headscale
+```
 
 ---
 
 ## การปิดระบบอย่างถูกต้อง
 
-หยุดส่วนต่างๆ ตามลำดับนี้: โปรเซสที่ทำงานอยู่ด้านหน้าก่อน จากนั้นคอนเทนเนอร์หรือ Stack บนคลาวด์ กด Ctrl+C ในแต่ละเทอร์มินัลเพื่อหยุดโปรเซสนั้น
-
 ### Track A
 
-1. ในทุกเทอร์มินัลที่รัน `npm run mock:agent`, `npm run mock:daemon`, `npm run dev:api` หรือ `npm run dev:portal` ให้กด **Ctrl+C** หนึ่งครั้ง
-2. ในเทอร์มินัลที่รัน `npm run db:start` ให้กด **Ctrl+C** เป็นลำดับสุดท้าย ซึ่งจะหยุด PostgreSQL แบบฝังตัว
-3. รัน `npm run db:reset-local` **เฉพาะเมื่อ**คุณต้องการลบข้อมูลในเครื่องทั้งหมด คำสั่งจะลบ `.local/postgres` จึงควรรันหลังจาก PostgreSQL หยุดแล้วเท่านั้น
+1. ในทุกเทอร์มินัลที่รัน `npm run dev:api` หรือ `npm run dev:demo` / `npm run dev:portal:all` ให้กด **Ctrl+C**
+2. ในเทอร์มินัลที่รัน `npm run db:start` ให้กด **Ctrl+C** เป็นลำดับสุดท้าย
+3. หยุด Docker containers:
 
-**สิ่งที่ควรเห็น:** โปรเซสแต่ละตัวหยุดและ prompt กลับมา Track A ไม่มีบริการ Docker ที่ต้องหยุด
+```bash
+docker compose down
+```
 
-### Track B (GNS3)
-
-Track B เป็นโปรเจกต์ GNS3 เดียว `Mango-VPN-TrackB` บน EC2-style Linux server เครื่องเดียว (`cloud-ec2-server`) ซึ่งมี Windows VMs, routers, zone targets และฐานข้อมูลของตนเอง แต่ใช้ host bridge `virbr-gns3` และ IP plan `203.0.113.0/24` ก่อนปิดระบบ ให้คลิก **Disconnect** ใน Portal บน clients เพื่อให้ API และ Gateway ลบ Peer ออกอย่างถูกต้อง จากนั้น:
-
-1. หยุดโปรเจกต์ใน GNS3 GUI
-2. เมื่อหยุดใช้งาน Track B ทั้งหมดแล้ว ให้ถอด pseudo-ISP ออกจาก Host: `sudo ./deploy/gns3/host-pseudo-isp.sh down` คำสั่งนี้ลบตาราง nftables `mango_pseudo_isp`, ที่อยู่ `203.0.113.1/24` บน `virbr-gns3` และ TAP `mango-inet0`
-3. ลบ `deploy/gns3/.local/` เมื่อไม่ต้องการ lab ทั้งสองแล้ว โฟลเดอร์นี้เก็บ Lab CA key, server certificate, SSH key และ credentials ที่ provision สร้างไว้
-
-เอกสารอ้างอิง lab ฉบับเต็มอยู่ใน [เอกสารอ้างอิง GNS3](../deploy/gns3.md)
+4. รัน `npm run db:reset-local` **เฉพาะเมื่อ**ต้องการลบข้อมูลในเครื่องทั้งหมด
 
 ### Track C (Cloud VM)
-
-จากรากของโปรเจกต์บน VM ให้หยุดและลบคอนเทนเนอร์ โดยคงฐานข้อมูล Volume ไว้:
 
 ```bash
 docker compose -f deploy/cloud-vm/docker-compose.cloud.yml --env-file .env.cloud down
 ```
 
-หากคุณเริ่ม overlay `deploy/cloud-vm/docker-compose.cloud-targets.yml` ให้เพิ่ม `-f deploy/cloud-vm/docker-compose.cloud-targets.yml` ด้วย อย่าเพิ่ม `-v` เว้นแต่คุณต้องการลบ Volume ของ PostgreSQL อย่างตั้งใจ
+**อย่า**เพิ่ม `-v` เว้นแต่ต้องการลบ Volume ของ PostgreSQL อย่างตั้งใจ จากนั้นยกเลิกอินสแตนซ์ EC2 และปล่อย Elastic IP
 
-**สิ่งที่ควรเห็น:** Compose รายงานว่าคอนเทนเนอร์หยุดและถูกลบแล้ว Named volume ของ PostgreSQL ยังคงอยู่
-
-### ภาคผนวก: Docker Smoke Test ในเครื่อง
-
-หยุดสแต็ก Docker ด้วยสคริปต์ที่ตรงกัน อย่าใช้ `docker compose down` ธรรมดากับสแต็ก test-target เพราะคำสั่งนั้นไม่รวม `docker-compose.test-targets.yml`:
+### ภาคผนวก: Docker Smoke Test
 
 ```bash
 npm run docker:test-targets:down
 ```
 
-สำหรับสแต็กปกติ ให้รัน `docker compose down` จากรากของโปรเจกต์ Named volume จะถูกเก็บไว้ อย่ารัน `docker compose down -v` เว้นแต่คุณตั้งใจจะลบข้อมูลฐานข้อมูลที่จัดเก็บไว้
-
-**สิ่งที่ควรเห็น:** Compose ลบคอนเทนเนอร์ออก Named volume ยังคงอยู่
+สำหรับสแต็กปกติ: `docker compose down` — **อย่า**เพิ่ม `-v` เว้นแต่ตั้งใจลบข้อมูลฐานข้อมูล
 
 ---
 
 **กลับไป:** [สารบัญคู่มือ](README.md) · **เริ่มใหม่:** [00 ภาพรวมและการเตรียมระบบ](00-overview-and-setup.md)
 
-> 🏠 [สารบัญคู่มือ](README.md) › [00 ภาพรวมและการเตรียมระบบ](00-overview-and-setup.md) › [01 Track A](01-track-a-local-dev.md) · [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · [04 การทดสอบ](04-testing-playbook.md) · **05 การแก้ไขปัญหา** · [06 ภาคผนวก](06-appendix-local-docker-smoke-test.md)
+> 🏠 [สารบัญคู่มือ](README.md) › [00 ภาพรวมและการเตรียมระบบ](00-overview-and-setup.md) › [01 Track A](01-track-a-local-dev.md) · [03 Track C](03-track-c-cloud-deployment.md) · [04 การทดสอบ](04-testing-playbook.md) · **05 การแก้ไขปัญหา** · [06 ภาคผนวก](06-appendix-local-docker-smoke-test.md)

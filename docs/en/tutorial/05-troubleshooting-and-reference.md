@@ -1,175 +1,59 @@
-> 🌐 **Language / ภาษา**: **English** | [🇹🇭 ภาษาไทย](../../th/tutorial/05-troubleshooting-and-reference.md)
-
-> 🏠 [Tutorial index](README.md) › [00 Overview & Setup](00-overview-and-setup.md) › [01 Track A](01-track-a-local-dev.md) · [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · [04 Testing](04-testing-playbook.md) · **05 Troubleshooting** · [06 Appendix](06-appendix-local-docker-smoke-test.md)
-
----
-
 # 05 · Troubleshooting, Environment Reference & Clean Shutdown
 
-Use this chapter when a step in any track does not behave as its **What you should see** note describes. Find your symptom in the table, then follow the fix. The reference sections at the end list every environment variable the tutorial uses, and the shutdown sections show how to stop each track without losing data you want to keep.
+> 🌐 **Language / ภาษา**: **English** | [🇹🇭 ภาษาไทย](../../th/tutorial/05-troubleshooting-and-reference.md)
+>
+> 🏠 [Tutorial index](README.md) · [00 Overview](00-overview-and-setup.md) · [01 Local Development](01-track-a-local-dev.md) · [03 Cloud Deployment](03-track-c-cloud-deployment.md) · [04 Testing](04-testing-playbook.md) · **05 Reference** · [06 Docker Smoke Test](06-appendix-local-docker-smoke-test.md)
 
----
+Use this chapter when a result differs from the expected behavior in the local tutorial. The cloud deployment is currently blocked by the v2 readiness issue in [chapter 03](03-track-c-cloud-deployment.md); do not troubleshoot it by applying legacy cloud settings.
 
 ## Troubleshooting
 
-| Symptom | What it usually means | What to do |
+| Symptom | Likely area to check | What to do |
 |---|---|---|
-| `502 Bad Gateway` during Connect, policy creation or sync, or revocation | The API cannot reach the gateway daemon, or the daemon secret differs. | **Track A:** confirm `npm run mock:daemon` is running and listening on `http://127.0.0.1:50051`, and that `DAEMON_SHARED_SECRET` in `.env` is at least 32 characters (the simulator refuses to start otherwise). **Tracks B and C:** run `docker compose ps vpn-gateway` and wait for `healthy`, and check that `DAEMON_SHARED_SECRET` in the root `.env` matches the Compose and API configuration. If you run `Sobree/vpn-daemon` natively on Linux, stop the Docker `vpn-gateway` so port `50051` is free. The host-run API uses `http://127.0.0.1:50051`; the API container uses `http://vpn-gateway:50051`. |
-| Agent returns `401 Unauthorized` / `INVALID_PAIRING_TOKEN` | The pairing token the portal holds no longer matches the agent. For example, the mock restarted and printed a new `PairingToken:`. | Click **Pair Agent (One Click)** again to pair. The advanced token form is for developers who have the exact value. |
-| `403 FORBIDDEN_ORIGIN` | The portal's browser origin is not on the agent's allow-list. | Open the portal at `http://localhost:3000` (or `http://127.0.0.1:3000`). On a Windows PC, the allowed origin is set at install time. Run the installer again with `/ORIGIN=https://<portal origin>`, which upgrades in place (see [the in-place upgrade section](#in-place-upgrade-of-the-windows-agent)). Do not use a wildcard origin. |
-| `426 AGENT_VERSION_INVALID`, `AGENT_VERSION_OUTDATED`, or `AGENT_VERSION_INACTIVE` | The agent version is invalid, a required version is newer than the agent, or this exact version has been deactivated. | In **Agent Versions**, verify the version and platform; make the required version optional with **Mark Optional**, or activate the correct release. Do not deactivate the version you are testing. |
-| Agent version rejected for your platform | The **Platform** value in **Agent Versions** does not match the host OS. | Publish with `windows-x64`, the platform of the Windows agent. On a non-Windows developer host, set `AGENT_PLATFORM` explicitly for the mock. |
-| `Device has been revoked` (HTTP `403`) | The agent is reconnecting with a permanently revoked device fingerprint. | Use a new, unused fingerprint for a new device identity. **PowerShell:** `$env:AGENT_DEVICE_FINGERPRINT="mock-device-02"`, then `npm run mock:agent`. **Bash:** `export AGENT_DEVICE_FINGERPRINT="mock-device-02"`, then `npm run mock:agent`. Click **Pair Agent (One Click)** again under the new identity. |
-| Devices list shows `-<username>` suffixes | The mock agent's per-user fingerprint isolation is working as designed. | This is expected when you test several accounts on `http://localhost:3000`. To reset, set `AGENT_DEVICE_FINGERPRINT` (PowerShell `$env:...`, Bash `export ...`) to a new base value and restart the mock. |
-| `RoleName` does not exist, or the `connect_tickets` table is missing | The database still has a v1 schema or old migrations. Resetting removes local database data. | If you can safely discard the local database, run `npx prisma migrate reset --force --schema=Sobree/api/prisma/schema.prisma`, then `npm run db:seed` with your admin variables. This reset is destructive to the local database. |
-| `Connect ticket has expired` (HTTP `401`) | The ticket is single-use and valid for 60 seconds. You waited too long, or the ticket was already redeemed. | Click **Connect VPN** again to request a new ticket. |
-| `docker info` says `error during connect` (Windows) or `Cannot connect to the Docker daemon` (Linux) (Tracks B and C) | Docker Desktop's engine is stopped or still starting (Windows), or the Docker Engine service is not running (Linux). | **Windows:** open **Docker Desktop**, wait until its status bar says **Engine running**, then retry. **Linux:** run `sudo systemctl start docker`. If you see `permission denied`, run `sudo usermod -aG docker "$USER"`, log out and back in, then retry `docker info`. |
-| `wireguard.exe` not found, or `wireguard.exe install failed` (Windows) | WireGuard for Windows is not installed, is not on `PATH`, or the agent was not started from an elevated window. | Install WireGuard for Windows, then in the tray click **Start Agent Service** (approve the UAC prompt). If the install still fails, run the installer again to repair it. |
-| `wg-quick up failed` or `wg-quick: command not found` (Linux) | `wireguard-tools` is not installed, or the agent is not running as root. | Install `wireguard-tools`, `iproute2`, and `nftables` (see [chapter 00](00-overview-and-setup.md#31-install-the-tools-for-your-track)). Run the agent with `sudo -E go run .`. If `sudo` reports `go: command not found`, use the full path to Go (`sudo -E "$(command -v go)" run .`), because `sudo` may reset `PATH`. |
-| `wg-quick` reports `resolvconf: command not found` (Linux) | The generated config includes a `DNS =` line, and `wg-quick` needs a DNS manager to apply it. | Install a DNS manager such as `openresolv` (`sudo apt install -y openresolv`), or use `systemd-resolved`, then retry. |
-| `mango0` or `wg show mango0` shows no interface or no handshake (Track B) | The real agent may not be elevated, the WireGuard tool may be missing, or the gateway public key or endpoint may be wrong. | **Windows:** confirm the tray shows `Connected`, the `MangoVpnAgent` service is running, and WireGuard for Windows is installed. Check that the gateway's public key and endpoint match the server (`WG_SERVER_PUBLIC_KEY`, `WG_SERVER_ENDPOINT`). **Linux developers:** run the Go agent with `sudo -E`, check `sudo wg show mango0`, and confirm UDP `51820` is reachable. |
-| Portal on a remote `http://` address cannot reach the agent | Browser Private Network Access blocks a non-local page from calling `127.0.0.1:47821`. | Use `http://localhost:3000` for local work, trust Caddy's internal CA for `https://vpn.mango.lab` in [chapter 02](02-track-b-gns3-mock-cloud.md), or serve Track C over HTTPS (`<IP>.sslip.io` / custom domain / SSH tunnel) per [chapter 03](03-track-c-cloud-deployment.md). |
-| Clients reach zone targets before connecting (Track B) | An ISP router has an extra route or a missing forward filter, or the lab was started from an old project. | Open the `isp-a-router` or `isp-b-router` console in GNS3 and log in as `admin`. The password is `mikrotik_admin_password` in `deploy/gns3/.local/lab-secrets.json`. Run `/ip route print`. It should show only the connected routes and the default route `0.0.0.0/0` via `203.0.113.1`, with no `10.13.13.0/24`, `10.99.0.0/24`, `10.20.0.0/16`, or `10.30.0.0/24`. Run `/ip firewall filter print` to confirm the forward drops for `10.0.0.0/8` and `172.16.0.0/12` on the WAN, and `/ip dns static print` for the lab names. If anything differs, re-apply with `python3 deploy/gns3/provision-gns3-lab.py --configure-routers`. If the project is stale, use `--recreate`. |
-| GNS3 targets time out even after WireGuard connects (Track B) | Missing return route on `vpc-router`, or a firewall rule dropped the flow. | On `vpc-router`, run `/ip route print` in its RouterOS console. It must show `10.13.13.0/24` via `172.28.0.2`. `vpc-router` has no firewall rules. If the routes or rules differ, re-apply with `python3 deploy/gns3/provision-gns3-lab.py --configure-routers`. Then inspect `nft list table inet mango_vpn` in the gateway container (`mango-gns3-vpn-gateway`). Run `./deploy/gns3/sync-lab.sh` again if the gateway config is stale. |
-| `host-pseudo-isp.sh up` fails, or `ip -br link show virbr-gns3` finds no bridge (Track B) | The `virbr-gns3` bridge does not exist yet. The lab needs it, and `host-pseudo-isp.sh` does not create it. | Create the isolated libvirt network from [Part 0.2](02-track-b-gns3-mock-cloud.md#02-create-the-persistent-virbr-gns3-host-bridge) (`gns3-lab`, bridge `virbr-gns3`), then run `sudo virsh net-start gns3-lab` and retry `sudo ./deploy/gns3/host-pseudo-isp.sh up`. |
-| Caddy fails Let's Encrypt issuance on `sslip.io` or custom domain (Track C) | Port `80` or `443` is blocked in the cloud Security Group, or DNS points to the wrong IP. | Allow inbound TCP `80` and `443` in the VM Security Group, confirm `MANGO_DOMAIN` resolves to the VM's public IP, or use the SSH tunnel + `:80` fallback in `deploy/cloud-vm/Caddyfile`. |
-| Agent shows `Agent Unreachable` | No agent process is listening on the loopback port. | **Track A:** start `npm run mock:agent`. **Windows PC:** open the tray and click **Start Agent Service** (approve the UAC prompt). Stop any other process using that port: `lsof -i :47821` on Linux, `netstat -ano \| findstr 47821` on Windows. |
-| Tray shows `MANGO VPN Agent - Service Stopped` or `Status: Service not running` | The `MangoVpnAgent` service is stopped. | Click **Start Agent Service** in the tray menu and approve the UAC prompt. If the service fails to start, run the installer again. It upgrades in place. |
-| API fails at startup with a required-variable error | `.env` is missing, or a required secret is invalid. | Check that `DATABASE_URL`, `JWT_SECRET`, `REFRESH_SECRET`, and `DAEMON_SHARED_SECRET` are set. The three secrets must each be at least 32 characters. `TOTP_ENCRYPTION_KEY` must be exactly 64 hexadecimal characters. |
+| API fails with a missing or invalid configuration error | `.env` is absent, a required secret is empty, or a value has the wrong format. | Read the exact startup error. Confirm `JWT_SECRET`, `REFRESH_SECRET`, `TOTP_ENCRYPTION_KEY`, `HEADSCALE_API_KEY`, and `DATABASE_URL` are set correctly. Do not print secrets in logs or chat. |
+| API reports Headscale unavailable or returns a Headscale error | Headscale is stopped, the API URL is wrong, or the server-side API key is invalid. | Run `docker compose ps headscale`, inspect `docker compose logs headscale`, check `HEADSCALE_URL` for the API runtime, and verify the API key was created by the running Headscale instance. |
+| A browser cannot reach the API | API process/container is stopped, the portal API base URL is wrong, or the browser origin is not allowed. | Check the API logs and the portal’s configured API URL. Confirm the exact local origin is included in `CORS_ORIGIN`. |
+| Tailscale client cannot reach the login server | The Headscale URL is not reachable from the client, DNS/TLS is incorrect, or the server URL is inconsistent. | Check `HEADSCALE_PUBLIC_URL`, Headscale `server_url`, DNS, TLS, and the network path from that client. A URL using `localhost` works only for a client on the same host. |
+| Pre-Auth Key creation fails | The target User is inactive, the API cannot reach Headscale, or Headscale rejects the requested key settings/tags. | Read the API’s error message; verify the target User and Headscale health. The API assigns Role Tags from the User role, so do not try to override them in the client. |
+| Node enrolls under the wrong User or tag | The key was issued for a different User or an old key was reused. | Expire the test key, sign in as the intended User, mint a new key, and verify the Node in the Admin Nodes view. Do not manually edit the client-side role. |
+| Node appears, but a private destination is unreachable | No route is advertised/approved, ACL denies the destination, return routing is absent, or the target firewall blocks traffic. | Inspect the live ACL Policy, the Subnet Router’s advertised and approved routes, the target host firewall, and return routing. Test with an allowed protocol/port. |
+| HuJSON policy cannot be saved | The document is invalid or has unsupported policy content. | Validate the HuJSON syntax, compare with a known-good template, and make a small change. Keep a copy of the known-good policy before editing. |
+| PostgreSQL connection refused | The container is stopped, the port conflicts, or `DATABASE_URL` does not match the Compose settings. | Run `docker compose ps postgres`, inspect its logs, verify `POSTGRES_PORT`, and make sure host-run Prisma commands use the matching URL. |
+| `npm test` cannot connect to the database | The test database is unavailable or its schema is not migrated. | Keep the expected local database running and follow the test setup documented in the workspace. Do not run destructive reset commands unless you intend to discard that database. |
+| Cloud deployment instructions appear inconsistent with Compose | The checked-in cloud Compose files are not yet v2-ready. | Stop and use local development instead. Do not expose or run the legacy cloud stack as a v2 deployment. |
 
----
+## Environment reference
 
-## In-place upgrade of the Windows agent
+The root `.env` is local and must remain untracked/private. `npm run env:init` creates it from `.env.example`; inspect settings before using them. For the current v2 local flow, the important settings are:
 
-To upgrade a PC, run the new `mango-agent-setup-<version>.exe`. You do not uninstall first. The installer:
-
-1. Finds the existing `C:\ProgramData\MangoVPN\config.json` and skips the **API URL** page.
-2. Closes the tray (`mango-agent-tray.exe`) and stops the `MangoVpnAgent` service. The tunnel comes down during the upgrade.
-3. Replaces `mango-agent.exe` and `mango-agent-tray.exe` in `C:\Program Files\MangoVPN`.
-4. Keeps the `pairingToken` and `deviceFingerprint` values in `config.json`, so the PC stays paired and keeps its identity.
-5. Registers the service again, then starts the tray.
-
-**What you should see:** The tray tooltip shows the new version, for example `MANGO VPN v2.0.0 - Disconnected`. If the tunnel was up before the upgrade, click **Connect VPN** in the portal to bring it back.
-
-To force the upgrade, mark the new version **Required** in **Agent Versions**. An older agent then gets HTTP `426` (`AGENT_VERSION_OUTDATED`), and the agent card shows **Agent update required** with the installer link.
-
-## Environment variable reference
-
-Values come from the root `.env` (created by `npm run env:init`) unless a row says otherwise. Export or set variables only in the terminal that needs them.
-
-### Database and API
-
-| Variable | Default or example | Used by |
-|---|---|---|
-| `POSTGRES_USER` | `mango` | Embedded PostgreSQL, Docker `postgres` |
-| `POSTGRES_PASSWORD` | generated | Embedded PostgreSQL, Docker `postgres` |
-| `POSTGRES_DB` | `mangovpn` | Embedded PostgreSQL, Docker `postgres` |
-| `POSTGRES_PORT` | `15432` (host port for the container's `5432`) | Compose |
-| `DATABASE_URL` | `postgresql://mango:<password>@localhost:15432/mangovpn?schema=public` | Prisma, host-run API. Leave it unset in terminals that run `dev:api` if you are using `.env`. |
-| `JWT_SECRET`, `REFRESH_SECRET` | generated, at least 32 characters | API |
-| `TOTP_ENCRYPTION_KEY` | generated, exactly 64 hex characters | API |
-| `DAEMON_SHARED_SECRET` | generated, at least 32 characters | API, gateway daemon, mock daemon |
-| `NODE_ENV`, `PORT`, `API_PORT` | `PORT` is the API process port (default `4000`); `API_PORT` is the Docker Compose host port mapped to container port `4000` (default `4000`). | API / Compose |
-| `CORS_ORIGIN` | In non-production, defaults to six origins: `http://localhost` and `http://127.0.0.1` on ports `3000`–`3002`. Supplied origins are merged with these defaults. | API |
-
-### Seeding (set per command, then unset)
-
-| Variable | Purpose |
+| Variable | Purpose / expected form |
 |---|---|
-| `SEED_ADMIN_USERNAME` | Username for the first ADMIN account (`admin` in this handbook). |
-| `SEED_ADMIN_PASSWORD` | Password, at least 12 characters. It is never printed. |
-| `SEED_ADMIN_EMAIL` | Optional. Defaults to `<username>@mangovpn.local`. |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT` | Local PostgreSQL configuration. |
+| `DATABASE_URL` | Prisma connection string for host-run API and migration commands. |
+| `JWT_SECRET`, `REFRESH_SECRET` | Independent random session-signing secrets. |
+| `TOTP_ENCRYPTION_KEY` | 64 hexadecimal characters for TOTP secret encryption. |
+| `HEADSCALE_URL` | API-to-Headscale address; use the service DNS name inside Compose or loopback for a host-run API. |
+| `HEADSCALE_PUBLIC_URL` | Login-server URL that must be reachable from enrolled Tailscale clients. |
+| `HEADSCALE_API_KEY` | Private server-to-server API credential. Never expose it to the portal. |
+| `AUTH_DIRECTORY_MODE` | User Directory Adapter implementation; local mode is `local_prisma`. |
+| `CORS_ORIGIN` | Allowed portal origins, such as the three local development origins. |
+| `VITE_API_URL` | API base URL used by the portal build/runtime configuration. |
+| `SEED_ADMIN_USERNAME`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_EMAIL` | Optional seed inputs; set only for the seed command and clear the password afterwards. |
 
-### Gateway and WireGuard
-
-| Variable | Default or example | Used by |
-|---|---|---|
-| `WG_INTERFACE` | `wg0` | Gateway |
-| `WG_LISTEN_PORT` | `51820` (UDP) | Gateway |
-| `WG_GATEWAY_CIDR` | `10.13.13.1/24` | Gateway |
-| `WG_DNS` | `1.1.1.1` | Client config |
-| `WG_SERVER_ENDPOINT` | `127.0.0.1:51820` | API (sent to the agent) |
-| `WG_PRIVATE_KEY` | generated | Gateway only. Keep it secret. |
-| `WG_SERVER_PUBLIC_KEY` | generated | API and agent |
-| `VPN_DAEMON_URL` | `http://127.0.0.1:50051` (host-run API) | API |
-
-### Portal
-
-| Variable | Default | Used by |
-|---|---|---|
-| `VITE_API_URL` | `http://localhost:4000` | Portal |
-| `VITE_AGENT_URL` | `http://127.0.0.1:47821` | Portal |
-| `PORTAL_PORT` | `3000` | Compose portal host port |
-
-### Local agent
-
-The installed Windows agent does not read these variables. The installer writes its settings to `C:\ProgramData\MangoVPN\config.json` (`--api`, `--origin`, `--ca-cert`, and `--lock` from the installer flags `/API_URL=`, `/ORIGIN=`, `/CA_CERT=`, and `/LOCK=1`). The variables below are for developers who run `go run .` from `Sobree/agent-windows` or `scripts/mock-agent.js`.
-
-| Variable | Example | Purpose |
-|---|---|---|
-| `AGENT_LISTEN_ADDR` | `127.0.0.1:47821` | Loopback address the agent listens on. |
-| `AGENT_ALLOWED_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000,http://localhost:3090,http://127.0.0.1:3090` | Comma-separated browser origins. Never use a wildcard. |
-| `AGENT_PAIRING_TOKEN` | any private string | Developer pairing token. If unset, `go run .` generates one at startup. |
-| `API_URL` | `http://localhost:4000` | Control Plane API the agent calls. |
-| `AGENT_DEVICE_FINGERPRINT` | `mock-device-02` | Overrides the device identity. The mock adds `-<username>` when the portal sends the dev-user hint. |
-| `AGENT_PLATFORM` | `windows-x64` or `linux-x64` | Overrides OS auto-detection for both agents. |
-
-### Test harness (Track B appendix)
-
-| Variable | Purpose |
-|---|---|
-| `TEST_HARNESS_PORT` | Port for the localhost role harness (default `3090`). See [chapter 06](06-appendix-local-docker-smoke-test.md). |
-
----
+Do not use unrelated legacy variables in `.env.example` as part of the v2 Headscale workflow. The cloud template must be revised before it is used.
 
 ## Clean shutdown
 
-Stop things in this order: foreground processes first, then any containers or cloud stacks. Ctrl+C in each terminal stops that process.
+1. Stop host-run API and portal processes with **Ctrl+C**.
+2. If practical, disconnect or shut down disposable Tailscale test clients and expire unused Pre-Auth Keys.
+3. Stop local containers while retaining data:
 
-### Track A
+   ```bash
+   docker compose down
+   ```
 
-1. In each terminal running `npm run mock:agent`, `npm run mock:daemon`, `npm run dev:api`, or `npm run dev:portal`, press **Ctrl+C** once.
-2. In the `npm run db:start` terminal, press **Ctrl+C** last. This stops embedded PostgreSQL.
-3. Run `npm run db:reset-local` **only** if you want to delete all local data. It removes `.local/postgres`, so run it only after PostgreSQL has stopped.
-
-**What you should see:** Each process stops and the prompt returns. Track A has no Docker services to stop.
-
-### Track B (GNS3)
-
-Track B is one GNS3 project, `Mango-VPN-TrackB`. Click **Disconnect** in the portal, or **Disconnect VPN** in each desktop's tray, before you stop the agent, so the API and gateway remove the peer cleanly. Then:
-
-1. Stop the GNS3 project in the GUI.
-2. Remove the pseudo-ISP from the host: `sudo ./deploy/gns3/host-pseudo-isp.sh down`. It removes the `mango_pseudo_isp` nftables table, the `203.0.113.1/24` address on `virbr-gns3`, and the `mango-inet0` TAP.
-3. Delete `deploy/gns3/.local/` when you no longer need the lab. It holds the lab CA key, the seed admin password, the MikroTik admin password (`mikrotik_admin_password`), and the WireGuard keys.
-
-The full lab reference is in the [GNS3 Deployment Reference](../deploy/gns3.md).
-
-### Track C (cloud VM)
-
-From the repository root on the VM, stop and remove the containers while keeping the database volume:
-
-```bash
-docker compose -f deploy/cloud-vm/docker-compose.cloud.yml --env-file .env.cloud down
-```
-
-Add `-f deploy/cloud-vm/docker-compose.cloud-targets.yml` if you started that overlay. Do not add `-v` unless you deliberately want to destroy the PostgreSQL volume.
-
-**What you should see:** Compose reports the containers stopped and removed. The named PostgreSQL volume remains.
-
-### Appendix: local Docker smoke test
-
-Stop the Docker stack with the matching script. Do not use plain `docker compose down` for the test-target stack, because it does not include `docker-compose.test-targets.yml`:
-
-```bash
-npm run docker:test-targets:down
-```
-
-For the plain stack, run `docker compose down` from the repository root. Named volumes are kept. Do not run `docker compose down -v` unless you deliberately want to delete stored database data.
-
-**What you should see:** Compose removes the containers. Named volumes are kept.
+This keeps named PostgreSQL and Headscale volumes. Do not use `docker compose down -v` unless you deliberately want to erase both services’ stored state. For a disposable environment, remove its volumes only after confirming which data they contain.
 
 ---
 
 **Back to:** [Tutorial index](README.md) · **Start over:** [00 Overview & Setup](00-overview-and-setup.md)
-
-> 🏠 [Tutorial index](README.md) › [00 Overview & Setup](00-overview-and-setup.md) › [01 Track A](01-track-a-local-dev.md) · [02 Track B](02-track-b-gns3-mock-cloud.md) · [03 Track C](03-track-c-cloud-deployment.md) · [04 Testing](04-testing-playbook.md) · **05 Troubleshooting** · [06 Appendix](06-appendix-local-docker-smoke-test.md)
