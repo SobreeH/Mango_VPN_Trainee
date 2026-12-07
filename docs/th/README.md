@@ -1,324 +1,280 @@
 # 🥭 MANGO VPN
 
-> 🌐 **Language / ภาษา**: [🇬🇧 English](../en/README.md) | **🇹🇭 ภาษาไทย**
+> 🌐 **Language / ภาษา**: [🇬🇧 English](../../README.md) | **🇹🇭 ภาษาไทย**
 
-> **ระบบจัดการสิทธิ์และนโยบายการเข้าถึงระยะไกลตามบทบาทบนแนวคิด Zero-Trust โดยเน้น WireGuard เป็นหลัก**  
-> *(WireGuard-first, Zero-Trust Role-Based Remote Access & Policy Management System with pluggable `WIREGUARD`, `FORTINET`, and `CISCO` provider support)*
-
----
-
-MANGO VPN ออกแบบมาเพื่อ **"ขจัดความยุ่งยากในการส่งและจัดการไฟล์คอนฟิก `.conf`"** สำหรับการใช้งาน VPN ระดับองค์กร โดยผู้ใช้งานเพียงแค่ล็อกอินเข้าสู่ Web Portal ด้วยรหัสผ่านและรหัสยืนยันตัวตน 2 ชั้น (TOTP Authenticator) จากนั้นระบบควบคุม (Control Plane API) จะออก "ตั๋วเชื่อมต่อแบบใช้ครั้งเดียว" (One-Time Connect Ticket) ให้กับตัวโปรแกรม Agent บนเครื่อง (`Sobree/agent-windows`) ซึ่งจะทำการสุ่มสร้างคู่กุญแจ Curve25519 ขึ้นมาในหน่วยความจำ (In-Memory) และเปิดใช้งานอุโมงค์ WireGuard ให้อัตโนมัติ โดยที่ฝั่งเซิร์ฟเวอร์ Gateway (Linux) จะมี Daemon คอยควบคุม Firewall ด้วย `nftables` ตามบทบาท (Role) ของผู้ใช้แบบเรียลไทม์
-
-ตัว Client Agent (`Sobree/agent-windows`) ใช้งานได้บนทั้งสองระบบปฏิบัติการ แต่แพ็กเกจติดตั้งสำหรับผู้ใช้จริง (`mango-agent-setup-<version>.exe`) รองรับ **Windows เท่านั้น** (Windows-first) ส่วนการรัน Go Agent จาก Source บน **Linux** ด้วย `wg-quick` (ต้องใช้สิทธิ์ root หรือ `CAP_NET_ADMIN`) รองรับสำหรับเวิร์กโฟลว์พัฒนา/ทดสอบเท่านั้น และไม่มีแพ็กเกจติดตั้ง Linux สำหรับผู้ใช้ปลายทางแจกจ่าย
+**MANGO VPN v2** คือระบบจัดการการเข้าถึงระยะไกลแบบ Zero-Trust ตามบทบาท (RBAC) ที่ทำงานบน **Headscale** ร่วมกับแอป **Tailscale** อย่างเป็นทางการ (ดู [ADR 0002](../adr/0002-headscale-control-plane.md)) ผู้ใช้เชื่อมต่ออุปกรณ์ด้วย Pre-Auth Key อายุสั้นที่ผูก Role Tag โดยไม่ต้องจัดการไฟล์ `.conf` เอง
 
 ---
 
-## 📚 เอกสารประกอบโปรเจกต์ (Documentation)
+## 📚 เอกสารประกอบ
 
-- **[🎓 คู่มือเริ่มต้นใช้งานและทดสอบระบบฉบับจับมือทำ (`docs/th/tutorial/README.md`)](tutorial/README.md)** *(หรือฉบับภาษาอังกฤษ [docs/en/tutorial/README.md](../en/tutorial/README.md))*:
-  **แนะนำให้อ่านก่อนหากเริ่มใช้งานครั้งแรก**: สารบัญที่ลิงก์ไปยังคู่มือแบบแบ่งบทใน [`docs/th/tutorial/`](tutorial/00-overview-and-setup.md): Track A (พัฒนาในเครื่องแบบไม่ใช้ Docker), Track B (ห้องแล็บ GNS3 จำลองคลาวด์) และ Track C (ติดตั้งบน Cloud VM ด้วย AWS EC2 Ubuntu 24.04 เป็นตัวอย่างหลัก) พร้อมการสร้าง `.env` อัตโนมัติและภารกิจทดสอบทีละคลิก
-- **[เอกสารอ้างอิง GNS3 (`docs/th/deploy/gns3.md`)](deploy/gns3.md)**: ขอบเขตโทโพโลยี address plan, templates, provisioning และไฟล์ของ Track B
-- **[🤖 คู่มือการพัฒนาด้วย AI และการกำหนดขอบเขต (`docs/th/AGENTS.md`)](AGENTS.md)** *(หรือฉบับภาษาอังกฤษ [AGENTS.md](../../AGENTS.md))*:
-  **เอกสารบังคับอ่านสำหรับ AI ทุกตัว**: อธิบายขอบเขตงาน, การทำงานร่วมกันข้ามโฟลเดอร์ (`Rain/`, `Sobree/`, `packages/shared/`), และปราการป้องกันการทำ Mock หลอก
-
----
-
-## 🛠️ 1. เทคโนโลยีที่ใช้งาน (Tech Stack v2)
-
-| ส่วนของระบบ | เทคโนโลยีที่ใช้ | รายละเอียด |
-| :--- | :--- | :--- |
-| **โครงสร้างโปรเจกต์** | **npm workspaces** | จัดการโค้ดแบบ Monorepo (`Rain/*`, `Sobree/*`, `packages/*`) *ไม่ใช้ pnpm* |
-| **Web Portal** (`@mango/portal`) | **React 18.3, Vite 5, Tailwind CSS 3** | State Management ด้วย TanStack Query v5, Schema Validation ด้วย Zod v4; แดชบอร์ด Admin มีแท็บสถิติแบบเรียลไทม์ **ภาพรวม & สถิติ (Analytics)** |
-| **Control Plane API** (`@mango/api`) | **Node.js, Fastify 4, Prisma 5** | Authentication (bcryptjs, JWT, TOTP), IPAM จัดการ IP เครือข่าย VPN |
-| **Admin CRUD Plugin** (`@mango/rain-admin`) | **TypeScript, Fastify Plugin** | Endpoints จัดการ Users, Devices, Sessions, Policies และ DB Seeder |
-| **ฐานข้อมูล (Database)** | **PostgreSQL 16** | รันผ่าน Docker Compose (`postgres:16-alpine`) หรือแบบฝังตัวด้วย `npm run db:start` (Rain ไม่ต้องใช้ Docker) พอร์ต Host คือ `15432` |
-| **Client Agent (Windows / Linux)** | **Go 1.26** | แพ็กเกจติดตั้งสำหรับผู้ใช้จริง (`mango-agent-setup-<version>.exe`) รองรับ Windows เท่านั้น; Linux (`wg-quick`) ใช้รัน Go Agent จาก Source สำหรับงานพัฒนา/ทดสอบ ไม่มีแพ็กเกจติดตั้ง Linux สำหรับผู้ใช้ปลายทาง พอร์ต `47821` |
-| **Linux VPN Gateway Daemon** | **Go 1.22** | รันบน Linux จัดการ `wg` และกฎไฟร์วอลล์ `nftables` บนพอร์ต `:50051` |
-| **Shared Contracts** | **TypeScript** (`@mango/shared`) | ศูนย์กลางเก็บ DTOs, Enums และ Type สัญญากลางที่ใช้ร่วมกันทุกส่วน |
+- **[🤖 คู่มือการพัฒนาด้วย AI และการกำหนดขอบเขตโปรเจกต์ (`AGENTS.md`)](AGENTS.md)**: **เอกสารบังคับอ่านสำหรับ AI Coding Assistant ทุกตัว** ครอบคลุมกฎการกำหนดขอบเขต การทำงานร่วมกันข้ามโฟลเดอร์ พาธที่ต้องปกป้อง และปราการป้องกันการหลอนของ AI (ดูฉบับภาษาอังกฤษที่ [`AGENTS.md`](../../AGENTS.md) ที่รากโปรเจกต์)
+- **[🎓 คู่มือผู้เริ่มต้นและทดสอบระบบทีละขั้นตอน (`tutorial/README.md`)](tutorial/README.md)**: เหมาะสำหรับผู้เริ่มต้น อธิบายการเตรียมระบบ แบบไม่ใช้ Docker และการทดสอบภารกิจต่างๆ
+- **[ADR 0002: สถาปัตยกรรม Headscale Control Plane และแอป Tailscale อย่างเป็นทางการ](../adr/0002-headscale-control-plane.md)**
+- **[GLOSSARY.md: อภิธานศัพท์โดเมน](../../GLOSSARY.md)**
 
 ---
 
-## 📂 2. โครงสร้างคลังโค้ด (Repository Layout)
+## 0. ภาพรวมสถาปัตยกรรม (v2)
 
-โปรเจกต์แบ่งพื้นที่การรับผิดชอบหลักตามทีมพัฒนา พร้อมทั้งมีจุดเชื่อมต่อสัญญากลาง:
+MANGO VPN v2 เป็น **Headscale-backed, Zero-Trust Role-Based Remote Access & Policy Management System** โดยแยกหน้าที่ระหว่าง **Headscale Control Plane** (จัดการ WireGuard mesh, Key, Subnet Route และ ACL Policy) กับ **Control Plane API ของ MANGO** (จัดการยืนยันตัวตน, MFA, RBAC, การแมปผู้ใช้ และธรรมาภิบาล) แอปไคลเอนต์คือ **Tailscale** อย่างเป็นทางการบน Windows, macOS, Linux, iOS และ Android
+
+### แผนผังองค์ประกอบหลัก
+
+| ส่วนประกอบ | แพ็กเกจ / พาธ | เทคโนโลยี | หน้าที่ |
+| :--- | :--- | :--- | :--- |
+| **Shared Contracts** | [`packages/shared/`](../../packages/shared) (`@mango/shared`) | TypeScript | แหล่งอ้างอิงความจริงแห่งเดียวของ API Contracts, DTOs และ Enums ([`contracts.ts`](../../packages/shared/src/contracts.ts)) |
+| **Auth / BFF Control Plane API** | [`Sobree/api/`](../../Sobree/api) (`@mango/api`) | Node.js, Fastify 4, Prisma 5, PostgreSQL 16 | ยืนยันตัวตนรหัสผ่าน + TOTP MFA, หมุนเวียน JWT Session, `UserDirectoryAdapter`, Headscale REST API v1 Client และ Mount `@mango/rain-admin` ใต้ `/api` (พอร์ต `:4000`) |
+| **Headscale Control Plane** | [`deploy/headscale/`](../../deploy/headscale) | Headscale v0.25 (`sqlite`, `policy.mode: database`) | เซิร์ฟเวอร์ประสานงาน Tailscale แบบโฮสต์เอง (`:8080`) จัดการ Nodes, Pre-Auth Keys, Subnet Routes และ HuJSON ACL Policy ในฐานข้อมูล |
+| **Admin Governance** | [`Rain/admin/`](../../Rain/admin) (`@mango/rain-admin`) | TypeScript, Fastify plugin, Prisma | Endpoints จัดการ Users, Nodes, Pre-Auth Keys, ACL Policies, Audit Logs และ Analytics (Mount ใต้ `/api`) |
+| **Web Portal** | [`Rain/portal/`](../../Rain/portal) (`@mango/portal`) | React 18, Vite 5, Tailwind CSS 3, TanStack Query 5, Zod | หน้าเว็บ Dark-mode: MFA Login, แดชบอร์ดตามบทบาท (`ADMIN`, `STAFF`, `CUSTOMER`), **Connect with Tailscale**, Nodes, Pre-Auth Keys, HuJSON ACL Policy Editor, Users, Audit Logs และ Analytics |
+
+### วงจรการเชื่อมต่อแบบต้นน้ำถึงปลายน้ำ (End-to-End)
+
+1. **ล็อกอินด้วยรหัสผ่าน** — พอร์ทัลเรียก `POST /api/auth/login` ระบบตรวจสอบข้อมูลรับรองผ่าน `UserDirectoryAdapter`
+2. **ยืนยัน TOTP MFA** — ผู้ใช้กรอกรหัส 6 หลักจากแอปยืนยันตัวตน (`POST /api/auth/verify-otp`) ไม่มีการส่ง OTP ทาง SMS หรือพิมพ์ออก stdout
+3. **Session** — API คืน `accessToken` (JWT HS256, 15 นาที) และ `refreshToken` แบบ opaque (7 วัน) โดยหมุนเวียน Refresh Token ทุกครั้งที่ใช้ (`POST /api/auth/refresh`)
+4. **ซิงก์ผู้ใช้กับ Headscale 1:1** — เมื่อออก Pre-Auth Key ระบบจะสร้าง/ค้นหา Headscale User ที่ตรงกับผู้ใช้ MANGO (`ensureUser`)
+5. **ออก Pre-Auth Key อายุสั้นที่ผูก Role Tag** — `POST /api/vpn/me/preauth-keys` ออกคีย์พร้อม Role Tag (`tag:admin`, `tag:staff`, `tag:customer`) ซึ่งได้มาจาก Role ของผู้ใช้ที่ยืนยันตัวตนแล้วเท่านั้น พร้อมคืนคำสั่ง `tailscale up --login-server ... --authkey ...`
+6. **ลงทะเบียน Node ด้วยแอป Tailscale อย่างเป็นทางการ** — ผู้ใช้รันคำสั่งบนอุปกรณ์ Node จะเข้าร่วม tailnet ทันที
+7. **บังคับใช้ HuJSON ACL Policy** — สิทธิ์การเข้าถึงระหว่าง Role Tag และ Subnet ถูกกำหนดโดย ACL Policy ที่เก็บในฐานข้อมูล Headscale
+8. **เพิกถอนและบันทึก Audit** — แอดมินสามารถตั้งวันหมดอายุ/ลบ Node, ออก/หมดอายุ Pre-Auth Key, อนุมัติ Subnet Route และตรวจ Audit Log ได้ทันที
+
+---
+
+## 1. โครงสร้างคลังโค้ด (Repository Layout)
 
 ```text
 Mango_VPN_Trainee/
+├── Rain/                              # 🌧️ [Rain] Web portal และ Admin CRUD
+│   ├── portal/                        # @mango/portal: React 18 + Vite + Tailwind
+│   │   ├── src/App.tsx                # Login -> ขั้นตอน TOTP -> แดชบอร์ดตามบทบาท
+│   │   ├── src/api/auth.ts            # เรียก login, verify-otp, refresh, logout
+│   │   ├── src/components/            # แท็บ Admin: Users, Nodes, Pre-Auth Keys,
+│   │   │                              #   Policies, Audit Logs, Analytics, TailscaleConnectCard
+│   │   └── src/lib/env.ts             # หา API base URL
+│   └── admin/                         # @mango/rain-admin: Fastify plugin ใต้ /api
+│       ├── src/index.ts               # adminPlugin: authenticate + ADMIN guard, audit-logs
+│       ├── src/users.ts               # /users
+│       ├── src/nodes.ts               # /nodes (expire, delete, approve routes)
+│       ├── src/preauth-keys.ts        # /preauth-keys
+│       ├── src/policies.ts            # /policy และ /policy/templates (HuJSON)
+│       ├── src/analytics.ts           # /analytics/summary
+│       ├── src/seed.ts                # Seed role ADMIN/STAFF/CUSTOMER และผู้ใช้แอดมินคนแรก
+│       └── src/headscale-client.ts    # Type/interface ของ Headscale client ฝั่งแอดมิน
+│
+├── Sobree/                            # ⚡ [Sobree] Control plane และ Headscale
+│   ├── api/                           # @mango/api: control plane บน :4000
+│   │   ├── prisma/schema.prisma       # PostgreSQL schema (Roles, Users, AuditLogs, ...)
+│   │   ├── src/app.ts                 # buildApp(): CORS, /health, auth, vpn, admin routes
+│   │   ├── src/config.ts             # ตรวจสอบ env แบบ Fail-fast
+│   │   ├── src/middleware/auth.ts     # authenticate และ requireRole
+│   │   ├── src/modules/auth/          # Login, TOTP MFA, refresh rotation, rate limiting
+│   │   ├── src/modules/auth/directory/ # UserDirectoryAdapter (local_prisma / external_db)
+│   │   ├── src/modules/vpn/vpn.routes.ts # Pre-Auth Keys และรายการ Nodes ของผู้ใช้
+│   │   └── src/lib/headscale.ts       # HTTP Client คุยกับ Headscale REST API v1
+│
 ├── packages/
-│   └── shared/                        # 🤝 [@mango/shared] สัญญากลาง Single Source of Truth
-│       └── src/contracts.ts           # DTOs และ Enums ที่แชร์ระหว่าง Portal, Admin, API และ Agent
+│   └── shared/                        # 🤝 [Shared] @mango/shared (contracts.ts)
 │
-├── Rain/                              # 🌧️ [Rain] ดูแล Web Portal และ Admin CRUD
-│   ├── portal/                        # @mango/portal (Frontend React + Vite พอร์ต 3000)
-│   │   ├── src/App.tsx                # Flow หลัก: Login -> Setup/Verify TOTP -> แดชบอร์ดตาม Role
-│   │   ├── src/api/auth.ts            # ฟังก์ชันเรียก API Login, Verify OTP, Refresh, Logout
-│   │   ├── src/api/agent.ts           # ฟังก์ชันคุยกับ Agent บนเครื่อง (127.0.0.1:47821)
-│   │   ├── src/components/            # UI Components (AgentStatusCard, NetworkTopology, Toast, แท็บ Users, Devices, Sessions, Policies, Gateways, Audit Logs, Agent Versions และแท็บภาพรวม & สถิติ)
-│   │   └── src/lib/adminApi.ts        # ฟังก์ชันเรียก API หลังบ้านสำหรับจัดการระบบ
-│   └── admin/                         # @mango/rain-admin (Fastify Plugin หลังบ้านส่วนแอดมิน)
-│       ├── src/index.ts               # Entrypoint ของปลั๊กอิน (มี Guard สิทธิ์ Admin)
-│       ├── src/users.ts               # CRUD ผู้ใช้งาน (/api/users)
-│       ├── src/devices.ts             # จัดการอุปกรณ์และสั่งเพิกถอน (/api/devices)
-│       ├── src/sessions.ts            # ตรวจสอบและสั่งตัดเซสชัน (/api/sessions)
-│       ├── src/policies.ts            # กำหนดกฎ Zero-Trust Network Policy (/api/policies)
-│       ├── src/gateways.ts            # จัดการ VPN Gateways (/api/gateways: WIREGUARD, FORTINET, CISCO)
-│       ├── src/agent-versions.ts      # จัดการเวอร์ชัน Agent (/api/agent-versions)
-│       ├── src/revocation.ts          # สั่งเตะ Peer และลบกฎ Firewall บน Daemon แบบ Real-time
-│       ├── src/seed.ts                # สคริปต์สร้าง Role และ User เริ่มต้นลงฐานข้อมูล
-│       └── src/seed-test-targets.ts   # Seeder นโยบาย Track B แบบเลือกใช้ (npm run db:seed:test-targets)
+├── deploy/
+│   ├── headscale/                     # config.yaml และ default-policy.hujson
+│   └── cloud-vm/                      # Docker Compose + Caddy สำหรับติดตั้งบน Cloud VM
 │
-├── Sobree/                            # ⚡ [Sobree] ดูแล Core API, Windows Agent และ Gateway Daemon
-│   ├── api/                           # @mango/api (Control Plane API พอร์ต 4000)
-│   │   ├── prisma/schema.prisma       # โครงสร้างฐานข้อมูล PostgreSQL (11 Models)
-│   │   ├── src/app.ts                 # ตัวสร้าง Fastify App, CORS, Route หลัก และจุด Mount rain-admin
-│   │   ├── src/modules/auth/          # ระบบ Login, TOTP MFA, JWT Session Rotation, Rate Limiting
-│   │   ├── src/modules/vpn/           # การออก Connect Ticket, การเชื่อมต่อ และ IPAM (10.13.13.0/24)
-│   │   └── src/lib/vpn-daemon.ts      # HTTP Client คุยกับ Gateway Daemon (ผ่าน Bearer Token)
-│   ├── agent-windows/                 # Go Client Agent (Windows Service/Console บน Windows; Console บน Linux) พอร์ต 127.0.0.1:47821
-│   │   ├── main.go                    # Loopback Server, ตรวจ PNA/Origin, สร้างกุญแจ Curve25519, สั่งเปิด WireGuard (wireguard.exe หรือ wg-quick)
-│   │   └── service_windows.go         # Wrapper รันแบบ Windows Service
-│   └── vpn-daemon/                    # Go Gateway Daemon (Linux)
-│       └── main.go                    # จัดการ WireGuard (wg set) และกฎไฟร์วอลล์ nftables พอร์ต :50051
-│
-├── scripts/
-│   ├── init-env.mjs                   # ตัวสร้าง .env และคู่กุญแจ WireGuard X25519 แบบข้ามแพลตฟอร์ม (`npm run env:init`)
-│   ├── mock-agent.js                  # 🧪 ตัวจำลอง Client Agent สำหรับใช้รันทดสอบหน้าเว็บในเครื่อง (ใน dev จะเติมพอร์ตต้นทางต่อท้าย device fingerprint)
-│   ├── mock-daemon.js                 # 🧪 ตัวจำลอง VPN Gateway Daemon สำหรับการพัฒนาเท่านั้น (127.0.0.1:50051, ไม่บังคับใช้ wg/nftables)
-│   ├── start-all-portals.mjs          # เปิด Vite dev ทั้ง 3 พอร์ทัลพร้อมกัน (Admin :3000, Staff :3001, Customer :3002) ผ่าน `npm run dev:portal:all`
-│   ├── dev-demo.mjs                   # เปิด mock-agent.js พร้อมทั้ง 3 พอร์ทัลใน Terminal เดียว (`npm run dev:demo`)
-│   ├── dev-db.mjs                     # ตัวรัน PostgreSQL 16 แบบฝังตัวโดยไม่ใช้ Docker (`npm run db:start` / `db:reset-local` ข้อมูลอยู่ที่ `.local/postgres`)
-│   ├── check-guardrails.mjs           # เครื่องมือตรวจจับ Secret หลุด และตรวจห้ามใช้ Mock ใน Production
-│   ├── check-environment.mjs          # ตรวจความพร้อมของเครื่องมือบน Linux, macOS และ Windows (`npm run check:env`)
-│   └── check-environment.ps1          # Wrapper สำหรับ Windows PowerShell ที่เรียกใช้ check-environment.mjs
-│
-├── docs/en/tutorial/                   # คู่มือภาษาอังกฤษแบบแบ่งบท (00–06)
-├── docs/en/deploy/                     # คู่มือและไฟล์สำหรับการ Deploy ภาษาอังกฤษ
-├── docs/th/deploy/                     # เอกสารอ้างอิงการ Deploy ภาษาไทย
-│   └── gns3.md                         # Technical reference สำหรับ Track B
-├── docs/th/tutorial/                   # คู่มือภาษาไทยแบบแบ่งบท (00–06)
-├── docs/th/AGENTS.md                   # คู่มือการพัฒนาด้วย AI ภาษาไทย
-├── deploy/                             # ไฟล์ของ Track B และ C: gns3/, cloud-vm/
-├── docker-compose.yml                 # คอนฟิกรัน postgres, vpn-gateway, api, portal
-├── docker-compose.test-targets.yml     # ตัวเลือกเสริม Track B: เป้าหมาย VPN, target-routes และหน้า Role Harness บน localhost (ดู docs/th/tutorial/06-appendix-local-docker-smoke-test.md)
-├── test-targets/                         # เว็บเป้าหมายแบบคงที่ (sites/), Role Harness (harness/) และเทมเพลต nginx (nginx/)
-├── .env.example                       # เทมเพลตตัวแปรสภาพแวดล้อม
-└── package.json                       # Root workspaces configuration
+├── scripts/                           # env:init, dev-db, dev-demo, check:env, check-guardrails
+├── test-targets/                      # เป้าหมายทดสอบแบบคงที่ (admin/staff/customer)
+├── docker-compose.yml                 # postgres, headscale, derper (โปรไฟล์), api, portal
+├── docker-compose.test-targets.yml    # overlay สำหรับทดสอบการบังคับใช้ Role
+├── archive/v1-gns3/                   # คลังเก็บสถาปัตยกรรม v1 เดิม (ดูหัวข้อท้าย)
+├── .env.example                       # เทมเพลต environment (คัดลอกเป็น .env)
+└── package.json                       # npm workspaces root
 ```
-
-> **การทดสอบ Track B แบบเลือกใช้ (Role Enforcement):** `docker-compose.test-targets.yml` และ `test-targets/` เพิ่มเป้าหมายเว็บแบบคงที่ 3 เครื่องที่แยกจาก VPN (`10.99.0.10`, `10.20.0.10`, `10.30.0.10`) และหน้า Role Harness บน localhost ที่ `http://localhost:3090` ใช้ตรวจการบังคับใช้กฎ `nftables` ตาม Role ของ `ADMIN`, `STAFF` และ `CUSTOMER` ดูรายละเอียดได้ที่ [`docs/th/tutorial/06-appendix-local-docker-smoke-test.md`](tutorial/06-appendix-local-docker-smoke-test.md)
 
 ---
 
-## 👥 3. การแบ่งหน้าที่รับผิดชอบ (Team Responsibilities)
+## 2. ความรับผิดชอบของทีม (แยกส่วนแต่ทำงานร่วมกัน)
 
-```mermaid
-flowchart TD
-    subgraph Shared["🤝 Shared Layer"]
-        contracts["packages/shared<br/>(API Contracts & DTOs)"]
-    end
-
-    subgraph RainTeam["🌧️ Rain (Frontend & Admin Lead)"]
-        portal["Rain/portal<br/>(Web Portal UI)"]
-        admin["Rain/admin<br/>(Admin CRUD Plugin & Seed)"]
-        mock["scripts/mock-agent.js<br/>(UI Simulator)"]
-    end
-
-    subgraph SobreeTeam["⚡ Sobree (Systems & Core Lead)"]
-        api["Sobree/api<br/>(Control Plane & IPAM)"]
-        winAgent["Sobree/agent-windows<br/>(Go Client Agent: Windows Service/Console, Linux Console)"]
-        vpnDaemon["Sobree/vpn-daemon<br/>(Linux WireGuard & nftables)"]
-    end
-
-    contracts -.-> portal
-    contracts -.-> admin
-    contracts -.-> api
-    portal -->|HTTP :3000| api
-    portal -->|Loopback :47821| mock
-    portal -.->|Loopback :47821| winAgent
-    api -->|Mount /api| admin
-    api -->|Bearer RPC :50051| vpnDaemon
-```
-
-| หน้าที่ | Rain 🌧️ | Sobree ⚡ |
+| ความรับผิดชอบ | Rain 🌧️ | Sobree ⚡ |
 | :--- | :--- | :--- |
-| **พื้นที่โฟลเดอร์หลัก** | `Rain/` | `Sobree/` |
-| **หน้าเว็บ Web Portal** | รับผิดชอบหลัก (`Rain/portal`) | ให้คำปรึกษาและรีวิวเชิงสถาปัตยกรรม |
-| **ระบบ Admin CRUD** | รับผิดชอบหลัก (`Rain/admin`) | ดูแลจุด Mount ปลั๊กอินใน `Sobree/api/src/app.ts` |
-| **Database Seeder** | พัฒนาและดูแล `Rain/admin/src/seed.ts` | ออกแบบ Prisma Schema และ Migrations |
-| **Core Backend & Auth** | ฝั่งเรียกใช้งาน (Consumes API) | พัฒนา `Sobree/api` (MFA, JWT, IPAM) |
-| **Windows Agent** | ใช้งาน `scripts/mock-agent.js` เพื่อทดสอบ UI | พัฒนา `Sobree/agent-windows` (Go: Windows Service บน Windows หรือ Console บน Linux ด้วย `wg-quick`) |
-| **Linux VPN Gateway** | ไม่บังคับ: รัน `scripts/mock-daemon.js` (`npm run mock:daemon`) เพื่อทดสอบ UI/Policy/Connect ในเครื่องได้โดยไม่ใช้ Docker และไม่บังคับใช้ `wg`/`nftables` | พัฒนา `Sobree/vpn-daemon` (Go + `nftables`) |
-| **Shared Contracts** | ใช้งาน Types จาก `@mango/shared` | ออกแบบและดูแลสัญญาใน `@mango/shared` |
+| **โฟลเดอร์หลัก** | `Rain/` | `Sobree/` และ `deploy/headscale/` |
+| **Web Portal UI** | `Rain/portal` | รีวิวสถาปัตยกรรม |
+| **Admin CRUD** | `Rain/admin` (`/api/users`, `/api/nodes`, `/api/preauth-keys`, `/api/policy`, `/api/audit-logs`, `/api/analytics/summary`) | Mount plugin ใน `Sobree/api/src/app.ts` |
+| **Database seeding** | `Rain/admin/src/seed.ts` | Prisma schema และ migrations |
+| **Backend core** | เรียกใช้ auth และ endpoint ฝั่ง VPN | `Sobree/api` (password + TOTP, refresh rotation, Headscale client) |
+| **Headscale Control Plane** | ใช้งานผ่าน API | `deploy/headscale/` (config, ACL policy, container) |
+| **Shared contracts** | ใช้ `@mango/shared` | นิยาม `@mango/shared` |
+
+> [!IMPORTANT]
+> **การทำงานข้ามขอบเขตโดยมี AI ช่วย**: แม้ `Rain/` และ `Sobree/` จะกำหนดความเป็นเจ้าของหลัก แต่ **AI ของนักพัฒนาฝ่ายใดฝ่ายหนึ่งสามารถแก้ไขไฟล์ข้าม `Rain/`, `Sobree/` และ `packages/shared/` ได้บน Feature Branch** เมื่องานนั้นต้องบูรณาการแบบ Full-stack โปรดปฏิบัติตาม [`AGENTS.md`](../../AGENTS.md) ก่อนกำหนดขอบเขตหรือลงมือแก้ไขเสมอ
 
 ---
 
-## 🔄 4. วงจรการเชื่อมต่อ VPN แบบละเอียด (Connection Lifecycle v2)
+## 3. สถาปัตยกรรม Headscale Control Plane
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor User as ผู้ใช้งาน
-    participant Portal as Web Portal (:3000)
-    participant Agent as Client Agent (:47821)
-    participant API as Control Plane API (:4000)
-    participant DB as PostgreSQL (DB)
-    participant Daemon as Linux VPN Gateway
+### Headscale Server (`deploy/headscale/`)
 
-    Note over User,Portal: ขั้นตอนที่ 1 & 2: ยืนยันตัวตน (Authentication)
-    User->>Portal: กรอก Username & Password
-    Portal->>API: POST /api/auth/login
-    API-->>Portal: ตอบกลับ MFA_REQUIRED หรือ MFA_SETUP_REQUIRED พร้อม mfaToken
-    User->>Portal: กรอกรหัส TOTP 6 หลักจาก Authenticator App
-    Portal->>API: POST /api/auth/verify-otp
-    API-->>Portal: ส่ง accessToken (JWT 15 นาที) + refreshToken (7 วัน)
+- ไฟล์ [`config.yaml`](../../deploy/headscale/config.yaml): กำหนด `server_url`, `listen_addr: 0.0.0.0:8080`, ช่วง IP ของ tailnet (`prefixes.v4: 100.64.0.0/10`), ใช้ `database.type: sqlite`, เปิด `policy.mode: database` (ACL Policy เก็บในฐานข้อมูลและแก้ไขผ่าน API), เปิด MagicDNS โดเมน `mango.internal`
+- ไฟล์ [`default-policy.hujson`](../../deploy/headscale/default-policy.hujson): นโยบาย HuJSON เริ่มต้นที่กำหนด `tagOwners` (`tag:admin`, `tag:staff`, `tag:customer`, `tag:router`), กฎ `acls` แยกตาม Role Tag และ `autoApprovers.routes` สำหรับ Subnet Router
 
-    Note over Portal,Agent: ขั้นตอนที่ 3 & 4: ขอตั๋วและส่งต่อให้ Agent
-    Portal->>API: POST /api/vpn/ticket (ส่ง Authorization Bearer)
-    API-->>Portal: ส่ง One-Time Connect Ticket (หมดอายุใน 60 วินาที)
-    Portal->>Agent: POST http://127.0.0.1:47821/connect (ส่ง ticket)
+### Role Tag
 
-    Note over Agent,Daemon: ขั้นตอนที่ 5 & 6: สร้างกุญแจและลงทะเบียน
-    Agent->>Agent: สุ่มสร้างคู่กุญแจ Curve25519 ในหน่วยความจำ (In-Memory)
-    Agent->>API: POST /api/vpn/connect (ticket, publicKey, deviceFingerprint)
-    API->>DB: ตรวจสอบตั๋ว, ตรวจสอบอุปกรณ์, จอง IP จากวง 10.13.13.0/24 (Advisory Lock)
-    API->>Daemon: POST :50051/peers (เพิ่ม Peer + กฎ nftables ตาม Role)
-    Daemon-->>API: ยืนยันเรียบร้อย
-    API-->>Agent: ส่ง Assigned IP, Gateway Endpoint, Server Public Key
+Role ของผู้ใช้ใน MANGO ถูกแมปเป็น Role Tag แบบตายตัวที่ฝั่งเซิร์ฟเวอร์ (ดู [`roleToAclTag`](../../Sobree/api/src/lib/headscale.ts)):
 
-    Note over Agent,Portal: ขั้นตอนที่ 7: เปิดใช้งานอุโมงค์ WireGuard
-    Agent->>Agent: สร้างอินเทอร์เฟซ mango0 และสั่ง wireguard.exe รันอุโมงค์
-    Agent-->>Portal: แจ้งสถานะ CONNECTED พร้อม IP ที่ได้รับ
-    Portal-->>User: แสดงการ์ดสถานะ Connected สีเขียวพร้อมใช้งาน
-```
+| Role | Role Tag | สิทธิ์ตาม ACL Policy |
+| :--- | :--- | :--- |
+| `ADMIN` | `tag:admin` | จัดการระบบทั้งหมด และเข้าถึงทุก Subnet |
+| `STAFF` | `tag:staff` | เข้าถึงเครือข่ายภายในที่อนุญาตสำหรับ staff |
+| `CUSTOMER` | `tag:customer` | เข้าถึงเฉพาะเครือข่ายที่อนุญาตสำหรับ customer |
+
+### Pre-Auth Key
+
+- ออกผ่าน `POST /api/vpn/me/preauth-keys` โดยรับค่า `reusable`, `ephemeral` และ `ttlMinutes` (จำกัด 5 นาที ถึง 7 วัน ค่าเริ่มต้น 60 นาที)
+- ระบบกำหนด Role Tag จาก Role ของผู้ใช้ที่ยืนยันตัวตนแล้วเท่านั้น **ห้ามรับ Tag ที่ส่งมาจาก Client**
+- การสร้าง/หมดอายุคีย์ทุกครั้งจะถูกบันทึกใน Audit Log (`PREAUTH_KEY_CREATED`, `PREAUTH_KEY_EXPIRED`)
+
+### Subnet Router
+
+Subnet Router คือ Node ที่ได้รับ `tag:router` ทำหน้าที่ประกาศช่วง IP ภายในองค์กรเข้าสู่ tailnet เพื่อให้ Node ที่ได้รับอนุญาตเข้าถึงทรัพยากรภายในได้โดยไม่ต้องติดตั้ง Tailscale บนทุกเครื่อง การอนุมัติเส้นทาง (`approved_routes`) ทำผ่าน `POST /api/nodes/:id/approve-routes` และมี `autoApprovers.routes` ช่วยอนุมัติอัตโนมัติสำหรับช่วงที่กำหนด
+
+### ACL Policy (HuJSON)
+
+- ACL Policy คือชุดกฎการเข้าถึงแบบประกาศได้ (declarative) ที่กำหนดว่า Role Tag และ Node ใดสื่อสารกันได้
+- อ่าน/เขียนผ่าน `GET /api/policy` และ `PUT /api/policy` (มีเทมเพลตที่ `GET /api/policy/templates`)
+- Headscale คือ **แหล่งความจริงแห่งเดียว** ของ ACL Policy ที่ใช้งานอยู่ ห้ามคัดลอกมาเก็บเป็นสถานะ authoritative ใน PostgreSQL
 
 ---
 
-## 💻 5. ขั้นตอนการเริ่มทำงาน (Development Workflow)
+## 4. ฐานข้อมูล Prisma (5 ตาราง)
 
-### 🌧️ สำหรับ Rain (เน้นพัฒนาหน้าบ้าน Portal และ Admin)
+Prisma schema ที่ [`Sobree/api/prisma/schema.prisma`](../../Sobree/api/prisma/schema.prisma) ใช้ PostgreSQL 16 และนิยาม 5 โมเดล:
 
-Rain สามารถรันระบบทดสอบได้ **โดยไม่ต้องใช้ Docker** ต้องใช้แค่ Node.js และ Git เท่านั้น ไม่ต้องใช้เครื่อง Linux หรือลงโปรแกรม WireGuard จริง:
+| โมเดล | ตาราง | คำอธิบาย |
+| :--- | :--- | :--- |
+| `Role` | `roles` | บทบาท `ADMIN`, `STAFF`, `CUSTOMER` (enum `RoleName`) |
+| `User` | `users` | บัญชีผู้ใช้ รวมถึง `headscaleUserId` (แมปผู้ใช้กับ Headscale), `authSource` (`local_prisma` / `external_db`), `externalId`, สถานะ TOTP และ `tokenVersion` |
+| `AuditLog` | `audit_logs` | บันทึกการกระทำในระบบ (ผู้กระทำ, action, target, IP, metadata) |
+| `RefreshToken` | `refresh_tokens` | Refresh Token แบบ opaque พร้อม `familyId` สำหรับตรวจจับการนำ Token ที่หมุนแล้วกลับมาใช้ซ้ำ |
+| `AuthRateLimit` | `auth_rate_limits` | ตัวนับและช่วงเวลาล็อกสำหรับการจำกัดความถี่การล็อกอิน/OTP |
 
-```powershell
-# Terminal 0: สร้าง .env พร้อมค่า Secret และคู่กุญแจ WireGuard X25519 (ข้ามแพลตฟอร์ม)
-npm run env:init
-
-# Terminal 1: PostgreSQL 16 แบบฝังตัวบน 127.0.0.1:15432 (ทิ้งไว้ระหว่างใช้งาน กด Ctrl+C เพื่อหยุด)
-npm run db:start
-
-# Terminal ตั้งค่า (ขณะที่ Terminal 1 ยังทำงานอยู่):
-npm run db:generate
-npm run db:migrate
-npm run db:seed                      # ต้องตั้งค่า SEED_ADMIN_* ก่อน
-
-# Terminal 2: ตัวจำลอง Gateway Daemon (พอร์ต 50051, dev-only ไม่บังคับใช้ wg/nftables)
-npm run mock:daemon
-
-# Terminal 3: รัน Mock Agent จำลอง (พอร์ต 47821)
-npm run mock:agent
-
-# Terminal 4: รัน Backend API (พอร์ต 4000)
-npm run dev:api
-
-# Terminal 5: รัน Frontend Web Portal เลือกได้ดังนี้:
-npm run dev:portal                   # Admin UI บน http://localhost:3000 (ค่าเริ่มต้น)
-npm run dev:portal:all               # เปิดทั้ง 3 พอร์ทัลพร้อมกัน (Admin :3000, Staff :3001, Customer :3002)
-npm run dev:portal:admin             # Admin UI บน :3000
-npm run dev:portal:staff             # Staff UI บน :3001
-npm run dev:portal:customer            # Customer UI บน :3002
-```
-
-- **สร้าง `.env` ข้ามแพลตฟอร์ม**: `npm run env:init` (`scripts/init-env.mjs`) จะสร้าง `POSTGRES_PASSWORD`, `DATABASE_URL`, `JWT_SECRET`, `REFRESH_SECRET`, `DAEMON_SHARED_SECRET`, `TOTP_ENCRYPTION_KEY` และคู่กุญแจ X25519 `WG_PRIVATE_KEY` / `WG_SERVER_PUBLIC_KEY` ใช้ได้เหมือนกันบน Windows, Linux และ macOS เขียนไฟล์เป็น UTF-8 ไม่มี BOM และจะไม่แก้ `.env` ที่มีค่าครบแล้ว เว้นแต่สั่ง `npm run env:init -- --force` (หรือ `-- --wg-only` เพื่อสร้างเฉพาะกุญแจ WireGuard ใหม่) วิธีเดิมแบบ `copy`/`cp` + `openssl` ก็ยังใช้ได้
-- **ไม่ต้องใช้ Docker**: `npm run mock:daemon` ช่วยไม่ให้เจอ `502 Bad Gateway` ตอน Connect, สร้าง Policy และเพิกถอน แต่ **ไม่ได้ตั้งค่า WireGuard หรือ `nftables` จริง** ใช้ Docker Compose เฉพาะเมื่อต้องการรันระบบเต็มรูปแบบ (Sobree / Track B และ C)
-- **พอร์ทัลหลายบทบาท**: `npm run dev:portal:all` (`scripts/start-all-portals.mjs`) จะเปิด Admin บน `:3000`, Staff บน `:3001` และ Customer บน `:3002` พร้อมกัน โดยมี Log นำหน้าด้วยสีตามบทบาท
-- **CORS และ Fingerprint แยกตามผู้ใช้ (Single-Link Demo)**: สามารถทดสอบทุกบทบาท (`ADMIN`, `STAFF`, `CUSTOMER`) บนลิงก์เดียว `http://localhost:3000` ได้เลย โดยพอร์ทัลจะส่ง `X-Mango-Dev-User` และ `scripts/mock-agent.js` จะแยกสถานะเซสชันและ Device Fingerprint ตามชื่อผู้ใช้ (`mock-<hash>-<username>`) และในโหมด dev `Sobree/api` ยังรองรับ `http://localhost:3000`–`http://localhost:3002` (และ `127.0.0.1`) สำหรับกรณีเปิดแยกพอร์ตด้วย `dev:portal:all`
-> [!TIP]
-> วิธีหลักในการจับคู่บน Portal คือคลิก **จับคู่ Agent อัตโนมัติ (Pair Agent (One Click))** ส่วน **PairingToken** ที่ `npm run mock:agent` พิมพ์ออกมาใช้เป็นทางเลือกสำรองในฟอร์มที่ยุบอยู่ **ขั้นสูง: กรอก Pairing Token ด้วยตนเอง**
+> **หมายเหตุ:** ข้อมูลเครือข่าย (Nodes, Pre-Auth Keys, Subnet Routes, ACL Policy) **ไม่** ถูกเก็บซ้ำใน PostgreSQL — `Sobree/api` อ่านและแก้ไข Headscale REST API v1 โดยตรง
 
 ---
 
-### ⚡ สำหรับ Sobree (เน้นพัฒนา Core API, Agent และ Gateway, ต้องใช้ Docker Desktop / Docker Engine)
+## 5. User Directory Adapter (`local_prisma` / `external_db`)
 
-```powershell
-# 1. รัน Database
-docker compose up -d postgres
-npm run db:generate
-npm run db:migrate
+`Sobree/api` แยกการตรวจสอบข้อมูลรับรองและการค้นหาไดเรกทอรีผู้ใช้ออกเป็น interface เดียว ชื่อ `UserDirectoryAdapter` ([`Sobree/api/src/modules/auth/directory/`](../../Sobree/api/src/modules/auth/directory)) โดยเลือกใช้ผ่านตัวแปร `AUTH_DIRECTORY_MODE`:
 
-# 2. รัน Fastify API
-npm run dev:api
+- **`local_prisma`** (ค่าเริ่มต้น): ตรวจสอบรหัสผ่านกับคอลัมน์ในฐานข้อมูล Prisma ท้องถิ่น เหมาะสำหรับ development/testing
+- **`external_db`**: เตรียมเชื่อมต่อกับฐานข้อมูลล็อกอินของบริษัท เมื่อตั้งค่านี้ ต้องกำหนด `COMPANY_DB_URL` ด้วย และเมื่อตรวจสอบผ่าน ระบบจะ upsert ผู้ใช้ลง PostgreSQL ท้องถิ่นพร้อม `authSource: external_db`
 
-# 3. รัน Client Agent บน Windows (โหมด Console) — ใช้ Administrator PowerShell สำหรับอุโมงค์จริง
-cd Sobree/agent-windows
-go run .
+การมี seam นี้ทำให้สลับแหล่งไดเรกทอรีได้ด้วยการเปลี่ยนค่าคอนฟิก โดยไม่ต้องแก้ Route Handler หรือตรรกะการประสานงานกับ Headscale
 
-# 4. รัน Gateway Daemon (บน Windows ให้รันผ่านคอนเทนเนอร์)
-docker compose up -d vpn-gateway
-```
+---
+
+## 6. Environment Variables
+
+คัดลอก `.env.example` เป็น `.env` แล้วแทนค่า placeholder ทุกตัว API จะตรวจสอบและปฏิเสธการเริ่มทำงานทันทีหากค่าที่จำเป็นขาดหายหรือสั้นเกินไป
 
 ```bash
-# 1. รัน Database
-docker compose up -d postgres
-npm run db:generate
-npm run db:migrate
-
-# 2. รัน Fastify API
-npm run dev:api
-
-# 3. รัน Go Client Agent จาก Source บน Linux สำหรับงานพัฒนา/ทดสอบเท่านั้น (ต้องใช้ root หรือ CAP_NET_ADMIN และมี wg-quick; ไม่มี Linux installer สำหรับผู้ใช้จริง)
-cd Sobree/agent-windows
-sudo -E go run .
-
-# 4. รัน Gateway Daemon บน Linux แบบ Native (ต้องใช้ root หรือ NET_ADMIN พร้อม ip, wg และ nft)
-cd Sobree/vpn-daemon
-sudo -E go run .
+npm run env:init     # สร้าง .env พร้อมค่า Secret แบบสุ่ม (ข้ามแพลตฟอร์ม)
 ```
+
+ตัวแปรสำคัญสำหรับ v2:
+
+| ตัวแปร | คำอธิบาย |
+| :--- | :--- |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` / `POSTGRES_PORT` | การตั้งค่าฐานข้อมูล PostgreSQL |
+| `DATABASE_URL` | Connection string ของ Prisma |
+| `JWT_SECRET` / `REFRESH_SECRET` | Secret สำหรับ JWT (ต้องยาวอย่างน้อย 32 ตัวอักษร) |
+| `TOTP_ENCRYPTION_KEY` | กุญแจเข้ารหัส TOTP Secret (ต้องเป็น hex 64 ตัวอักษร) |
+| `HEADSCALE_URL` | URL ภายในที่ API ใช้คุยกับ Headscale (เช่น `http://127.0.0.1:8080`) |
+| `HEADSCALE_PUBLIC_URL` | URL สาธารณะของ Headscale ที่ฝังในคำสั่ง `tailscale up` |
+| `HEADSCALE_API_KEY` | API Key ฝั่งเซิร์ฟเวอร์สำหรับเรียก Headscale REST API v1 (ห้ามเปิดเผยให้ Client) |
+| `AUTH_DIRECTORY_MODE` | `local_prisma` หรือ `external_db` |
+| `COMPANY_DB_URL` | จำเป็นเมื่อใช้ `AUTH_DIRECTORY_MODE=external_db` |
+| `CORS_ORIGIN` | Origin ที่อนุญาต (ค่าเริ่มต้นใน dev คือ `http://localhost:3000`–`:3002`) |
+| `VITE_API_URL` | URL ของ API ที่ Portal ใช้ตอน runtime |
 
 ---
 
-## 📜 6. ตารางคำสั่งสคริปต์ที่ใช้งานบ่อย (Monorepo Scripts)
+## 7. npm Scripts Reference
 
 | คำสั่ง | การทำงาน |
 | :--- | :--- |
-| `npm install` | ติดตั้ง Dependencies ทุกแพ็กเกจใน Monorepo |
-| `npm run build` | คอมไพล์ `@mango/shared` ก่อน แล้วจึงคอมไพล์ทุก Workspace ที่มีสคริปต์ build |
-| `npm test` | รันชุดทดสอบ Vitest ในทุก Workspace |
-| `npm run env:init` | สร้าง/อัปเดต `.env` ที่ Root พร้อมค่า Secret และคู่กุญแจ WireGuard X25519 (`scripts/init-env.mjs`; ใช้ `-- --force` หรือ `-- --wg-only` ได้) |
-| `npm run dev:portal` | เริ่มรันเซิร์ฟเวอร์ Dev ของหน้าเว็บ (`@mango/portal`) บนพอร์ต `:3000` (Admin) |
-| `npm run dev:portal:admin` | เริ่ม Admin Portal บนพอร์ต `:3000` |
-| `npm run dev:portal:staff` | เริ่ม Staff Portal บนพอร์ต `:3001` |
-| `npm run dev:portal:customer` | เริ่ม Customer Portal บนพอร์ต `:3002` |
-| `npm run dev:portal:all` | เปิดทั้ง 3 พอร์ทัลพร้อมกัน (Admin `:3000`, Staff `:3001`, Customer `:3002`) ผ่าน `scripts/start-all-portals.mjs` |
-| `npm run dev:demo` | เปิด `mock-agent.js` พร้อมทั้ง 3 พอร์ทัล (Admin `:3000`, Staff `:3001`, Customer `:3002`) ใน Terminal เดียว |
-| `npm run dev:api` | เริ่มรันเซิร์ฟเวอร์ API (`@mango/api` พร้อม mount `@mango/rain-admin`) |
-| `npm run mock:agent` | รันตัวจำลอง Client Agent บน `http://127.0.0.1:47821` (ใน dev จะแยก device fingerprint ตามพอร์ตของ Origin) |
-| `npm run mock:daemon` | รันตัวจำลอง VPN Gateway Daemon (`scripts/mock-daemon.js`) บน `http://127.0.0.1:50051` สำหรับการพัฒนาเท่านั้น จะพิมพ์ `[DEV MOCK DAEMON – no wg/nftables enforcement]` และไม่ได้ตั้งค่า WireGuard หรือ `nftables` จริง |
-| `npm run db:start` | เริ่ม PostgreSQL 16 แบบฝังตัวบน `127.0.0.1:15432` (`scripts/dev-db.mjs`) โดยไม่ใช้ Docker เก็บข้อมูลที่ `.local/postgres` และสร้าง `POSTGRES_DB` กับ `mangovpn_v2_test` ให้อัตโนมัติ กด Ctrl+C เพื่อหยุด |
-| `npm run db:reset-local` | ลบ `.local/postgres` (รันหลังจาก `npm run db:start` หยุดทำงานแล้วเท่านั้น) |
-| `npm run db:generate` | อัปเดต Prisma Client จากไฟล์ `schema.prisma` |
-| `npm run db:migrate` | รัน Migration โครงสร้างฐานข้อมูล |
-| `npm run db:seed` | ใส่ข้อมูลตั้งต้น Role และ Admin ลงฐานข้อมูล |
-| `npm run db:seed:test-targets` | รัน `Rain/admin/src/seed-test-targets.ts` เพื่อ Upsert นโยบาย Track B จำนวน 12 รายการสำหรับ ADMIN, STAFF และ CUSTOMER (เลือกใช้) ต้องรัน `npm run db:seed` ก่อน และคำสั่งนี้ไม่สร้างผู้ใช้ |
-| `npm run docker:test-targets:up` | เริ่มชุดทดสอบ Track B แบบเลือกใช้ (`docker-compose.test-targets.yml` ซ้อนบน `docker-compose.yml`): `postgres`, `vpn-gateway`, เป้าหมายเว็บ 3 เครื่อง, `target-routes` และ Role Harness บน localhost ที่ `http://localhost:3090` |
-| `npm run docker:test-targets:down` | หยุดและลบชุดทดสอบ Track B โดยใช้ Compose ทั้งสองไฟล์ (Named Volume ยังคงอยู่) |
-| `npm run check:env` | ตรวจสอบความพร้อมของเครื่องมือในเครื่อง (`scripts/check-environment.mjs`, ใช้ได้ทั้ง Linux, macOS และ Windows; ค่าเริ่มต้น `--role All`) |
-| `npm run check:env -- --role Rain` | ตรวจความพร้อมแบบ Rain ที่ไม่ใช้ Docker โดยกำหนดให้ Docker, Docker Compose และ Go เป็น `OPTIONAL` |
-| `npm run check:env -- --role Sobree` | ตรวจความพร้อมแบบ Sobree เต็มรูปแบบ (จะ exit `1` หากขาด Docker, Docker Compose หรือ Go) |
-| `npm run docker:up` / `docker:down` / `docker:logs` | เริ่ม, หยุด หรือดู Log ของ Docker Compose ทั้งระบบ |
-| `node scripts/check-guardrails.mjs` | รันตัวสแกนความปลอดภัย ตรวจจับ Secret และ Mock หลอก |
+| `npm install` | ติดตั้งทุก workspace (ใช้ npm เท่านั้น) |
+| `npm run build` | Build `@mango/shared` ก่อน แล้ว build ทุก workspace ที่มีสคริปต์ `build` |
+| `npm test` | รันชุดทดสอบในทุก workspace |
+| `npm run env:init` | สร้าง/อัปเดต `.env` พร้อมค่า Secret แบบสุ่ม |
+| `npm run dev:api` | เริ่ม Fastify API (โหมด watch) บน `:4000` |
+| `npm run dev:portal` | เริ่ม Vite dev server ของ Portal (Admin UI บน `:3000`) |
+| `npm run dev:portal:admin` / `:staff` / `:customer` | เริ่ม Portal ตามบทบาทบน `:3000` / `:3001` / `:3002` |
+| `npm run dev:portal:all` | เปิดทั้งสาม Portal พร้อมกัน (Admin, Staff, Customer) |
+| `npm run dev:demo` | เปิดทั้งสาม Portal พร้อมกัน (สำหรับสาธิต โดยยังต้องรัน DB, Headscale และ API แยกเทอร์มินัล) |
+| `npm run db:start` | เริ่ม PostgreSQL 16 แบบฝังตัวบน `127.0.0.1:15432` โดยไม่ต้องใช้ Docker |
+| `npm run db:reset-local` | ลบข้อมูล PostgreSQL แบบฝังตัวใน `.local/postgres` |
+| `npm run db:generate` | สร้าง `@prisma/client` จาก schema |
+| `npm run db:migrate` | รัน `prisma migrate dev` |
+| `npm run db:seed` | รัน seeder เพื่อสร้าง Role และผู้ใช้แอดมินคนแรก |
+| `npm run docker:up` / `docker:down` / `docker:logs` | เริ่ม/หยุด/ดู log ของสแต็ก Docker Compose |
+| `npm run docker:test-targets:up` / `:down` | เริ่ม/หยุดสแต็กทดสอบการบังคับใช้ Role (`docker-compose.test-targets.yml`) |
+| `npm run check:env` | ตรวจความพร้อมของเครื่องมือทั้ง Linux, macOS และ Windows |
 
-ภายใต้ `--role All` หากขาดเครื่องมือฝั่ง Sobree จะแสดงเพียง `[PARTIAL]` และยัง exit `0` เพื่อให้เครื่องที่พัฒนาเฉพาะ Rain และ CI ผ่านได้ เติม `--strict` หากต้องการให้กรณีนี้ถือว่าล้มเหลวด้วย บน Windows สามารถใช้ `scripts/check-environment.ps1 -Role Rain` ซึ่งเรียกตัวตรวจเดียวกัน ดูตัวเลือกทั้งหมดได้ที่ `npm run check:env -- --help`
+> หมายเหตุ: ตัวสแกน guardrail เรียกด้วย `node scripts/check-guardrails.mjs` (ไม่ใช่ npm script)
 
 ---
 
-## 🛡️ 7. การตรวจสอบความปลอดภัยและการรวมโค้ด (CI & Guardrails)
+## 8. เริ่มต้นอย่างรวดเร็วด้วย Docker Compose
 
-ระบบมี GitHub Actions Workflow ([`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)) คอยตรวจเช็กทุกครั้งที่มีการเปิด PR หรือ Push โค้ด:
-1. **Security Guardrail Scanner (`scripts/check-guardrails.mjs`)**: สแกนห้ามมี Secret ฮาร์ดโค้ด, ห้ามมี Mock หลอกใน Production และห้ามเปิด CORS Wildcard บน Agent
-2. **Type Checking & Build**: รัน `npm run build` ต้องผ่าน 100% ไม่มี Error
-3. **Automated Unit Tests**: รันชุดทดสอบทั้งฝั่ง TypeScript (Vitest) และฝั่ง Go (`go vet`, `go test`)
-4. **Codeowners Review**: ไฟล์ในส่วนความปลอดภัยสำคัญ (เช่น Auth, Schema, Linux Daemon, Go Agent) จะถูกส่งให้ `@SobreeH` ช่วยรีวิวก่อน Merge เสมอ
+สแต็กหลักใน [`docker-compose.yml`](../../docker-compose.yml) ประกอบด้วยบริการ `postgres`, `headscale` (และ `derper` แบบเลือกใช้ผ่านโปรไฟล์), `api` และ `portal`
 
-นอกจากนี้ Workflow [`.github/workflows/build-agent-packages.yml`](../../.github/workflows/build-agent-packages.yml) จะ Build แพ็กเกจ Agent สำหรับ Windows (`.exe`) พร้อมไฟล์ `SHA256SUMS.txt` ผ่าน `scripts/package-agent.sh` โดยทำงานเมื่อ Push Tag รูปแบบ `agent-v*` หรือ `v*` (และเมื่อสั่ง `workflow_dispatch` ด้วยตนเอง) แล้วแนบไฟล์ที่ Build ได้เป็น Release Asset
+```bash
+# 1. สร้างไฟล์ .env พร้อมค่า Secret และตั้งค่า HEADSCALE_API_KEY
+npm run env:init
 
-อิมเมจของ API จะรัน `npx prisma migrate deploy --schema=Sobree/api/prisma/schema.prisma` โดยอัตโนมัติก่อนสตาร์ทเซิร์ฟเวอร์ ทุกครั้งที่คอนเทนเนอร์เริ่มทำงาน จึงไม่ต้องรัน Migration ด้วยมือบนเครื่อง Deploy
+# 2. เริ่มสแต็กทั้งหมด
+docker compose up -d
+
+# 3. สร้าง Role และผู้ใช้แอดมินคนแรก
+export SEED_ADMIN_USERNAME="admin"
+export SEED_ADMIN_PASSWORD="<อย่างน้อย 12 ตัวอักษร>"
+npm run db:seed
+
+# 4. เปิดพอร์ทัลที่ http://localhost:3000 และเข้าสู่ระบบด้วยบัญชีแอดมิน
+```
+
+- คอนเทนเนอร์ `mango-api` จะรัน `prisma migrate deploy` อัตโนมัติก่อนเริ่ม API
+- Headscale เปิดให้ใช้งานที่ `http://localhost:8080` และ API ที่ `http://localhost:4000`
+- หากต้องการทดสอบการบังคับใช้สิทธิ์ตาม Role ให้เพิ่ม overlay: `npm run docker:test-targets:up` ซึ่งจะเพิ่ม Subnet Router (Node ที่ติด `tag:router`) และเป้าหมายทดสอบสามโซนสำหรับ `ADMIN`, `STAFF` และ `CUSTOMER`
+
+### การพัฒนาแบบไม่ใช้ Docker (Rain)
+
+Rain พัฒนาพอร์ทัลและ Admin CRUD ได้โดยใช้เพียง Node.js และ Git:
+
+```bash
+npm run env:init        # สร้าง .env
+npm run db:start        # PostgreSQL 16 แบบฝังตัว (127.0.0.1:15432)
+npm run db:generate
+npm run db:migrate
+npm run db:seed         # ต้องมี SEED_ADMIN_USERNAME / SEED_ADMIN_PASSWORD
+docker compose up -d headscale   # เซิร์ฟเวอร์ประสานงาน Headscale (:8080)
+npm run dev:api         # API (:4000)
+npm run dev:portal:all  # พอร์ทัลทั้งสามบทบาท
+```
+
+---
+
+## 9. การติดตั้งบน Cloud VM
+
+โฟลเดอร์ [`deploy/cloud-vm/`](../../deploy/cloud-vm) มี [`docker-compose.cloud.yml`](../../deploy/cloud-vm/docker-compose.cloud.yml) และ [`Caddyfile`](../../deploy/cloud-vm/Caddyfile) สำหรับติดตั้งสแต็กทั้งชุดบน Cloud VM เครื่องเดียว โดย Caddy จัดการ HTTPS อัตโนมัติ (เช่น บน AWS EC2 Ubuntu 24.04) ให้ตั้งค่าโดเมนและ Secret ใน `.env.cloud` แล้วรัน:
+
+```bash
+docker compose -f deploy/cloud-vm/docker-compose.cloud.yml --env-file deploy/cloud-vm/.env.cloud up -d --build
+```
+
+---
+
+## 10. การจัดเก็บสถาปัตยกรรม v1 (Archived)
+
+สถาปัตยกรรม **MANGO VPN v1** เดิม (custom Go gateway daemon, custom endpoint agent และการจัดการไฟล์ `.conf` แบบแมนนวล) ถูก **เลิกใช้แล้ว** และแทนที่ด้วย Headscale Control Plane + แอป Tailscale อย่างเป็นทางการตาม [ADR 0002](../adr/0002-headscale-control-plane.md)
+
+ไฟล์และเอกสารของ v1 ถูกเก็บไว้เพื่ออ้างอิงเชิงประวัติศาสตร์ที่ [`archive/v1-gns3/`](../../archive/v1-gns3) (รวมถึงห้องแล็บ GNS3 เดิม) **ห้ามนำไฟล์เหล่านี้ไปใช้ติดตั้ง MANGO VPN v2** ให้ใช้ `docker-compose.yml`, `docker-compose.test-targets.yml` หรือ `deploy/cloud-vm/` แทน

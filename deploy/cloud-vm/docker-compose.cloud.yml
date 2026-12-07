@@ -16,31 +16,35 @@ services:
     networks:
       - mango-net
 
-  vpn-gateway:
-    build:
-      context: ../..
-      dockerfile: Sobree/vpn-daemon/Dockerfile
+  headscale:
+    image: headscale/headscale:0.25
     restart: unless-stopped
-    cap_add:
-      - NET_ADMIN
-    sysctls:
-      net.ipv4.ip_forward: "1"
-      net.ipv4.conf.all.src_valid_mark: "1"
-    environment:
-      DAEMON_LISTEN_ADDR: 0.0.0.0:50051
-      DAEMON_SHARED_SECRET: ${DAEMON_SHARED_SECRET:?Set DAEMON_SHARED_SECRET in .env.cloud}
-      WG_INTERFACE: ${WG_INTERFACE:-wg0}
-      WG_LISTEN_PORT: ${WG_LISTEN_PORT:-51820}
-      WG_GATEWAY_CIDR: ${WG_GATEWAY_CIDR:-10.13.13.1/24}
-      WG_PRIVATE_KEY: ${WG_PRIVATE_KEY:?Set WG_PRIVATE_KEY in .env.cloud}
-    ports:
-      - "${WG_LISTEN_PORT:-51820}:51820/udp"
+    command: serve
+    volumes:
+      - ../headscale/config.yaml:/etc/headscale/config.yaml:ro
+      - headscale_data:/var/lib/headscale
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:50051/health >/dev/null || exit 1"]
+      test: ["CMD", "headscale", "health"]
       interval: 10s
-      timeout: 3s
+      timeout: 5s
       start_period: 5s
-      retries: 3
+      retries: 5
+    networks:
+      - mango-net
+
+  derper:
+    image: ${DERPER_IMAGE:-ghcr.io/yangchuansheng/ip_derper:latest}
+    profiles:
+      - derper
+    restart: unless-stopped
+    environment:
+      DERP_CERT_MODE: ${DERP_CERT_MODE:-manual}
+      DERP_ADDR: ${DERP_ADDR:-:443}
+      DERP_STUN: ${DERP_STUN:-true}
+      DERP_VERIFY_CLIENTS: ${DERP_VERIFY_CLIENTS:-false}
+    ports:
+      - "${DERPER_HTTPS_PORT:-8443}:443"
+      - "${DERPER_STUN_PORT:-3478}:3478/udp"
     networks:
       - mango-net
 
@@ -56,21 +60,15 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env.cloud}
       REFRESH_SECRET: ${REFRESH_SECRET:?Set REFRESH_SECRET in .env.cloud}
       TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:?Set TOTP_ENCRYPTION_KEY in .env.cloud}
-      DAEMON_SHARED_SECRET: ${DAEMON_SHARED_SECRET:?Set DAEMON_SHARED_SECRET in .env.cloud}
-      VPN_DAEMON_URL: http://vpn-gateway:50051
-      WG_SERVER_PUBLIC_KEY: ${WG_SERVER_PUBLIC_KEY:?Set WG_SERVER_PUBLIC_KEY in .env.cloud}
-      WG_SERVER_ENDPOINT: ${WG_SERVER_ENDPOINT:?Set WG_SERVER_ENDPOINT to <PUBLIC_IP_OR_DNS>:51820}
-      WG_DNS: ${WG_DNS:-1.1.1.1}
-      SEED_AGENT_VERSION: ${SEED_AGENT_VERSION:-}
-      SEED_AGENT_PLATFORM: ${SEED_AGENT_PLATFORM:-}
-      SEED_AGENT_DOWNLOAD_URL: ${SEED_AGENT_DOWNLOAD_URL:-}
-      SEED_AGENT_SHA256: ${SEED_AGENT_SHA256:-}
-      SEED_AGENT_REQUIRED: ${SEED_AGENT_REQUIRED:-}
+      HEADSCALE_URL: http://headscale:8080
+      HEADSCALE_PUBLIC_URL: https://${HEADSCALE_DOMAIN:?Set HEADSCALE_DOMAIN in .env.cloud}
+      HEADSCALE_API_KEY: ${HEADSCALE_API_KEY:?Set HEADSCALE_API_KEY in .env.cloud}
+      AUTH_DIRECTORY_MODE: ${AUTH_DIRECTORY_MODE:-local_prisma}
       CORS_ORIGIN: ${CORS_ORIGIN:?Set CORS_ORIGIN to https://<MANGO_DOMAIN>}
     depends_on:
       postgres:
         condition: service_healthy
-      vpn-gateway:
+      headscale:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/health >/dev/null || exit 1"]
@@ -85,10 +83,11 @@ services:
     build:
       context: ../..
       dockerfile: Rain/portal/Dockerfile
+      args:
+        VITE_API_URL: https://${MANGO_DOMAIN:?Set MANGO_DOMAIN in .env.cloud}
     restart: unless-stopped
     environment:
-      VITE_API_URL: ${VITE_API_URL:?Set VITE_API_URL in .env.cloud}
-      VITE_AGENT_URL: ${VITE_AGENT_URL:-http://127.0.0.1:47821}
+      VITE_API_URL: https://${MANGO_DOMAIN:?Set MANGO_DOMAIN in .env.cloud}
     depends_on:
       api:
         condition: service_healthy
@@ -100,6 +99,7 @@ services:
     restart: unless-stopped
     environment:
       MANGO_DOMAIN: ${MANGO_DOMAIN:?Set MANGO_DOMAIN in .env.cloud}
+      HEADSCALE_DOMAIN: ${HEADSCALE_DOMAIN:?Set HEADSCALE_DOMAIN in .env.cloud}
     ports:
       - "80:80"
       - "443:443"
@@ -108,7 +108,6 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
-      - ./downloads:/srv/downloads:ro
     depends_on:
       - api
       - portal
@@ -117,6 +116,7 @@ services:
 
 volumes:
   postgres_data:
+  headscale_data:
   caddy_data:
   caddy_config:
 

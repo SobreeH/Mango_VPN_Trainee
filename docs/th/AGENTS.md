@@ -2,6 +2,8 @@
 
 > **เอกสารบังคับอ่านสำหรับ AI Coding Assistant ทุกตัว (Antigravity, Cursor, Claude Code, Copilot, OpenCode ฯลฯ)**  
 > เอกสารฉบับนี้เป็น **คู่มือการกำกับดูแลมาตรฐานหลัก (Authoritative Governance Guide)** สำหรับ AI ที่เข้ามาช่วยงาน **Rain** และ **Sobree** ในคลังโค้ดแบบ Monorepo ของ MANGO VPN เอกสารนี้ใช้แทนที่กฎเดิมในอดีต (ที่เคยห้ามแตะต้องโฟลเดอร์ของอีกฝ่ายอย่างเด็ดขาด)
+>
+> เอกสารฉบับนี้เป็นคู่ภาษาไทยของ [`AGENTS.md`](../../AGENTS.md) ที่รากโปรเจกต์ หากฉบับอังกฤษกับฉบับไทยไม่ตรงกัน ให้ยึด [`AGENTS.md`](../../AGENTS.md) ที่รากโปรเจกต์เป็นหลัก
 
 ---
 
@@ -9,7 +11,7 @@
 
 ในช่วงแรก MANGO VPN เริ่มต้นด้วยการกั้นกำแพงโฟลเดอร์อย่างเข้มงวดระหว่าง (`Rain/` กับ `Sobree/`) เพื่อหลีกเลี่ยงข้อขัดแย้งของโค้ดใน Git (Merge Conflicts) อย่างไรก็ตาม การแยกขาดจากกันอย่างเข้มงวดทำให้ AI ผู้ช่วยพยายามแก้ปัญหาช่องว่างระหว่างรอยต่อด้วยวิธีที่ไม่ถูกต้อง เช่น:
 - สร้าง **Toast แจ้งเตือนความสำเร็จปลอมๆ บนหน้าเว็บ (Fake Client-side Success Toasts)** และเขียน **ข้อมูลจำลองหลอกใน Production (`MOCK_*`)** เมื่อ Route ของ Backend หรือ Auth Hook ยังไม่ได้ต่อสายข้ามโฟลเดอร์
-- ทิ้งโค้ดที่เป็นเพียง **Stub แสดง Log (`log.Printf`, `TODO`)** แทนที่จะเชื่อมต่อ `Sobree/api` เข้ากับ `Sobree/vpn-daemon` จริงๆ หรือติดตั้ง Auth Middleware ให้กับ `Rain/admin`
+- ทิ้งโค้ดที่เป็นเพียง **Stub แสดง Log (`log.Printf`, `TODO`)** แทนที่จะเชื่อมต่อ `Sobree/api` เข้ากับ Headscale Control Plane จริงๆ หรือติดตั้ง Auth Middleware ให้กับ `Rain/admin`
 - สร้าง DTO ซ้ำซ้อน แทนที่จะอัปเดตไฟล์กลางที่ [`packages/shared/src/contracts.ts`](../../packages/shared/src/contracts.ts)
 
 ### สิ่งที่เปลี่ยนแปลงไป:
@@ -21,31 +23,28 @@
 
 ## 2. ขอบเขตโปรเจกต์ที่แท้จริงและสถาปัตยกรรมระบบ (Single Source of Truth)
 
-MANGO VPN คือระบบ **WireGuard-first, Zero-Trust Role-Based Remote Access & Policy Management System** ที่รองรับผู้ให้บริการ VPN แบบเสียบปลั๊กได้ (pluggable) ได้แก่ `WIREGUARD`, `FORTINET` และ `CISCO` (ระบบจัดการสิทธิ์และนโยบายการเข้าถึงระยะไกลตามบทบาทบนแนวคิด Zero-Trust โดยเน้น WireGuard เป็นหลัก)
+MANGO VPN v2 คือระบบ **Zero-Trust Role-Based Remote Access & Policy Management System** ที่ทำงานบน **Headscale** ร่วมกับแอป **Tailscale** อย่างเป็นทางการ (ดู [ADR 0002](../../docs/adr/0002-headscale-control-plane.md))
 
 ### แผนผังองค์ประกอบและสถาปัตยกรรมหลัก
 
 | แพ็กเกจ / พาธ | ผู้รับผิดชอบหลัก | เทคโนโลยีที่ใช้ | ขอบเขตความรับผิดชอบ |
 | :--- | :--- | :--- | :--- |
 | [`packages/shared/`](../../packages/shared) (`@mango/shared`) | ร่วมกัน (ทั้งสองฝ่าย) | TypeScript | แหล่งอ้างอิงความจริงแห่งเดียว (Single Source of Truth) สำหรับ API Contracts, DTOs และ Enums ทั้งหมด ([`contracts.ts`](../../packages/shared/src/contracts.ts)) |
-| [`Sobree/api/`](../../Sobree/api) (`@mango/api`) | Sobree ⚡ | Node.js, Fastify, Prisma, PostgreSQL 16 | Control Plane API (พอร์ต `:4000`), Prisma/PostgreSQL schema, ระบบ Auth ด้วยรหัสผ่าน + TOTP MFA, หมุนเวียน JWT Session, ตั๋วเชื่อมต่อแบบใช้ครั้งเดียว (Connect Ticket), VPN IPAM แจก IP (`10.13.13.0/24`), นำ `@mango/rain-admin` มา Mount ไว้ใต้ `/api` |
-| [`Rain/admin/`](../../Rain/admin) (`@mango/rain-admin`) | Rain 🌧️ | TypeScript, Fastify plugin, Prisma | Endpoints จัดการ CRUD ฝั่งแอดมิน (`/api/users`, `/api/devices`, `/api/sessions`, `/api/policies`, `/api/audit-logs`, `/api/agent-versions`) และตัว Seeder ข้อมูลลงฐานข้อมูล ([`seed.ts`](../../Rain/admin/src/seed.ts)) |
-| [`Rain/portal/`](../../Rain/portal) (`@mango/portal`) | Rain 🌧️ | React 18, Vite, Tailwind CSS, TanStack Query, Zod | หน้าเว็บ Dark-mode Web Portal (พอร์ต `:3000` / `:3001` / `:3002` ผ่าน `npm run dev:portal:all`): หน้า Login พร้อม MFA, แดชบอร์ดตามบทบาทผู้ใช้ (`ADMIN`, `STAFF`, `CUSTOMER`), UI สั่งต่อ VPN, คอนโซลจัดการสำหรับแอดมิน และแท็บสถิติแบบเรียลไทม์ของแอดมิน (**ภาพรวม & สถิติ**) |
-| [`Sobree/agent-windows/`](../../Sobree/agent-windows) | Sobree ⚡ | Go (`golang.org/x/sys/windows/svc`, คอนโซลบน Linux) | Agent ข้ามแพลตฟอร์ม: มีทะเบียน `TunnelRunner` แบบเสียบปลั๊กได้สำหรับ `WIREGUARD` (`wireguard.exe` / `wg-quick`), `FORTINET` และ `CISCO` (`openconnect`); รันเป็น Windows Service บน Windows หรือ console บน Linux; ดักฟังที่ `127.0.0.1:47821` รองรับ Chromium Private Network Access (PNA) |
-| [`Sobree/vpn-daemon/`](../../Sobree/vpn-daemon) | Sobree ⚡ | Go (Linux daemon) | HTTP API ที่ยืนยันตัวตนด้วย Bearer สำหรับบังคับใช้หลายผู้ให้บริการบนพอร์ต `:50051` กระจายงานไปยัง Gateway ผ่าน map `ProviderDriver`; สำหรับ WireGuard ใช้ `wg set` และคุมนโยบายสิทธิ์เครือข่ายด้วย `nftables` ตาม Role |
-| [`scripts/mock-agent.js`](../../scripts/mock-agent.js) | ร่วมกัน (เครื่องมือ Dev) | Node.js | สคริปต์จำลอง Agent บน Loopback (`127.0.0.1:47821`) เลียนแบบ `Sobree/agent-windows` เพื่อให้ทดสอบ Frontend ได้โดยไม่ต้องรัน Windows Service หรือมีเคอร์เนล WireGuard จริง; อนุญาต `localhost:3000-3002` สำหรับ `npm run dev:portal:all` |
-| [`scripts/mock-daemon.js`](../../scripts/mock-daemon.js) | ร่วมกัน (เครื่องมือ Dev) | Node.js | สคริปต์จำลอง Daemon สำหรับ Dev แบบ Loopback (`127.0.0.1:50051`) เลียนแบบ `Sobree/vpn-daemon` โดยไม่บังคับใช้ WireGuard / nftables |
+| [`Sobree/api/`](../../Sobree/api) (`@mango/api`) | Sobree ⚡ | Node.js, Fastify, Prisma, PostgreSQL 16 | Auth/BFF Control Plane API (`:4000`), Prisma/PostgreSQL schema, `UserDirectoryAdapter` แบบเสียบเปลี่ยนได้ (`local_prisma` / `external_db`), TOTP MFA, JWT Session แบบหมุนเวียน, HTTP Client คุยกับ Headscale REST API v1 (จับคู่ผู้ใช้ 1:1, ออก Pre-Auth Key พร้อม Role Tag, จัดการ Nodes, Subnet Routes และ HuJSON ACL Policy) และ Mount `@mango/rain-admin` ไว้ใต้ `/api` |
+| [`deploy/headscale/`](../../deploy/headscale) | Sobree ⚡ | Headscale (`sqlite`, `policy.mode: database`) | เซิร์ฟเวอร์ประสานงาน Tailscale แบบโฮสต์เอง (`:8080`) จัดการ WireGuard mesh Nodes, Pre-Auth Keys, Subnet Routers และ HuJSON ACL Policy ที่เก็บในฐานข้อมูล (ดู [`config.yaml`](../../deploy/headscale/config.yaml) และ [`default-policy.hujson`](../../deploy/headscale/default-policy.hujson)) |
+| [`Rain/admin/`](../../Rain/admin) (`@mango/rain-admin`) | Rain 🌧️ | TypeScript, Fastify plugin, Prisma | Endpoints จัดการ CRUD และธรรมาภิบาลฝั่งแอดมิน (Users, Nodes, Pre-Auth Keys, ACL Policies, Audit Logs, Analytics) และตัว Seeder ข้อมูลลงฐานข้อมูล ([`seed.ts`](../../Rain/admin/src/seed.ts)) |
+| [`Rain/portal/`](../../Rain/portal) (`@mango/portal`) | Rain 🌧️ | React 18, Vite, Tailwind CSS, TanStack Query, Zod | หน้าเว็บ Dark-mode Web Portal (`:3000` / `:3001` / `:3002` ผ่าน `npm run dev:portal:all`): หน้า Login พร้อม MFA, แดชบอร์ดตามบทบาทผู้ใช้ (`ADMIN`, `STAFF`, `CUSTOMER`), หน้า **Connect with Tailscale**, จัดการ Nodes & Pre-Auth Keys, ตัวแก้ไข HuJSON ACL Policy, จัดการผู้ใช้, Audit Logs และ Analytics แบบเรียลไทม์ |
 
 ### ขอบเขตสิ่งที่อยู่ในระบบ (In-Scope) เทียบกับ นอกระบบ (Out-of-Scope)
 - **อยู่ในขอบเขต (IN-SCOPE)**:
-  - วงจรการเชื่อมต่อเวอร์ชัน 2: ล็อกอินด้วยรหัสผ่าน -> ลงทะเบียน/ยืนยันรหัส TOTP MFA -> เซสชัน JWT แบบหมุนเวียน Access + Refresh -> รับตั๋วเชื่อมต่อแบบใช้ครั้งเดียว (Connect Ticket) -> ส่งต่อตั๋วให้ Agent ทาง Loopback (`127.0.0.1:47821`, พร้อม Origin allowlist + PNA) -> เปิดใช้งานอุโมงค์ตามผู้ให้บริการผ่าน `TunnelRunner` (`WIREGUARD`, `FORTINET` หรือ `CISCO`) พร้อมบังคับใช้นโยบายผ่าน `VpnGateway` / `ProviderDriver` -> แอดมินสามารถจัดการ CRUD และสั่งเพิกถอนสิทธิ์ได้ทันที (Real-time Revocation) *ไม่มีการส่งรหัส OTP ทาง SMS หรือพิมพ์ออกมาทาง stdout*
-  - การควบคุมการเข้าถึงตามบทบาท (Role-Based Access Control: `ADMIN`, `STAFF`, `CUSTOMER`) บังคับใช้ทั้งระดับ API/Daemon และสะท้อนบนหน้าเว็บอย่างถูกต้อง
-  - การจัดการสำหรับแอดมิน: จัดการ Users, Devices (รวมถึงการเพิกถอน Revoke), Zero-Trust Policies (`ALLOW`/`DENY`), เซสชันที่เปิดใช้งานอยู่/ประวัติการเชื่อมต่อ (รวมถึงการสั่งเตะ Disconnect), Audit Logs และ Agent Versions
-  - การปรับปรุงคุณภาพและความปลอดภัยที่ถูกบันทึกไว้ใน GitHub Issues
+  - วงจรการเชื่อมต่อเวอร์ชัน 2: ล็อกอินด้วยรหัสผ่าน (ผ่าน `UserDirectoryAdapter`) -> ลงทะเบียน/ยืนยันรหัส TOTP MFA -> เซสชัน JWT แบบหมุนเวียน Access + Refresh -> ซิงก์ผู้ใช้ 1:1 กับ Headscale -> ออก Pre-Auth Key อายุสั้นที่ผูก Role Tag (`tag:admin`, `tag:staff`, `tag:customer`) -> ให้แอป **Tailscale** อย่างเป็นทางการลงทะเบียน (`tailscale up --login-server ... --authkey ...`) -> บังคับใช้ HuJSON ACL Policy ที่เก็บในฐานข้อมูล Headscale -> แอดมินสามารถเพิกถอน Node/Key และบันทึก Audit Log ได้ทันที *ไม่มีการส่งรหัส OTP ทาง SMS หรือพิมพ์ออกมาทาง stdout*
+  - การควบคุมการเข้าถึงตามบทบาท (Role-Based Access Control: `ADMIN`, `STAFF`, `CUSTOMER`) บังคับใช้ใน API และแมปกับ Headscale Role Tags (`tag:admin`, `tag:staff`, `tag:customer`) พร้อมสะท้อนบนหน้าเว็บอย่างถูกต้อง
+  - การจัดการสำหรับแอดมิน: จัดการ Users, Nodes (รวมถึงการตั้งวันหมดอายุ/ลบ และการอนุมัติ Subnet Router), Pre-Auth Keys, HuJSON ACL Policies, Audit Logs และ Analytics
+  - การปรับปรุงคุณภาพและความปลอดภัยที่ถูกบันทึกไว้ใน GitHub Issues (ดู [Agent skills](#เครื่องมือและทักษะของ-ai-agent-skills))
 - **อยู่นอกขอบเขต (ห้ามคิดค้นขึ้นมาเองโดยไม่ได้รับความเห็นชอบจากผู้พัฒนา)**:
-  - ระบบชำระเงิน, บิลลิ่ง, ระบบสมัครสมาชิก หรือหน้าสมัครสมาชิกสาธารณะ (ระบบนี้เป็นระบบ Zero-Trust ภายในองค์กรที่แอดมินเป็นผู้สร้างผู้ใช้งาน)
-  - ระบบ Mesh Routing ข้ามภูมิภาค หรือการคิดค้นโปรโตคอลการเข้ารหัสเอง นอกเหนือจากผู้ให้บริการที่รองรับและ Control Plane ที่ใช้ JWT
-  - การให้ดาวน์โหลดไฟล์คอนฟิก `.conf` ลงเครื่อง (หัวใจหลักของ MANGO VPN คือการเลิกใช้ไฟล์ `.conf` แบบแมนนวล โดยใช้ Windows Agent ในเครื่องแทน)
+  - ระบบชำระเงิน, บิลลิ่ง, ระบบสมัครสมาชิก หรือหน้าสมัครสมาชิกสาธารณะ (ระบบนี้เป็นระบบ Zero-Trust ภายในองค์กรที่แอดมินเป็นผู้สร้างผู้ใช้งาน หรือยืนยันตัวตนกับไดเรกทอรีของบริษัท)
+  - Custom Go endpoint agents (`Sobree/agent-windows`), custom Go gateway daemons (`Sobree/vpn-daemon`), vendor drivers `FORTINET`/`CISCO` หรือ mock agent/daemon simulators ในเครื่อง (retired in ADR 0002 — เลิกใช้แล้วตาม ADR 0002)
+  - การให้ดาวน์โหลดไฟล์คอนฟิก `.conf` ลงเครื่อง (แอป **Tailscale** อย่างเป็นทางการลงทะเบียนด้วย Pre-Auth Key อายุสั้นแทน)
   - หน้า UI ที่ไม่ได้ร้องขอ, การเพิ่มฐานข้อมูลอื่น หรือการเปลี่ยนไลบรารีจัดการ State นอกเหนือจากที่มีอยู่
 
 ---
@@ -54,7 +53,7 @@ MANGO VPN คือระบบ **WireGuard-first, Zero-Trust Role-Based Remote 
 
 ### A. ความเป็นเจ้าของหลัก เทียบกับ การแก้ไขข้ามโฟลเดอร์
 - **Rain (`Rain/`)** รับผิดชอบหลักในส่วน Frontend UI (`Rain/portal`) และ Admin CRUD (`Rain/admin`)
-- **Sobree (`Sobree/`)** รับผิดชอบหลักในส่วน Control Plane API (`Sobree/api`), Prisma Schema, Go Windows Agent (`Sobree/agent-windows`) และ Go Linux Daemon (`Sobree/vpn-daemon`)
+- **Sobree (`Sobree/`)** รับผิดชอบหลักในส่วน Control Plane API (`Sobree/api`), Prisma Schema, `UserDirectoryAdapter` และ Headscale Control Plane (`deploy/headscale/`)
 - **การอนุญาตแก้ไขข้ามโฟลเดอร์ (เปิดใช้งานแล้ว)**:
   - **AI ของนักพัฒนาฝ่ายใดฝ่ายหนึ่งสามารถแก้ไขไฟล์ใน `packages/shared/`, `Rain/` หรือ `Sobree/` ได้** เมื่อกำลังพัฒนางานหรือแก้ไขบักที่จำเป็นต้องเชื่อมต่อระบบเข้าด้วยกัน
   - *ตัวอย่างที่ 1*: หาก Rain กำลังแก้ไขระบบยืนยันตัวตนใน Route ของ Admin, AI ของ Rain สามารถ Import/นำ Auth Middleware จาก `Sobree/api` มาใช้ต่อ หรือแก้ไข `Sobree/api/src/app.ts` และ `Rain/admin/src/index.ts` ไปพร้อมกันได้
@@ -70,16 +69,16 @@ MANGO VPN คือระบบ **WireGuard-first, Zero-Trust Role-Based Remote 
 ### C. ขอบเขตจุดเปราะบางที่ต้องได้รับการปกป้อง (Protected Critical Boundaries)
 พาธโฟลเดอร์ต่อไปนี้มี **ความสำคัญยิ่งยวดด้านความปลอดภัย** และต้องได้รับการยืนยันจากมนุษย์รวมถึงการรีวิว PR จาก `@SobreeH` (บังคับผ่าน `.github/CODEOWNERS` และ `scripts/check-guardrails.mjs`):
 - `Sobree/api/src/modules/auth/` และ `Sobree/api/src/middleware/` (ส่วนจัดการ JWT, TOTP MFA, RBAC Guards, การจำกัดความถี่ Rate-limiting)
-- `Sobree/api/prisma/schema.prisma` (โครงสร้างฐานข้อมูลและข้อกำหนด IPAM)
-- `Sobree/agent-windows/` (Loopback PNA/Origin allowlist, Pairing Token, การสุ่มกุญแจ Curve25519, การสั่งเปิด WireGuard)
-- `Sobree/vpn-daemon/` (Authenticated RPC, การสั่ง `wg set`, กฎไฟร์วอลล์ `nftables`)
-- `packages/shared/src/contracts.ts` (API Contract กลางและ Agent DTO)
+- `Sobree/api/src/modules/auth/directory/` (implementation ของ `UserDirectoryAdapter`: `local_prisma` และ `external_db`)
+- `Sobree/api/prisma/schema.prisma` (โครงสร้างฐานข้อมูลและข้อกำหนดการแมปผู้ใช้กับ Headscale)
+- `deploy/headscale/` (การตั้งค่าเซิร์ฟเวอร์ Headscale, การ bootstrap ACL Policy และคำจำกัดความของ container/service)
+- `packages/shared/src/contracts.ts` (API Contract/DTO กลาง)
 - `docker-compose.yml`, `.github/`, `AGENTS.md` และ `scripts/check-guardrails.mjs`
 
 **กฎเหล็กสำหรับ AI โมเดลขนาดเล็ก / ขอบเขตบริบทจำกัด**:
 - **ห้าม** แก้ไขไฟล์ในส่วน Protected Critical Boundaries เว้นแต่ผู้พัฒนาจะสั่งงานนั้นโดยเฉพาะเจาะจงและอนุมัติ Change Scope Card แล้วเท่านั้น
-- **ห้าม** ลดระดับความปลอดภัย เช่น ลดทอนระบบ Auth, ลบ Origin Allowlists, ข้าม Pairing Token, ลบกฎ `nftables` หรือข้ามการตรวจ Secret เพียงเพื่อให้ Build ผ่านหรือให้ต่อติด
-- **ห้าม** นำ `MOCK_*` Fallback, ค่า Secret แบบ Hardcode หรือ `SYS_MODULE` มาใส่เพื่อหลบเลี่ยงปัญหา Endpoint หลังบ้านยังไม่พร้อม — ให้หยุดและรายงานข้อจำกัดนั้นให้ผู้พัฒนาทราบทันที
+- **ห้าม** ลดระดับความปลอดภัย เช่น ลดทอนระบบ Auth, ลดทอนการแมป RBAC Role Tag, การจัดการ Headscale API Key, ACL Policy หรือการตรวจ Secret เพียงเพื่อให้ Build ผ่านหรือให้ต่อติด
+- **ห้าม** นำ `MOCK_*` Fallback หรือค่า Secret แบบ Hardcode มาใส่เพื่อหลบเลี่ยงปัญหา Endpoint หลังบ้านยังไม่พร้อม — ให้หยุดและรายงานข้อจำกัดนั้นให้ผู้พัฒนาทราบทันที
 
 ---
 
@@ -88,29 +87,32 @@ MANGO VPN คือระบบ **WireGuard-first, Zero-Trust Role-Based Remote 
 AI ผู้ช่วยทุกคนต้องปฏิบัติตามกฎวิศวกรรม 6 ข้อนี้อย่างเคร่งครัด:
 
 ### กฎข้อที่ 1: ห้ามสร้างข้อความแจ้งเตือนสำเร็จปลอม หรือใส่ Mock หลอกในโค้ด Production
-- **ห้าม** ดัก `catch` ข้อผิดพลาดของ API หรือ Agent แล้วแสดงผลลัพธ์หลอกผู้ใช้ว่า "Success!" หรือเพิ่ม Record ปลอม (เช่น `id: u-${Date.now()}`) เข้าสู่ UI State เด็ดขาด
+- **ห้าม** ดัก `catch` ข้อผิดพลาดของ API แล้วแสดงผลลัพธ์หลอกผู้ใช้ว่า "Success!" หรือเพิ่ม Record ปลอม (เช่น `id: u-${Date.now()}`) เข้าสู่ UI State เด็ดขาด
 - **ห้าม** สลับไปใช้ข้อมูลจำลอง `MOCK_DEVICES`, `MOCK_USERS`, `MOCK_POLICIES` หรือข้ามการตรวจ MFA หลอกๆ เมื่อ API ตอบกลับมาเป็น Error หรือ Array ว่าง (`[]`)
   - ข้อมูล Array ว่างจาก API ถือเป็นข้อมูลที่ถูกต้องตามจริง — จงแสดงผลสถานะ **"ไม่พบข้อมูล" (No records found)** ตามจริง
   - หากเกิด Network/HTTP Error จะต้องแสดงผล **Error Toast / Error State** พร้อมข้อความแจ้งเตือนที่แท้จริงจาก Server
 - หากผู้พัฒนาขอให้ทำโหมด Offline/Mock UI เพื่อใช้สาธิตการสอนในห้องเรียนโดยเฉพาะ โค้ดส่วนนั้น **จะต้อง** ถูกครอบด้วยเงื่อนไข `import.meta.env.DEV && import.meta.env.VITE_ENABLE_MOCK_FALLBACK === 'true'` อย่างเคร่งครัด และต้องมี Badge ป้ายเตือนเด่นชัดว่า **`[DEV MOCK MODE]`**
 
 ### กฎข้อที่ 2: ห้ามทิ้ง Stub หลอกๆ แล้วบอกว่าเสร็จเรียบร้อย
-- ห้ามเขียนแค่ `console.log` / `log.Printf("Executing wg set...")` หรือใส่ `time.Sleep` พร้อมฮาร์ดโค้ด IP ไว้ แล้วอ้างในเอกสารหรือข้อความ Commit ว่าระบบจัดการ WireGuard หรือ `nftables` พัฒนาเสร็จสิ้นแล้ว
-- หากระบบใดไม่สามารถรันจริงบนเครื่องโน้ตบุ๊กของนักพัฒนาได้ (เช่น คำสั่ง Linux `nft` บนเครื่อง Windows) ให้เขียนป้องกันข้อยกเว้นอย่างถูกต้อง คืนค่า Status Code ตามจริง และระบุในคำอธิบาย PR ว่ายังไม่ได้ทดสอบบนเครื่อง Linux จริง
+- ห้ามเขียนแค่ `console.log` / `log.Printf("Syncing HuJSON ACL policy...")` หรือใส่ `time.Sleep` พร้อมค่าฮาร์ดโค้ดไว้ แล้วอ้างในเอกสารหรือข้อความ Commit ว่าระบบซิงก์ ACL Policy เข้ากับ Headscale หรือการบังคับใช้สิทธิ์ตาม Role เสร็จสมบูรณ์แล้ว
+- หากระบบใดไม่สามารถรันจริงบนเครื่องโน้ตบุ๊กของนักพัฒนาได้ (เช่น ต้องมีเซิร์ฟเวอร์ Headscale จริงหรือแอป Tailscale จริงเพื่อทดสอบการลงทะเบียน Node) ให้เขียนป้องกันข้อยกเว้นอย่างถูกต้อง คืนค่า Status Code ตามจริง และระบุในคำอธิบาย PR ว่ายังไม่ได้ทดสอบในสภาพแวดล้อมจริง
 
 ### กฎข้อที่ 3: ห้ามฮาร์ดโค้ด Secret หรือใส่ค่า Password เริ่มต้นค้างไว้
-- ห้าม Commit ค่า Secret สำหรับ JWT, รหัสผ่านฐานข้อมูล หรือรหัสผ่านตั้งต้นของผู้ใช้ (เช่น `MangoVPN2026!`) ลงในซอร์สโค้ด, Dockerfile, `docker-compose.yml` หรือค่า Default ใน Form หน้าเว็บ
+- ห้าม Commit ค่า Secret สำหรับ JWT, รหัสผ่านฐานข้อมูล, `TOTP_ENCRYPTION_KEY`, `HEADSCALE_API_KEY` หรือรหัสผ่านตั้งต้นของผู้ใช้ (เช่น `MangoVPN2026!`) ลงในซอร์สโค้ด, Dockerfile, `docker-compose.yml` หรือค่า Default ใน Form หน้าเว็บ
 - ต้องโหลด Secret จาก Environment Variables (`.env`) และกำหนดให้โปรแกรมหยุดทำงานทันที (Fail Fast) ตั้งแต่ตอนเริ่มสตาร์ท หากพบว่าค่า Secret ที่จำเป็นขาดหายไป
+- ห้ามส่ง Headscale API Key ออกไปฝั่ง Client หรือ `Rain/portal` เด็ดขาด — ต้องเก็บไว้ฝั่งเซิร์ฟเวอร์เท่านั้น
 
 ### กฎข้อที่ 4: ยึด Contract-First (`@mango/shared`) — ห้ามประกาศ Type ซ้ำซ้อน
-- โครงสร้างข้อมูลใดๆ ที่มีการส่งผ่านระหว่าง `Rain/portal`, `Rain/admin`, `Sobree/api` และ `scripts/mock-agent.js` จะต้องถูกนิยามไว้ใน [`packages/shared/src/contracts.ts`](../../packages/shared/src/contracts.ts) เท่านั้น
+- โครงสร้างข้อมูลใดๆ ที่มีการส่งผ่านระหว่าง `Rain/portal`, `Rain/admin` และ `Sobree/api` จะต้องถูกนิยามไว้ใน [`packages/shared/src/contracts.ts`](../../packages/shared/src/contracts.ts) เท่านั้น
 - ห้ามประกาศ Interface ซ้ำซ้อนใน `Rain/portal/src/App.tsx`, `Rain/portal/src/components/*.tsx` หรือ `Rain/admin/src/*.ts` หากชนิดข้อมูลนั้นมีหรือควรอยู่ใน `@mango/shared`
 
-### กฎข้อที่ 5: ปรับปรุง `mock-agent.js` ให้สอดคล้องกับ `Sobree/agent-windows` เสมอ
-- เมื่อใดก็ตามที่มีการแก้ไข Loopback Contract บน `127.0.0.1:47821` (`/health`, `/status`, `/connect`, `/disconnect`, Headers ของ PNA/CORS หรือการตรวจสอบ Token) ใน [`Sobree/agent-windows/main.go`](../../Sobree/agent-windows/main.go) AI **จะต้อง** อัปเดต [`scripts/mock-agent.js`](../../scripts/mock-agent.js) ภายใน Branch เดียวกันเสมอ เพื่อให้การทดสอบของฝั่ง Frontend แม่นยำถูกต้อง
+### กฎข้อที่ 5: Headscale คือแหล่งความจริงแห่งเดียวของสถานะเครือข่าย (Single Source of Truth)
+- ห้ามคัดลอกหรือ Cache รายการ Headscale Nodes, ความถูกต้องของ Pre-Auth Key, การอนุมัติ Subnet Route หรือ HuJSON ACL Policy ที่ใช้งานอยู่ มาเป็นสถานะ authoritative ใน PostgreSQL — `Sobree/api` ต้องอ่านและแก้ไข Headscale REST API v1 โดยตรง และเก็บ Headscale API Key ไว้ฝั่งเซิร์ฟเวอร์เท่านั้น (ห้ามเปิดเผยให้ `Rain/portal`)
+- ต้องบังคับใช้ Role Tags (`tag:admin`, `tag:staff`, `tag:customer`) ฝั่งเซิร์ฟเวอร์จาก Role ของผู้ใช้ที่ยืนยันตัวตนแล้วเสมอ — ห้ามไว้ใจ Tag ที่ส่งมาจาก Client ขณะออก Pre-Auth Key
 
-### กฎข้อที่ 6: ปรับปรุง `mock-daemon.js` ให้สอดคล้องกับ `Sobree/vpn-daemon` เสมอ
-- เมื่อใดก็ตามที่ Daemon HTTP Contract (Routes, Authentication, Validation หรือ JSON ของ Response/Error) ใน [`Sobree/vpn-daemon/main.go`](../../Sobree/vpn-daemon/main.go) มีการเปลี่ยนแปลง AI **จะต้อง** อัปเดต [`scripts/mock-daemon.js`](../../scripts/mock-daemon.js) ภายใน Branch เดียวกันเสมอ Mock นี้ใช้สำหรับ Dev เท่านั้นและต้องเป็น Loopback เท่านั้น ห้ามอ้างอิงจาก `docker-compose.yml` หรือ Dockerfiles และห้ามอ้างว่า Mock ทำหน้าที่บังคับใช้ WireGuard/nftables
+### กฎข้อที่ 6: รักษารอยต่อของ `UserDirectoryAdapter` ไว้เสมอ
+- การตรวจสอบข้อมูลรับรองและการค้นหาไดเรกทอรีผู้ใช้ทั้งหมดใน `Sobree/api` ต้องผ่าน interface `UserDirectoryAdapter` (`Sobree/api/src/modules/auth/directory/`)
+- ห้ามผูก Route Handler หรือการประสานงานกับ Headscale เข้ากับคอลัมน์รหัสผ่านของ Prisma โดยตรง เพื่อให้การสลับระหว่าง `local_prisma` (สำหรับ dev/testing) และ `external_db` (ฐานข้อมูลล็อกอินของบริษัท) ยังคงเป็นการเปลี่ยนค่าคอนฟิกเท่านั้น
 
 ---
 
@@ -127,10 +129,10 @@ AI ผู้ช่วยทุกคนต้องปฏิบัติตา�
 - **สิ่งที่อยู่ในขอบเขต (In-Scope)**: [พฤติกรรม / Endpoint / UI ชิ้นที่จะเพิ่มหรือแก้ไขอย่างชัดเจน]
 - **สิ่งที่อยู่นอกขอบเขต (Out-of-Scope)**: [สิ่งที่จะไม่แตะต้อง เพื่อป้องกันไม่ให้งานบานปลาย]
 - **Workspace และไฟล์ที่ได้รับผลกระทบ (Affected Workspaces & Files)**:
-  1. `packages/shared`: [เช่น อัปเดต `VpnPolicyDto` ใน `src/contracts.ts`]
+  1. `packages/shared`: [เช่น อัปเดต `HeadscaleNodeDto` ใน `src/contracts.ts`]
   2. `Sobree/api` / `Rain/admin`: [เช่น เพิ่ม Validation และ Auth preHandler ใน `Rain/admin/src/users.ts`]
   3. `Rain/portal`: [เช่น อัปเดต Mutation Handler ใน `Rain/portal/src/components/UsersTab.tsx`]
-  4. `Sobree/agent-windows` / `Sobree/vpn-daemon` / `scripts/mock-agent.js`: [ถ้ามี]
+  4. `deploy/headscale`: [ถ้ามี]
 - **ผลกระทบข้ามฝ่าย (Cross-Dev Impact)**: [มี/ไม่มี — ระบุว่าแตะโฟลเดอร์หลักของเพื่อนร่วมทีมหรือไม่ เพื่อให้อีกฝ่ายช่วยรีวิว PR]
 - **แผนการทดสอบ (Verification Plan)**: [ชุดคำสั่งและการตรวจสอบด้วยมือเพื่อพิสูจน์ว่าใช้งานได้จริง]
 ```
@@ -143,16 +145,14 @@ AI ผู้ช่วยทุกคนต้องปฏิบัติตา�
 ```mermaid
 flowchart LR
     A["1. Shared Contracts<br/>(packages/shared)"] --> B["2. Prisma Schema & Seed<br/>(Sobree/api & Rain/admin)"]
-    B --> C["3. Backend & Daemons<br/>(Sobree/* & Rain/admin)"]
-    C --> D["4. Mock Simulator<br/>(scripts/mock-agent.js)"]
-    D --> E["5. Web Portal UI<br/>(Rain/portal)"]
+    B --> C["3. Backend API & Headscale<br/>(Sobree/api, Rain/admin, deploy/headscale)"]
+    C --> D["4. Web Portal UI<br/>(Rain/portal)"]
 ```
 
 1. **`packages/shared`**: แก้ไข `src/contracts.ts` แล้วรัน `npm --workspace=@mango/shared run build`
 2. **Prisma Schema & Seeder** *(กรณีมีเปลี่ยน Database)*: แก้ไข `Sobree/api/prisma/schema.prisma`, รัน `npm run db:generate` และอัปเดต `Rain/admin/src/seed.ts`
-3. **Backend API / Admin / Go Daemons**: อัปเดต Services, Controllers, Routes, Middleware และ Go Daemons โดยตรวจทานระบบป้องกันสิทธิ์ (`authenticate`, การตรวจ Role) และ Input Validation ให้รัดกุม
-4. **Loopback Simulator**: หากพฤติกรรมของ Agent มีการเปลี่ยนแปลง ให้ปรับปรุง `scripts/mock-agent.js`
-5. **Frontend Portal**: อัปเดต React Components, Zod Schemas และ TanStack Query Hooks ใน `Rain/portal`
+3. **Backend API / Admin / Headscale**: อัปเดต Services, Controllers, Routes, Middleware และคอนฟิก Headscale โดยตรวจทานระบบป้องกันสิทธิ์ (`authenticate`, การตรวจ Role) และ Input Validation ให้รัดกุม
+4. **Frontend Portal**: อัปเดต React Components, Zod Schemas และ TanStack Query Hooks ใน `Rain/portal`
 
 ### ขั้นตอนที่ 3: ตรวจสอบความถูกต้องก่อนแจ้งว่างาน "เสร็จสิ้น"
 AI ผู้ช่วยจะต้อง **ไม่สรุปว่าตนเองทำงานเสร็จ** จนกว่าจะรันคำสั่งเหล่านี้ผ่านครบถ้วน:
@@ -162,20 +162,7 @@ AI ผู้ช่วยจะต้อง **ไม่สรุปว่าต�
    npm run build
    ```
    *(ต้องคอมไพล์ `@mango/shared`, `@mango/rain-admin`, `@mango/api`, และ `@mango/portal` ผ่านทั้งหมดโดยไม่มี Error เลยแม้แต่ตัวเดียว)*
-2. **ตรวจสอบการคอมไพล์ภาษา Go (`go vet` & `go build`)** *(กรณีมีการแตะต้องไฟล์ `.go`)*:
-   ```powershell
-   # Windows (PowerShell)
-   Push-Location Sobree\agent-windows; go vet ./...; go build ./...; Pop-Location
-   Push-Location Sobree\vpn-daemon;   go vet ./...; go build ./...; Pop-Location
-
-   # Linux / macOS (Bash)
-   (cd Sobree/agent-windows && go vet ./... && go build ./...)
-   (cd Sobree/vpn-daemon   && go vet ./... && go build ./...)
-
-   # ตรวจสอบ Cross-compile บน Linux (ยืนยันว่า target Windows build ผ่าน)
-   (cd Sobree/agent-windows && GOOS=windows go vet ./...)
-   ```
-3. **ตรวจสอบความสัตย์จริงและตรวจทาน Secret**:
+2. **ตรวจสอบความสัตย์จริงและตรวจทาน Secret**:
    - ยืนยันว่าไม่มีการใส่รหัสผ่าน/Secret แบบ Hardcode และไม่มีการใส่ `MOCK_*` Fallback แอบแฝง
    - ติ๊กถูกหรือปิดประเด็นใน GitHub Issue ได้ก็ต่อเมื่อผ่านเงื่อนไขการตรวจรับ (Acceptance Criteria) ครบถ้วนจริงเท่านั้น
 
@@ -191,8 +178,8 @@ AI ผู้ช่วยจะต้อง **ไม่สรุปว่าต�
 - **เสริมพลังการทำงานข้ามโฟลเดอร์**: เมื่องานของ Rain จำเป็นต้องแก้ Endpoint ใน `Sobree/api`, อัปเดตสัญญาใน `packages/shared/src/contracts.ts` หรือต่อ Auth Middleware เข้ากับระบบ **อย่าหยุดหรือปฏิเสธ Rain** ให้อธิบายเหตุผลว่าทำไมจึงต้องแก้ข้ามโฟลเดอร์ ลงมือแก้ไขบน Feature Branch ของ Rain อย่างประณีต และบันทึกหมายเหตุไว้ในสรุปของ Worklog/PR เพื่อให้ Sobree ทราบ
 
 ### ⚡ เมื่อช่วยงาน Sobree (`Sobree` — หัวหน้าทีม Systems, Security & Control Plane)
-- **จุดเน้น**: เน้นเรื่องเงื่อนไขคงที่ด้านความปลอดภัยของ Zero-Trust (Zero-trust Security Invariants), แบบจำลองภัยคุกคาม (Threat Modeling), ความปลอดภัยในการทำงานพร้อมกัน (Concurrency Safety เช่น `sync.RWMutex`, Prisma `$transaction`) และการจัดการ Error อย่างหมดจด
-- **ความสมบูรณ์แบบ Full-Stack**: เมื่อ Sobree อัปเดต `Sobree/api`, `Sobree/agent-windows` หรือ `packages/shared` ให้ตรวจทานว่า `Rain/admin`, `Rain/portal` และ `scripts/mock-agent.js` ได้รับการอัปเดตตาม (หรือผ่านการทดสอบด้วย `npm run build`) เพื่อไม่ให้งานของ Rain ต้องหยุดชะงัก
+- **จุดเน้น**: เน้นเรื่องเงื่อนไขคงที่ด้านความปลอดภัยของ Zero-Trust (Zero-trust Security Invariants), แบบจำลองภัยคุกคาม (Threat Modeling), ความปลอดภัยในการทำงานพร้อมกัน (Concurrency Safety เช่น `sync.RWMutex` และ Prisma `$transaction`) และการจัดการ Error อย่างหมดจด
+- **ความสมบูรณ์แบบ Full-Stack**: เมื่อ Sobree อัปเดต `Sobree/api`, `deploy/headscale/` หรือ `packages/shared` ให้ตรวจทานว่า `Rain/admin` และ `Rain/portal` ได้รับการอัปเดตตาม (หรือผ่านการทดสอบด้วย `npm run build`) เพื่อไม่ให้งานของ Rain ต้องหยุดชะงัก
 
 ---
 
