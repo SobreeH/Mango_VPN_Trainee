@@ -54,6 +54,18 @@ Install the official Tailscale client on a test device. From **Connect with Tail
 
 Confirm the client is connected and appears as a Node in the portal. This proves enrollment and control-plane visibility, not access to an arbitrary private network. Network tests also require a matching ACL Policy, a reachable destination, and—when targeting a private LAN—an advertised and approved Subnet Router route.
 
+## Optional: start the test targets
+
+The test-target stack adds a Subnet Router and three simulated destinations on `mango-net`. Create a single-use Pre-Auth Key tagged `tag:router` and set it as `TAILSCALE_ROUTER_AUTHKEY` in `.env`:
+
+```bash
+docker exec mango-headscale headscale users create test-router
+docker exec mango-headscale headscale preauthkeys create --user test-router --tags tag:router --expiration 1h
+npm run docker:test-targets:up
+```
+
+The router advertises `10.99.0.0/24`, `10.20.0.0/16`, and `10.30.0.0/24`. Approve those routes before you test them. Then enroll an official client and run the probe matrix in [chapter 04, Mission 5](04-testing-playbook.md#mission-5-verify-allowed-and-denied-access). Expect `10.99.0.10` to answer only for Admin, `10.20.0.10` for Admin and Staff, and `10.30.0.10` for all roles.
+
 ## Stop the stack
 
 ```bash
