@@ -1,0 +1,39 @@
+name: CI Guardrails
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  repo-hygiene:
+    name: Hygiene & Secret Guardrails
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate git hook scripts syntax
+        run: |
+          for hook in .githooks/*; do
+            bash -n "$hook"
+          done
+
+      - name: Check for forbidden tracked secret/key files
+        run: |
+          forbidden="$(git ls-files | grep -E '(^|/)\.env(\.[^/]+)?$|\.(key|pem|crt|csr|p12|pfx)$|(^|/)(privatekey|presharedkey)$' | grep -vE '(^|/)\.env\.(example|sample)$' || true)"
+          if [[ -n "$forbidden" ]]; then
+            echo "ERROR: Forbidden secret/key files tracked in git:"
+            echo "$forbidden"
+            exit 1
+          fi
+
+      - name: Scan tracked files for private key blocks
+        run: |
+          if git grep -nE -- '-----BEGIN ([A-Z ]+ )?PRIVATE KEY-----' -- ':!.githooks/*' ':!.github/workflows/*'; then
+            echo "ERROR: Private key block detected in tracked files."
+            exit 1
+          fi
+
+      # Phase 1+: add lint, typecheck, and test jobs here once application code lands.
