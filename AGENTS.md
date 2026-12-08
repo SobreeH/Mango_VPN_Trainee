@@ -22,6 +22,28 @@ Two developers work in parallel using agentic coding. **Hard-stop rule**: before
 
 > **CI enforces this boundary**: `.github/workflows/ci.yml` fails any PR that edits both Track A (`apps/companion/`, `theme/`) and Track B (`infra/`, `lab/`) paths unless the PR carries the `shared-contract` label.
 
+## Bilingual Language Policy (ภาษาไทย / English)
+
+- **Chat & Prompting**: Developers may prompt in **Thai or English**; always reply in the language the developer used, while still enforcing **100% of the guardrails** in this file regardless of prompt language.
+- **Code & Git**: Keep code identifiers, DB columns, API paths, branch names, and commit messages in **English** using canonical [`GLOSSARY.md`](GLOSSARY.md) terms (`Device`, `VPN Peer`, `VPN Session`, `VPN Policy`, `Companion Portal`, `Admin Dashboard`). PR descriptions and issue comments may be English or bilingual (Thai + English).
+
+### สรุปกฎเหล็กสำหรับนักพัฒนาและ AI Agent (Thai Quick Guardrails — Track A / Rain)
+
+- **ขอบเขตโฟลเดอร์ (ห้ามแก้ข้ามสายเด็ดขาด)**:
+  - **Rain (`track:a`)** แก้ไขได้เฉพาะ `apps/companion/**` และ `theme/**` เท่านั้น
+  - **ห้ามแก้ไข** `infra/**`, `lab/**`, `contracts/**`, `GLOSSARY.md`, `docs/adr/**`, `.github/**`, `.githooks/**` หากงานดูเหมือนต้องแก้ไฟล์เหล่านี้ให้ **หยุดและถามคนก่อนเสมอ**
+- **กฎ AGPLv3 (ห้ามละเมิด)**: ห้าม clone, fork, copy หรือแก้ไขซอร์สโค้ดของ `netbird-server` และ `netbirdio/dashboard` โดยเด็ดขาด ให้คุยผ่าน NetBird HTTP REST API และปรับธีมผ่านไฟล์ CSS ใน `theme/` เท่านั้น
+- **ความปลอดภัย / ความลับ**: ห้าม commit ไฟล์ `.env`, `*.key`, `*.pem`, `*.crt`, `*.conf` หรือ log รหัสผ่าน / JWT / OIDC token / NetBird PAT ให้ commit เฉพาะ `.env.example`
+- **ขั้นตอนการทำงานทุกครั้ง (ไม่ต้องใช้ Slash Skill ก็ทำตามได้)**:
+  1. ตั้งค่า git hooks ครั้งแรกหลัง clone: `git config core.hooksPath .githooks`
+  2. อ่าน GitHub Issue ด้วย `gh issue view <เลข>` แล้วตรวจสอบว่าเป็น `track:a`, ไม่มีตัวบล็อก (`blockedBy` เปิดอยู่ = 0) และยังไม่มีคนรับงาน
+  3. กดรับงานก่อนเขียนโค้ด: `gh issue edit <เลข> --add-assignee @me`
+  4. สร้าง branch ใหม่จาก `origin/main` เสมอ (`git fetch origin main && git checkout -b feat/<เลข>-<ชื่อสั้น> origin/main`) — **ห้าม commit/push ตรงเข้า `main` และห้าม force-push**
+  5. พัฒนาเฉพาะใน `apps/companion/` หรือ `theme/` แล้วรัน `lint`, `typecheck`, และ `test` ให้ผ่านทั้งหมด
+  6. เช็ก merge conflict กับ `origin/main` ก่อนเปิด PR แล้วเปิด PR เข้า `main` พร้อมระบุ `Closes #<เลข>` และติด label `track:a`
+- **ตัวอย่างคำสั่ง (Prompt) ที่ Rain ใช้สั่ง AI ได้ทันที**:
+  > `อ่าน AGENTS.md และ contracts/netbird-integration.md แล้วช่วยทำ GitHub issue #79 ตามกฎ Track A ให้ครบทุกขั้นตอน`
+
 ## Zero-Skill Agentic Workflow (Mandatory for Every Task)
 
 Follow these steps in order even if no slash-command skill was invoked:
