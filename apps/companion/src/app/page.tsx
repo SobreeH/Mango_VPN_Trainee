@@ -1,26 +1,106 @@
-import { getNetBirdApiMode } from "@/lib/netbird/client";
+import { cookies } from "next/headers";
+import {
+  PortalClient,
+  type SerializedSession,
+} from "@/components/PortalClient";
+import {
+  createMockSeedSessions,
+  DrizzleVpnSessionRepository,
+  InMemoryVpnSessionRepository,
+} from "@/db/sessions-repository";
+import { resolveUserFromCookieHeader } from "@/lib/auth/request-user";
+import { LOCALE_COOKIE_NAME, resolveLocale } from "@/lib/i18n";
+import { createNetBirdClient, getNetBirdApiMode } from "@/lib/netbird/client";
+import type { NetBirdPeer } from "@/lib/netbird/types";
 
-export default function HomePage() {
-  const mode = getNetBirdApiMode();
+export const dynamic = "force-dynamic";
+
+function deriveAdminDashboardUrl(): string {
+  const issuer = process.env.OIDC_ISSUER_URL;
+  if (issuer) {
+    try {
+      const parsed = new URL(issuer);
+      return parsed.origin;
+    } catch {
+      // fall through
+    }
+  }
+  return "http://admin.mango.localhost:8080";
+}
+
+export default async function HomePage() {
+  const cookieStore = await cookies();
+  const locale = resolveLocale(cookieStore.get(LOCALE_COOKIE_NAME)?.value);
+  const cookieHeader = cookieStore
+    .getAll()
+    .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
+    .join("; ");
+
+  const apiMode = getNetBirdApiMode();
+  const netbirdClient = createNetBirdClient();
+  const user = await resolveUserFromCookieHeader(
+    cookieHeader,
+    null,
+    netbirdClient
+  );
+
+  let devices: NetBirdPeer[] = [];
+  let initialSessions: SerializedSession[] = [];
+  let initialPagination = { page: 1, pageSize: 10, total: 0, totalPages: 1 };
+
+  if (user) {
+    const allPeers = await netbirdClient.listPeers();
+    devices =
+      user.role === "admin"
+        ? allPeers
+        : allPeers.filter((peer) => peer.user_id === user.id);
+
+    const repo =
+      process.env.DATABASE_URL
+        ? new DrizzleVpnSessionRepository()
+        : new InMemoryVpnSessionRepository(createMockSeedSessions());
+
+    const result = await repo.listSessions({
+      page: 1,
+      pageSize: 10,
+      userId: user.role === "admin" ? undefined : user.id,
+    });
+
+    initialSessions = result.items.map((row) => ({
+      id: row.id,
+      userId: row.userId,
+      userEmail: row.userEmail,
+      deviceId: row.deviceId,
+      deviceName: row.deviceName,
+      vpnIp: row.vpnIp,
+      connectedAt: row.connectedAt.toISOString(),
+      disconnectedAt: row.disconnectedAt
+        ? row.disconnectedAt.toISOString()
+        : null,
+      status: row.status,
+    }));
+    initialPagination = {
+      page: result.page,
+      pageSize: result.pageSize,
+      total: result.total,
+      totalPages: result.totalPages,
+    };
+  }
+
+  const windowsDownloadUrl =
+    process.env.WINDOWS_CLIENT_DOWNLOAD_URL ||
+    "https://pkgs.netbird.io/windows/x64";
 
   return (
-    <main className="portal-shell">
-      <section className="portal-card">
-        <p className="portal-eyebrow">MANGO VPN</p>
-        <h1>Companion Portal</h1>
-        <p className="portal-description">
-          Self-hosted WireGuard VPN portal for registered Windows Devices,
-          assigned VPN Peers, and VPN Session history.
-        </p>
-        <div className="portal-meta">
-          <span>
-            API Mode: <strong>{mode}</strong>
-          </span>
-          <span>
-            Health: <code>/api/companion/health</code>
-          </span>
-        </div>
-      </section>
-    </main>
+    <PortalClient
+      initialLocale={locale}
+      apiMode={apiMode}
+      user={user}
+      devices={devices}
+      initialSessions={initialSessions}
+      initialPagination={initialPagination}
+      windowsDownloadUrl={windowsDownloadUrl}
+      adminDashboardUrl={deriveAdminDashboardUrl()}
+    />
   );
 }

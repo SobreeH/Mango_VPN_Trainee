@@ -1,0 +1,74 @@
+{
+  "appTitle": "MANGO VPN — Companion Portal",
+  "portalSubtitle": "End-user portal for Windows Device status, assigned VPN Peer IP, and VPN Session history",
+  "nav": {
+    "portalOnline": "Portal Online",
+    "signIn": "Sign in with MANGO SSO",
+    "signOut": "Sign out",
+    "adminDashboard": "Open Admin Dashboard",
+    "roleAdmin": "Admin",
+    "roleUser": "User",
+    "mockBanner": "Local Mock Mode",
+    "mockUser": "Alice (User)",
+    "mockAdmin": "Admin",
+    "mockSignedOut": "Signed Out"
+  },
+  "auth": {
+    "welcomeTitle": "Welcome to MANGO VPN Companion Portal",
+    "welcomeBody": "Sign in with your company account and TOTP MFA to view your registered Windows Devices, assigned VPN Peer IPs, and VPN Session history.",
+    "signInButton": "Sign in with OIDC + TOTP MFA",
+    "mockHint": "Running in NETBIRD_API_MODE=mock. Use the dev switcher in the header to preview User or Admin views instantly."
+  },
+  "summary": {
+    "portalStatus": "Portal Status",
+    "online": "Online",
+    "connectedDevices": "Connected Devices",
+    "totalDevices": "of total",
+    "recentSessions": "VPN Sessions",
+    "apiMode": "API Mode"
+  },
+  "devices": {
+    "title": "Registered Windows Devices & VPN Peers",
+    "subtitle": "Windows machines bound to your account with their static overlay VPN Peer IP",
+    "empty": "No Windows Devices are registered to this account yet.",
+    "columnDevice": "Device",
+    "columnVpnIp": "VPN Peer IP",
+    "columnOsVersion": "OS / Client Version",
+    "columnStatus": "Status",
+    "columnLastSeen": "Last Seen",
+    "statusConnected": "Connected",
+    "statusDisconnected": "Disconnected",
+    "statusExpired": "Session Expired (Re-auth Required)"
+  },
+  "onboarding": {
+    "title": "Install & Connect Windows VPN Client",
+    "subtitle": "For company Windows 10 / 11 workstations",
+    "downloadButton": "Download Windows VPN Client",
+    "step1": "1. Download and install the official NetBird Windows VPN Client.",
+    "step2": "2. Open the client and click Connect to authenticate with your company account and 6-digit TOTP MFA.",
+    "step3": "3. Once connected, your Device and assigned VPN Peer IP will appear in the status panel above."
+  },
+  "sessions": {
+    "title": "VPN Session History",
+    "subtitleUser": "Logged connection and disconnection lifecycle for your Devices",
+    "subtitleAdmin": "Organization-wide VPN Session history across all users",
+    "filterAll": "All statuses",
+    "filterActive": "Active",
+    "filterDisconnected": "Disconnected",
+    "filterExpired": "Expired",
+    "empty": "No VPN Sessions match the current filter.",
+    "columnUser": "User",
+    "columnDevice": "Device",
+    "columnVpnIp": "VPN Peer IP",
+    "columnConnectedAt": "Connected At",
+    "columnDisconnectedAt": "Disconnected At",
+    "columnStatus": "Status",
+    "statusActive": "Active",
+    "statusDisconnected": "Disconnected",
+    "statusExpired": "Expired",
+    "stillActive": "Active now",
+    "prevPage": "Previous",
+    "nextPage": "Next",
+    "pageOf": "Page"
+  }
+}

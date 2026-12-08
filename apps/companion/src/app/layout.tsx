@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import type { ReactNode } from "react";
+import { LOCALE_COOKIE_NAME, resolveLocale } from "@/lib/i18n";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -8,13 +10,16 @@ export const metadata: Metadata = {
     "End-user Companion Portal for checking Windows Device VPN status, assigned VPN Peer IP, and VPN Session history.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: ReactNode;
 }>) {
+  const cookieStore = await cookies();
+  const locale = resolveLocale(cookieStore.get(LOCALE_COOKIE_NAME)?.value);
+
   return (
-    <html lang="th">
+    <html lang={locale}>
       <body>{children}</body>
     </html>
   );

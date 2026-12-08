@@ -17,7 +17,38 @@ export interface AuthenticatedUser {
 export const SESSION_COOKIE_NAME = "mango_session";
 export const MOCK_USER_COOKIE_NAME = "mango_mock_user";
 
-function parseCookies(cookieHeader: string | null): Map<string, string> {
+const USERS_CACHE_TTL_MS = 30_000;
+let cachedUsers: { mode: string; expiresAt: number; users: NetBirdUser[] } | null =
+  null;
+
+export function clearUsersCache(): void {
+  cachedUsers = null;
+}
+
+async function listUsersCached(client: NetBirdClient): Promise<NetBirdUser[]> {
+  if (client.mode === "mock") {
+    return client.listUsers();
+  }
+  const now = Date.now();
+  if (
+    cachedUsers &&
+    cachedUsers.mode === client.mode &&
+    now < cachedUsers.expiresAt
+  ) {
+    return cachedUsers.users;
+  }
+  const users = await client.listUsers();
+  cachedUsers = {
+    mode: client.mode,
+    expiresAt: now + USERS_CACHE_TTL_MS,
+    users,
+  };
+  return users;
+}
+
+export function parseCookies(
+  cookieHeader: string | null
+): Map<string, string> {
   const cookies = new Map<string, string>();
   if (!cookieHeader) {
     return cookies;
@@ -104,12 +135,13 @@ export function verifySignedSessionCookie(
   }
 }
 
-export async function resolveRequestUser(
-  request: Request,
+export async function resolveUserFromCookieHeader(
+  cookieHeader: string | null,
+  mockHeader: string | null = null,
   client: NetBirdClient = createNetBirdClient()
 ): Promise<AuthenticatedUser | null> {
   const mode = getNetBirdApiMode();
-  const cookies = parseCookies(request.headers.get("cookie"));
+  const cookies = parseCookies(cookieHeader);
 
   // 1. Check signed HTTP-only OIDC session cookie (works in both live and mock modes)
   const rawSession = cookies.get(SESSION_COOKIE_NAME);
@@ -117,7 +149,7 @@ export async function resolveRequestUser(
   if (rawSession && sessionSecret) {
     const verified = verifySignedSessionCookie(rawSession, sessionSecret);
     if (verified) {
-      const users = await client.listUsers();
+      const users = await listUsersCached(client);
       const matched = users.find(
         (u) => u.email.toLowerCase() === verified.email.toLowerCase()
       );
@@ -130,7 +162,7 @@ export async function resolveRequestUser(
   // 2. Local dev mock mode fallback (dev-only user switcher via header or cookie)
   if (mode === "mock") {
     const mockSelector =
-      request.headers.get("x-mango-mock-user") ??
+      mockHeader ??
       cookies.get(MOCK_USER_COOKIE_NAME) ??
       "alice@company.local";
 
@@ -138,7 +170,7 @@ export async function resolveRequestUser(
       return null;
     }
 
-    const users = await client.listUsers();
+    const users = await listUsersCached(client);
     const matched = users.find(
       (u) =>
         u.email.toLowerCase() === mockSelector.toLowerCase() ||
@@ -150,4 +182,15 @@ export async function resolveRequestUser(
 
   // 3. In live mode, missing/invalid session cookie is strictly unauthenticated
   return null;
+}
+
+export async function resolveRequestUser(
+  request: Request,
+  client: NetBirdClient = createNetBirdClient()
+): Promise<AuthenticatedUser | null> {
+  return resolveUserFromCookieHeader(
+    request.headers.get("cookie"),
+    request.headers.get("x-mango-mock-user"),
+    client
+  );
 }
