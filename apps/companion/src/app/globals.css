@@ -1,0 +1,65 @@
+:root {
+  color-scheme: light dark;
+  font-family:
+    "Noto Sans Thai", "Sarabun", "Leelawadee UI", "Segoe UI", system-ui,
+    -apple-system, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #0b1120;
+  color: #f8fafc;
+}
+
+.portal-shell {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+}
+
+.portal-card {
+  width: 100%;
+  max-width: 34rem;
+  background: #111827;
+  border: 1px solid #1f2937;
+  border-radius: 1rem;
+  padding: 2rem;
+}
+
+.portal-eyebrow {
+  margin: 0 0 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #f59e0b;
+}
+
+.portal-card h1 {
+  margin: 0 0 0.75rem;
+  font-size: 1.75rem;
+}
+
+.portal-description {
+  margin: 0 0 1.5rem;
+  color: #cbd5e1;
+  line-height: 1.6;
+}
+
+.portal-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  font-size: 0.875rem;
+  color: #94a3b8;
+}
+
+.portal-meta code {
+  color: #fbbf24;
+}

@@ -1,0 +1,44 @@
+import { z } from "zod";
+
+export const netBirdPeerGroupSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+});
+
+export const netBirdPeerSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  ip: z.string(),
+  connected: z.boolean(),
+  last_seen: z.string(),
+  os: z.string(),
+  version: z.string(),
+  user_id: z.string(),
+  login_expired: z.boolean(),
+  groups: z.array(netBirdPeerGroupSchema),
+});
+
+export const netBirdPeersResponseSchema = z.array(netBirdPeerSchema);
+
+export const netBirdUserSchema = z.object({
+  id: z.string(),
+  email: z.string().email(),
+  name: z.string(),
+  role: z.string(),
+  status: z.string(),
+  is_blocked: z.boolean(),
+});
+
+export const netBirdUsersResponseSchema = z.array(netBirdUserSchema);
+
+export type NetBirdPeerGroup = z.infer<typeof netBirdPeerGroupSchema>;
+export type NetBirdPeer = z.infer<typeof netBirdPeerSchema>;
+export type NetBirdUser = z.infer<typeof netBirdUserSchema>;
+
+export type NetBirdApiMode = "mock" | "live";
+
+export interface NetBirdClient {
+  readonly mode: NetBirdApiMode;
+  listPeers(): Promise<NetBirdPeer[]>;
+  listUsers(): Promise<NetBirdUser[]>;
+}

@@ -1,0 +1,24 @@
+name: mango-companion-dev
+
+# Standalone PostgreSQL container for independent Track A local development
+# Usage: docker compose -f apps/companion/docker-compose.dev.yml up -d
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mango_companion
+      POSTGRES_USER: mango
+      POSTGRES_PASSWORD: mango
+    ports:
+      - "5432:5432"
+    volumes:
+      - mango_companion_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mango -d mango_companion"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mango_companion_pgdata:
