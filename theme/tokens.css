@@ -1,5 +1,10 @@
 /*
- * MANGO VPN — Shared Company Design Tokens
+ * MANGO VPN — Shared Company Design Tokens (Mango Consultant Brand)
+ *
+ * Brand Reference: Mango Consultant (mangoconsultant.com)
+ *   - Signature Leaf Green: #86C341 -> #68BB45 -> #4E9F36
+ *   - Wordmark Charcoal:    #231F20
+ *   - Tech Teal Accent:     #14B8A6
  *
  * Consumed by:
  *   1. Companion Portal (apps/companion/)
@@ -11,24 +16,30 @@
  */
 
 :root {
-  /* Brand Palette — MANGO Amber / Gold */
-  --mango-brand-50: #fffbeb;
-  --mango-brand-100: #fef3c7;
-  --mango-brand-200: #fde68a;
-  --mango-brand-300: #fcd34d;
-  --mango-brand-400: #fbbf24;
-  --mango-brand-500: #f59e0b;
-  --mango-brand-600: #d97706;
-  --mango-brand-700: #b45309;
-  --mango-brand-800: #92400e;
-  --mango-brand-900: #78350f;
+  /* Brand Palette — Mango Consultant Leaf Green */
+  --mango-brand-50: #f4fbf0;
+  --mango-brand-100: #e4f5db;
+  --mango-brand-200: #c7ebb5;
+  --mango-brand-300: #a2dc85;
+  --mango-brand-400: #86c341;
+  --mango-brand-500: #68bb45;
+  --mango-brand-600: #4e9f36;
+  --mango-brand-700: #387d28;
+  --mango-brand-800: #275e1c;
+  --mango-brand-900: #194213;
+
+  /* Secondary Brand Accents */
+  --mango-charcoal: #231f20;
+  --mango-teal-400: #2dd4bf;
+  --mango-teal-500: #14b8a6;
+  --mango-teal-600: #0d9488;
 
   /* Primary Semantic Brand Aliases */
   --mango-primary: var(--mango-brand-500);
   --mango-primary-hover: var(--mango-brand-600);
   --mango-primary-active: var(--mango-brand-700);
-  --mango-primary-subtle: rgba(245, 158, 11, 0.14);
-  --mango-primary-contrast: #0f172a;
+  --mango-primary-subtle: rgba(104, 187, 69, 0.14);
+  --mango-primary-contrast: #ffffff;
 
   /* Neutral Surfaces — Light Mode Default (Companion Portal) */
   --mango-bg-canvas: #f8fafc;
@@ -38,19 +49,19 @@
   --mango-border-strong: #cbd5e1;
 
   /* Typography Colors — Light Mode */
-  --mango-text-primary: #0f172a;
+  --mango-text-primary: var(--mango-charcoal);
   --mango-text-secondary: #475569;
   --mango-text-muted: #64748b;
 
   /* Status Colors (VPN Peer / VPN Session states) */
-  --mango-status-connected: #10b981;
-  --mango-status-connected-bg: rgba(16, 185, 129, 0.14);
-  --mango-status-warning: var(--mango-brand-500);
+  --mango-status-connected: var(--mango-brand-500);
+  --mango-status-connected-bg: rgba(104, 187, 69, 0.14);
+  --mango-status-warning: #f59e0b;
   --mango-status-warning-bg: rgba(245, 158, 11, 0.16);
   --mango-status-disconnected: #ef4444;
   --mango-status-disconnected-bg: rgba(239, 68, 68, 0.14);
-  --mango-status-info: #0ea5e9;
-  --mango-status-info-bg: rgba(14, 165, 233, 0.14);
+  --mango-status-info: var(--mango-teal-500);
+  --mango-status-info-bg: rgba(20, 184, 166, 0.14);
 
   /* Typography */
   --mango-font-sans:
@@ -91,10 +102,10 @@
   --mango-radius-full: 9999px;
 
   /* Elevation & Focus */
-  --mango-shadow-sm: 0 1px 2px 0 rgba(15, 23, 42, 0.06);
-  --mango-shadow-md: 0 4px 12px -2px rgba(15, 23, 42, 0.1);
-  --mango-shadow-lg: 0 12px 28px -6px rgba(15, 23, 42, 0.16);
-  --mango-focus-ring: 0 0 0 3px rgba(245, 158, 11, 0.45);
+  --mango-shadow-sm: 0 1px 2px 0 rgba(35, 31, 32, 0.06);
+  --mango-shadow-md: 0 4px 12px -2px rgba(35, 31, 32, 0.1);
+  --mango-shadow-lg: 0 12px 28px -6px rgba(35, 31, 32, 0.16);
+  --mango-focus-ring: 0 0 0 3px rgba(104, 187, 69, 0.42);
 
   /* Motion */
   --mango-transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
@@ -107,7 +118,7 @@
   --mango-primary: var(--mango-brand-400);
   --mango-primary-hover: var(--mango-brand-500);
   --mango-primary-active: var(--mango-brand-600);
-  --mango-primary-subtle: rgba(251, 191, 36, 0.15);
+  --mango-primary-subtle: rgba(134, 195, 65, 0.16);
   --mango-primary-contrast: #0f172a;
 
   --mango-bg-canvas: #0b1120;

@@ -2,6 +2,11 @@
 
 Owned by **Track A (Rain / `@Muhammadfarid09`)** per [ADR-0003](../docs/adr/0003-open-source-vpn-foundation.md) and [contracts/netbird-integration.md](../contracts/netbird-integration.md).
 
+Aligned with the official **Mango Consultant** visual identity (`mangoconsultant.com`):
+- **Leaf Green**: `#86C341` → `#68BB45` → `#4E9F36`
+- **Wordmark Charcoal**: `#231F20`
+- **Tech Teal Accent**: `#14B8A6`
+
 This directory provides a single visual identity shared across:
 1. **Admin Dashboard** (`http://admin.mango.localhost:8080/`) — unmodified `netbirdio/dashboard` styled via Nginx `sub_filter` injecting `<link rel="stylesheet" href="/mango-theme/theme.css">`.
 2. **Companion Portal** (`http://portal.mango.localhost:8080/`) — Next.js App Router application in `apps/companion/`.
@@ -12,16 +17,18 @@ This directory provides a single visual identity shared across:
 
 | File | Purpose |
 | :--- | :--- |
-| `tokens.css` | Canonical CSS custom properties for MANGO brand colors, light/dark surfaces, VPN status colors, typography (`th`/`en` system stack), spacing, radii, and shadows. |
+| `tokens.css` | Canonical CSS custom properties for Mango Consultant Leaf Green brand colors, light/dark surfaces, VPN status colors, typography (`th`/`en` system stack), spacing, radii, shadows, and motion. |
 | `theme.css` | External CSS overlay for the unmodified NetBird **Admin Dashboard**. Imports `/mango-theme/tokens.css` and references `/mango-theme/logo.svg` strictly from `'self'`. |
-| `logo.svg` | Vector MANGO VPN logo (zero external references). |
+| `logo.svg` | Vector Mango Consultant logo (zero external references). |
+| `logo.png` | Official cropped Mango Consultant PNG logo asset. |
 
 ---
 
 ## Design Token Reference (`tokens.css`)
 
 ### Brand & Accent
-- `--mango-brand-50` … `--mango-brand-900` — MANGO amber/gold palette
+- `--mango-brand-50` … `--mango-brand-900` — Mango Consultant Leaf Green palette (`#86C341` / `#68BB45` / `#4E9F36`)
+- `--mango-charcoal` (`#231F20`), `--mango-teal-400` … `--mango-teal-600` (`#14B8A6`)
 - `--mango-primary`, `--mango-primary-hover`, `--mango-primary-active`, `--mango-primary-subtle`, `--mango-primary-contrast`
 
 ### Surfaces & Text (Light + Dark)
@@ -31,10 +38,10 @@ This directory provides a single visual identity shared across:
 - Dark mode automatically activates on `:root.dark` or `[data-theme="dark"]`.
 
 ### VPN Status Semantics (`Device`, `VPN Peer`, `VPN Session`)
-- `--mango-status-connected` / `--mango-status-connected-bg` — Active tunnel / connected `Device`
+- `--mango-status-connected` / `--mango-status-connected-bg` — Active tunnel / connected `Device` (`--mango-brand-500`)
 - `--mango-status-warning` / `--mango-status-warning-bg` — Expiring `VPN Session` / MFA re-auth needed
 - `--mango-status-disconnected` / `--mango-status-disconnected-bg` — Disconnected / blocked `Device`
-- `--mango-status-info` / `--mango-status-info-bg` — Informational notices
+- `--mango-status-info` / `--mango-status-info-bg` — Informational notices (`--mango-teal-500`)
 
 ### Typography, Spacing, Radii & Motion
 - `--mango-font-sans` (Thai + English system font stack), `--mango-font-mono` (for `VPN Peer` IPs & CIDRs)
@@ -61,7 +68,7 @@ This directory provides a single visual identity shared across:
      border-radius: var(--mango-radius-full);
    }
    ```
-3. Use `theme/logo.svg` in the **Companion Portal** header so both portals display the exact same brand mark.
+3. Use `theme/logo.png` or `theme/logo.svg` in the **Companion Portal** header so both portals display the exact same company brand mark.
 
 ---
 

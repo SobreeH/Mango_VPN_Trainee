@@ -1,42 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 184 40" width="184" height="40" role="img" aria-label="MANGO VPN">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 216 64" width="216" height="64" role="img" aria-label="Mango Consultant — Grow your success">
   <defs>
-    <linearGradient id="mango-shield-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FCD34D" />
-      <stop offset="55%" stop-color="#F59E0B" />
-      <stop offset="100%" stop-color="#D97706" />
+    <linearGradient id="mango-leaf-top" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#86C341" />
+      <stop offset="55%" stop-color="#68BB45" />
+      <stop offset="100%" stop-color="#4E9F36" />
+    </linearGradient>
+    <linearGradient id="mango-leaf-side" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#86C341" />
+      <stop offset="100%" stop-color="#4E9F36" />
     </linearGradient>
   </defs>
 
-  <!-- Shield Emblem -->
-  <path
-    d="M20 3L6 8.5V19.2C6 28.2 12 35.1 20 37.5C28 35.1 34 28.2 34 19.2V8.5L20 3Z"
-    fill="url(#mango-shield-grad)"
-  />
-  <!-- Inner Tunnel / Leaf Mark -->
-  <path
-    d="M20 10.5C15.8 10.5 13 13.6 13 18.2C13 22.8 16.5 27.2 20 29.5C23.5 27.2 27 22.8 27 18.2C27 13.6 24.2 10.5 20 10.5ZM20 22.8C17.9 22.8 16.2 21.1 16.2 19C16.2 16.9 17.9 15.2 20 15.2C22.1 15.2 23.8 16.9 23.8 19C23.8 21.1 22.1 22.8 20 22.8Z"
-    fill="#0F172A"
-  />
-  <!-- Center Node Dot -->
-  <circle cx="20" cy="19" r="2.2" fill="#FEF3C7" />
-
-  <!-- Wordmark -->
+  <!-- Wordmark "mango" -->
   <text
-    x="44"
-    y="25.5"
-    font-family="'Segoe UI', system-ui, -apple-system, sans-serif"
-    font-size="18"
+    x="6"
+    y="42"
+    font-family="'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif"
+    font-size="40"
     font-weight="800"
-    letter-spacing="0.06em"
-    fill="#F59E0B"
-  >MANGO</text>
+    letter-spacing="-0.04em"
+    fill="#231F20"
+  >mango</text>
+
+  <!-- Tagline "Grow your success" -->
   <text
-    x="126"
-    y="25.5"
-    font-family="'Segoe UI', system-ui, -apple-system, sans-serif"
-    font-size="18"
+    x="8"
+    y="57"
+    font-family="'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif"
+    font-size="11.5"
     font-weight="600"
-    letter-spacing="0.08em"
-    fill="#94A3B8"
-  >VPN</text>
+    letter-spacing="-0.01em"
+    fill="#231F20"
+  >Grow your success</text>
+
+  <!-- Signature Mango Leaves sprouting top-right of 'o' -->
+  <path
+    d="M153 26 C150 14, 161 5, 174 3 C176 14, 169 26, 155 27 Z"
+    fill="url(#mango-leaf-top)"
+  />
+  <path
+    d="M159 29 C168 25, 180 30, 184 39 C174 41, 162 38, 159 29 Z"
+    fill="url(#mango-leaf-side)"
+  />
 </svg>
