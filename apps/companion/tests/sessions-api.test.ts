@@ -1,9 +1,11 @@
+import crypto from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { handleGetSessions } from "@/lib/sessions/handler";
 import {
   createMockSeedSessions,
   InMemoryVpnSessionRepository,
 } from "@/db/sessions-repository";
+import { verifySignedSessionCookie } from "@/lib/auth/request-user";
 import { createNetBirdClient } from "@/lib/netbird/client";
 
 describe("GET /api/companion/sessions", () => {
@@ -130,5 +132,82 @@ describe("GET /api/companion/sessions", () => {
     );
 
     expect(response.status).toBe(400);
+  });
+
+  it("handles malformed percent-encoded cookies without throwing HTTP 500", async () => {
+    process.env.NETBIRD_API_MODE = "mock";
+    const repository = new InMemoryVpnSessionRepository(
+      createMockSeedSessions()
+    );
+    const netbirdClient = createNetBirdClient({ mode: "mock" });
+
+    const response = await handleGetSessions(
+      new Request(
+        "http://portal.mango.localhost:8080/api/companion/sessions",
+        {
+          headers: {
+            cookie: "broken=%E0%A4%A; mango_mock_user=alice@company.local",
+          },
+        }
+      ),
+      { repository, netbirdClient }
+    );
+
+    expect(response.status).toBe(200);
+  });
+
+  it("rejects mock user headers/cookies in NETBIRD_API_MODE=live with HTTP 401", async () => {
+    process.env.NETBIRD_API_MODE = "live";
+    const repository = new InMemoryVpnSessionRepository(
+      createMockSeedSessions()
+    );
+    const netbirdClient = createNetBirdClient({ mode: "mock" });
+
+    const response = await handleGetSessions(
+      new Request(
+        "http://portal.mango.localhost:8080/api/companion/sessions",
+        {
+          headers: {
+            "x-mango-mock-user": "admin@company.local",
+            cookie: "mango_mock_user=admin@company.local",
+          },
+        }
+      ),
+      { repository, netbirdClient }
+    );
+
+    expect(response.status).toBe(401);
+  });
+
+  it("verifies signed session cookies (valid, tampered, and expired)", () => {
+    const secret = "test-session-secret-32-bytes-minimum";
+
+    const sign = (payload: object) => {
+      const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString(
+        "base64url"
+      );
+      const sig = crypto
+        .createHmac("sha256", secret)
+        .update(encoded)
+        .digest("base64url");
+      return `${encoded}.${sig}`;
+    };
+
+    const validCookie = sign({
+      email: "alice@company.local",
+      exp: Date.now() + 60_000,
+    });
+    expect(verifySignedSessionCookie(validCookie, secret)).toEqual({
+      email: "alice@company.local",
+    });
+
+    const tamperedCookie = `${validCookie.slice(0, -2)}AA`;
+    expect(verifySignedSessionCookie(tamperedCookie, secret)).toBeNull();
+
+    const expiredCookie = sign({
+      email: "alice@company.local",
+      exp: Date.now() - 1_000,
+    });
+    expect(verifySignedSessionCookie(expiredCookie, secret)).toBeNull();
   });
 });

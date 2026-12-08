@@ -26,7 +26,13 @@ function parseCookies(cookieHeader: string | null): Map<string, string> {
     const idx = part.indexOf("=");
     if (idx <= 0) continue;
     const key = part.slice(0, idx).trim();
-    const val = decodeURIComponent(part.slice(idx + 1).trim());
+    const rawVal = part.slice(idx + 1).trim();
+    let val = rawVal;
+    try {
+      val = decodeURIComponent(rawVal);
+    } catch {
+      val = rawVal;
+    }
     cookies.set(key, val);
   }
   return cookies;
