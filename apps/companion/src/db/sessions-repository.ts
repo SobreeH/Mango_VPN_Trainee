@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { and, count, desc, eq, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import { getDb, type CompanionDatabase } from "./index";
 import {
   vpnSessions,
@@ -14,6 +14,7 @@ export interface ListSessionsParams {
   userId?: string;
   deviceId?: string;
   status?: VpnSessionStatus;
+  search?: string;
 }
 
 export interface PaginatedSessionsResult {
@@ -79,6 +80,18 @@ export class DrizzleVpnSessionRepository implements VpnSessionRepository {
     }
     if (params.status) {
       conditions.push(eq(vpnSessions.status, params.status));
+    }
+    if (params.search) {
+      const escaped = params.search.replace(/[\\%_]/g, "\\$&");
+      const pattern = `%${escaped}%`;
+      const searchCond = or(
+        ilike(vpnSessions.deviceName, pattern),
+        ilike(vpnSessions.userEmail, pattern),
+        sql`CAST(${vpnSessions.vpnIp} AS TEXT) ILIKE ${pattern}`
+      );
+      if (searchCond) {
+        conditions.push(searchCond);
+      }
     }
 
     const whereClause =
@@ -165,6 +178,14 @@ export class InMemoryVpnSessionRepository implements VpnSessionRepository {
         if (params.userId && row.userId !== params.userId) return false;
         if (params.deviceId && row.deviceId !== params.deviceId) return false;
         if (params.status && row.status !== params.status) return false;
+        if (params.search) {
+          const needle = params.search.toLowerCase();
+          const matchesField =
+            row.deviceName.toLowerCase().includes(needle) ||
+            row.vpnIp.toLowerCase().includes(needle) ||
+            row.userEmail.toLowerCase().includes(needle);
+          if (!matchesField) return false;
+        }
         return true;
       })
       .sort((a, b) => b.connectedAt.getTime() - a.connectedAt.getTime());
