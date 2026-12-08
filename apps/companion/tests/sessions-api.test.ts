@@ -210,4 +210,41 @@ describe("GET /api/companion/sessions", () => {
     });
     expect(verifySignedSessionCookie(expiredCookie, secret)).toBeNull();
   });
+
+  it("supports ?search= filtering by device name or VPN IP while preserving RBAC", async () => {
+    process.env.NETBIRD_API_MODE = "mock";
+    const repository = new InMemoryVpnSessionRepository(
+      createMockSeedSessions()
+    );
+    const netbirdClient = createNetBirdClient({ mode: "mock" });
+
+    // Alice searches for LAPTOP -> matches only her LAPTOP-WIN11-02
+    const userRes = await handleGetSessions(
+      new Request(
+        "http://portal.mango.localhost:8080/api/companion/sessions?search=laptop",
+        { headers: { "x-mango-mock-user": "alice@company.local" } }
+      ),
+      { repository, netbirdClient }
+    );
+    expect(userRes.status).toBe(200);
+    const userBody = (await userRes.json()) as {
+      items: Array<{ deviceName: string }>;
+      pagination: { total: number };
+    };
+    expect(userBody.pagination.total).toBe(1);
+    expect(userBody.items[0].deviceName).toBe("LAPTOP-WIN11-02");
+
+    // Alice searches for ADMIN -> must return 0 (RBAC isolation enforced)
+    const isolatedRes = await handleGetSessions(
+      new Request(
+        "http://portal.mango.localhost:8080/api/companion/sessions?search=ADMIN",
+        { headers: { "x-mango-mock-user": "alice@company.local" } }
+      ),
+      { repository, netbirdClient }
+    );
+    const isolatedBody = (await isolatedRes.json()) as {
+      pagination: { total: number };
+    };
+    expect(isolatedBody.pagination.total).toBe(0);
+  });
 });

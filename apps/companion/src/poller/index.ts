@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import { closeDb } from "@/db";
 import { DrizzleVpnSessionRepository } from "@/db/sessions-repository";
 import { createNetBirdClient } from "@/lib/netbird/client";
@@ -20,13 +21,14 @@ export function parsePollIntervalSeconds(
   return parsed;
 }
 
-async function main(): Promise<void> {
+export async function runPoller(): Promise<void> {
   const intervalSeconds = parsePollIntervalSeconds();
   const client = createNetBirdClient();
   const repository = new DrizzleVpnSessionRepository();
 
   let running = true;
   let timer: NodeJS.Timeout | null = null;
+  let inFlightTick: Promise<void> | null = null;
 
   const stop = async (signal: string) => {
     if (!running) return;
@@ -36,8 +38,11 @@ async function main(): Promise<void> {
       timer = null;
     }
     console.log(
-      `[poller] Received ${signal}, closing PostgreSQL pool and exiting.`
+      `[poller] Received ${signal}, waiting for in-flight poll before closing PostgreSQL pool.`
     );
+    if (inFlightTick) {
+      await inFlightTick;
+    }
     await closeDb();
   };
 
@@ -54,8 +59,7 @@ async function main(): Promise<void> {
 
   let isStartup = true;
 
-  const tick = async () => {
-    if (!running) return;
+  const executeTick = async () => {
     try {
       const [peers, users] = await Promise.all([
         client.listPeers(),
@@ -78,15 +82,31 @@ async function main(): Promise<void> {
       const message = error instanceof Error ? error.message : String(error);
       console.error(`[poller] Poll cycle failed: ${message}`);
     }
-
-    if (running) {
-      timer = setTimeout(() => {
-        void tick();
-      }, intervalSeconds * 1000);
-    }
   };
 
-  await tick();
+  const scheduleNext = () => {
+    if (!running) return;
+    timer = setTimeout(() => {
+      void runTickAndSchedule();
+    }, intervalSeconds * 1000);
+  };
+
+  const runTickAndSchedule = async () => {
+    if (!running) return;
+    inFlightTick = executeTick().finally(() => {
+      inFlightTick = null;
+    });
+    await inFlightTick;
+    scheduleNext();
+  };
+
+  await runTickAndSchedule();
 }
 
-void main();
+const isDirectEntrypoint =
+  typeof process.argv[1] === "string" &&
+  pathToFileURL(process.argv[1]).href === import.meta.url;
+
+if (isDirectEntrypoint) {
+  void runPoller();
+}

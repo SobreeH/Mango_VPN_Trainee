@@ -32,7 +32,7 @@ export function MangoLogo({ height = 34 }: { height?: number }) {
         fontSize="40"
         fontWeight="800"
         letterSpacing="-0.04em"
-        fill="#231F20"
+        fill="var(--mango-text-primary, #231F20)"
       >
         mango
       </text>
@@ -43,7 +43,7 @@ export function MangoLogo({ height = 34 }: { height?: number }) {
         fontSize="11.5"
         fontWeight="600"
         letterSpacing="-0.01em"
-        fill="#231F20"
+        fill="var(--mango-text-primary, #231F20)"
       >
         Grow your success
       </text>

@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { AuthenticatedUser } from "@/lib/auth/request-user";
 import { getMessages, type Locale } from "@/lib/i18n";
 import type { NetBirdApiMode, NetBirdPeer } from "@/lib/netbird/types";
+import { buildSessionsCsv } from "@/lib/sessions/csv";
 import { MangoLogo } from "./MangoLogo";
 
 export interface SerializedSession {
@@ -63,7 +64,32 @@ export function PortalClient({
     useState<SerializedSession[]>(initialSessions);
   const [pagination, setPagination] = useState(initialPagination);
   const [statusFilter, setStatusFilter] = useState<string>("");
+  const [searchQuery, setSearchQuery] = useState<string>("");
   const [loadingSessions, setLoadingSessions] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("mango_theme");
+      if (saved === "dark" || saved === "light") {
+        setTheme(saved);
+        document.documentElement.setAttribute("data-theme", saved);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    document.documentElement.setAttribute("data-theme", next);
+    try {
+      window.localStorage.setItem("mango_theme", next);
+    } catch {
+      // ignore storage errors
+    }
+  }
 
   const t = getMessages(locale);
   const connectedCount = devices.filter(
@@ -88,7 +114,11 @@ export function PortalClient({
     router.refresh();
   }
 
-  async function loadSessions(nextPage: number, nextStatus: string) {
+  async function loadSessions(
+    nextPage: number,
+    nextStatus: string,
+    nextSearch: string
+  ) {
     setLoadingSessions(true);
     try {
       const qs = new URLSearchParams({
@@ -97,6 +127,9 @@ export function PortalClient({
       });
       if (nextStatus) {
         qs.set("status", nextStatus);
+      }
+      if (nextSearch.trim()) {
+        qs.set("search", nextSearch.trim());
       }
       const res = await fetch(`/api/companion/sessions?${qs.toString()}`);
       if (res.ok) {
@@ -114,7 +147,32 @@ export function PortalClient({
 
   function handleStatusFilterChange(nextStatus: string) {
     setStatusFilter(nextStatus);
-    void loadSessions(1, nextStatus);
+    void loadSessions(1, nextStatus, searchQuery);
+  }
+
+  function handleSearchChange(nextSearch: string) {
+    setSearchQuery(nextSearch);
+    void loadSessions(1, statusFilter, nextSearch);
+  }
+
+  function handleRefresh() {
+    router.refresh();
+    if (user) {
+      void loadSessions(pagination.page, statusFilter, searchQuery);
+    }
+  }
+
+  function handleExportCsv() {
+    const csv = buildSessionsCsv(sessions, user?.role === "admin");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "mango-vpn-sessions.csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
   }
 
   return (
@@ -153,6 +211,26 @@ export function PortalClient({
                 EN
               </button>
             </div>
+
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={toggleTheme}
+              aria-label="Toggle color theme"
+            >
+              {theme === "dark" ? t.nav.lightMode : t.nav.darkMode}
+            </button>
+
+            {user && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleRefresh}
+                disabled={loadingSessions}
+              >
+                {t.nav.refresh}
+              </button>
+            )}
 
             {user ? (
               <>
@@ -285,7 +363,6 @@ export function PortalClient({
                         <tr>
                           <th>{t.devices.columnDevice}</th>
                           <th>{t.devices.columnVpnIp}</th>
-                          <th>{t.devices.columnOsVersion}</th>
                           <th>{t.devices.columnStatus}</th>
                           <th>{t.devices.columnLastSeen}</th>
                         </tr>
@@ -305,13 +382,15 @@ export function PortalClient({
                           return (
                             <tr key={device.id}>
                               <td>
-                                <strong>{device.name}</strong>
+                                <div className="device-name-cell">
+                                  <strong>{device.name}</strong>
+                                  <span className="device-meta">
+                                    {device.os} · v{device.version}
+                                  </span>
+                                </div>
                               </td>
                               <td>
                                 <span className="mono-badge">{device.ip}</span>
-                              </td>
-                              <td>
-                                {device.os} · v{device.version}
                               </td>
                               <td>
                                 <span className={`status-pill ${statusClass}`}>
@@ -366,19 +445,37 @@ export function PortalClient({
                   </p>
                 </div>
 
-                <select
-                  aria-label="Filter VPN Session status"
-                  className="filter-select"
-                  value={statusFilter}
-                  onChange={(e) => handleStatusFilterChange(e.target.value)}
-                >
-                  <option value="">{t.sessions.filterAll}</option>
-                  <option value="active">{t.sessions.filterActive}</option>
-                  <option value="disconnected">
-                    {t.sessions.filterDisconnected}
-                  </option>
-                  <option value="expired">{t.sessions.filterExpired}</option>
-                </select>
+                <div className="sessions-toolbar">
+                  <input
+                    type="search"
+                    aria-label={t.sessions.searchPlaceholder}
+                    className="search-input"
+                    placeholder={t.sessions.searchPlaceholder}
+                    value={searchQuery}
+                    onChange={(e) => handleSearchChange(e.target.value)}
+                  />
+                  <select
+                    aria-label="Filter VPN Session status"
+                    className="filter-select"
+                    value={statusFilter}
+                    onChange={(e) => handleStatusFilterChange(e.target.value)}
+                  >
+                    <option value="">{t.sessions.filterAll}</option>
+                    <option value="active">{t.sessions.filterActive}</option>
+                    <option value="disconnected">
+                      {t.sessions.filterDisconnected}
+                    </option>
+                    <option value="expired">{t.sessions.filterExpired}</option>
+                  </select>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={sessions.length === 0}
+                    onClick={handleExportCsv}
+                  >
+                    {t.sessions.exportCsv}
+                  </button>
+                </div>
               </div>
 
               {sessions.length === 0 ? (
@@ -461,7 +558,11 @@ export function PortalClient({
                     className="btn btn-secondary btn-sm"
                     disabled={loadingSessions || pagination.page <= 1}
                     onClick={() =>
-                      void loadSessions(pagination.page - 1, statusFilter)
+                      void loadSessions(
+                        pagination.page - 1,
+                        statusFilter,
+                        searchQuery
+                      )
                     }
                   >
                     {t.sessions.prevPage}
@@ -474,7 +575,11 @@ export function PortalClient({
                       pagination.page >= pagination.totalPages
                     }
                     onClick={() =>
-                      void loadSessions(pagination.page + 1, statusFilter)
+                      void loadSessions(
+                        pagination.page + 1,
+                        statusFilter,
+                        searchQuery
+                      )
                     }
                   >
                     {t.sessions.nextPage}

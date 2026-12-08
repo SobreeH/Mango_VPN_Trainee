@@ -20,6 +20,7 @@ const querySchema = z.object({
   status: z.enum(VPN_SESSION_STATUSES).optional(),
   deviceId: z.string().min(1).optional(),
   userId: z.string().min(1).optional(),
+  search: z.string().trim().max(100).optional(),
 });
 
 export interface SessionsRouteDeps {
@@ -65,6 +66,7 @@ export async function handleGetSessions(
     status: url.searchParams.get("status") ?? undefined,
     deviceId: url.searchParams.get("deviceId") ?? undefined,
     userId: url.searchParams.get("userId") ?? undefined,
+    search: url.searchParams.get("search") ?? undefined,
   });
 
   if (!parsed.success) {
@@ -77,7 +79,7 @@ export async function handleGetSessions(
     );
   }
 
-  const { page, pageSize, status, deviceId, userId } = parsed.data;
+  const { page, pageSize, status, deviceId, userId, search } = parsed.data;
 
   // Enforce strict RBAC: non-admin users can only view their own VPN Sessions
   const scopedUserId =
@@ -90,6 +92,7 @@ export async function handleGetSessions(
     status: status as VpnSessionStatus | undefined,
     deviceId,
     userId: scopedUserId,
+    search: search || undefined,
   });
 
   return NextResponse.json(

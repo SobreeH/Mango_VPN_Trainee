@@ -11,7 +11,10 @@
     "mockBanner": "โหมดจำลอง (Mock Mode)",
     "mockUser": "Alice (User)",
     "mockAdmin": "Admin",
-    "mockSignedOut": "ยังไม่ล็อกอิน"
+    "mockSignedOut": "ยังไม่ล็อกอิน",
+    "refresh": "รีเฟรช",
+    "darkMode": "โหมดมืด",
+    "lightMode": "โหมดสว่าง"
   },
   "auth": {
     "welcomeTitle": "ยินดีต้อนรับสู่ MANGO VPN Companion Portal",
@@ -38,7 +41,7 @@
     "columnLastSeen": "ออนไลน์ล่าสุด",
     "statusConnected": "เชื่อมต่อแล้ว",
     "statusDisconnected": "ไม่ได้เชื่อมต่อ",
-    "statusExpired": "Session หมดอายุ (ต้องยืนยัน MFA ใหม่)"
+    "statusExpired": "หมดอายุ (ยืนยัน MFA)"
   },
   "onboarding": {
     "title": "ติดตั้งและเชื่อมต่อ Windows VPN Client",
@@ -56,6 +59,8 @@
     "filterActive": "กำลังเชื่อมต่อ (active)",
     "filterDisconnected": "ตัดการเชื่อมต่อ (disconnected)",
     "filterExpired": "หมดอายุ (expired)",
+    "searchPlaceholder": "ค้นหา Device, VPN IP, อีเมล...",
+    "exportCsv": "ส่งออก CSV",
     "empty": "ไม่พบประวัติ VPN Session ที่ตรงกับเงื่อนไข",
     "columnUser": "ผู้ใช้งาน",
     "columnDevice": "Device",
