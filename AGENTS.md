@@ -22,9 +22,13 @@ Two developers work in parallel using agentic coding. **Hard-stop rule**: before
 
 > **CI enforces this boundary**: `.github/workflows/ci.yml` fails any PR that edits both Track A (`apps/companion/`, `theme/`) and Track B (`infra/`, `lab/`) paths unless the PR carries the `shared-contract` label.
 
-## Bilingual Language Policy (ภาษาไทย / English)
+## Bilingual Language Policy & Developer Auto-Identification (ภาษาไทย / English)
 
-- **Chat & Prompting**: Developers may prompt in **Thai or English**; always reply in the language the developer used, while still enforcing **100% of the guardrails** in this file regardless of prompt language.
+- **Prompt Language → Developer & Track Heuristic**:
+  - **Thai prompt (ภาษาไทย)** → assume the active developer is **Rain (`track:a`, `@Muhammadfarid09`)**. Reply in **Thai** and enforce **Track A** boundaries (`apps/companion/**`, `theme/**` only).
+  - **English prompt** → assume the active developer is **Sobree (`track:b`, `@SobreeH`)**. Reply in **English** and enforce **Track B** boundaries (`infra/**`, `lab/**` only).
+  - When uncertain (or when a task touches `shared-contract` files), verify the active GitHub user with `gh api user --jq .login` (`Muhammadfarid09` = Rain / `track:a`, `SobreeH` = Sobree / `track:b`) and ask before editing outside the confirmed track.
+- **Guardrails Apply Equally**: Enforce **100% of the guardrails** in this file regardless of prompt language.
 - **Code & Git**: Keep code identifiers, DB columns, API paths, branch names, and commit messages in **English** using canonical [`GLOSSARY.md`](GLOSSARY.md) terms (`Device`, `VPN Peer`, `VPN Session`, `VPN Policy`, `Companion Portal`, `Admin Dashboard`). PR descriptions and issue comments may be English or bilingual (Thai + English).
 
 ### สรุปกฎเหล็กสำหรับนักพัฒนาและ AI Agent (Thai Quick Guardrails — Track A / Rain)
