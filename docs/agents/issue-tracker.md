@@ -23,9 +23,9 @@ File issues only into the user's own repo. Never file into `mattpocock/skills` (
 Two developers work in parallel on this repo. Keep work isolated and visible through labels, assignees, and native dependencies:
 
 - **Track labels**: tag every created or triaged issue with its ownership label:
-  - `track:a` — **Rain** (Track A / Dev 1): Portal UI, Mock OIDC/TOTP Identity Provider, `users`, `roles`, `audit_logs`, `agent_versions`.
-  - `track:b` — **Sobree** (Track B / Dev 2): OSS VPN engine evaluation/setup, WireGuard server & `VPN Policy` enforcement, `devices`, `vpn_peers`, `vpn_sessions`, Windows Client Agent, GNS3 lab.
-  - `shared-contract` — add alongside the track label whenever an issue touches `migrations/`, `contracts/`, `GLOSSARY.md`, or `docs/adr/`.
+  - `track:a` — **Rain** (`@Muhammadfarid09`, Track A): `apps/companion/` (Next.js Companion Portal UI + API + 30s `vpn_sessions` poller & Postgres migrations) and `theme/` (company design tokens, logo, `theme.css`).
+  - `track:b` — **Sobree** (`@SobreeH`, Track B): `infra/` (Docker Compose for `netbird-server`, `dashboard`, `nginx`, `postgres`; Nginx routing; NetBird Dex/TOTP, `VPN Policy`, and `nb_version_check` config) and `lab/` (Phase 2 GNS3 lab & Windows VPN Client verification).
+  - `shared-contract` — add alongside the track label whenever an issue touches `contracts/`, `GLOSSARY.md`, `docs/adr/`, or `.github/`.
 - **Filter your queue**: `gh issue list --state open --label track:a` (Rain) or `--label track:b` (Sobree).
 - **Claim before coding**: check that the issue has no existing assignee, then run `gh issue edit <number> --add-assignee @me` as the first write before starting implementation so the other developer (and their agent) never picks up the same ticket.
 - **Cross-track dependencies**: whenever a `track:a` ticket depends on a `track:b` schema/API/contract (or vice versa), link it with `--blocked-by <n>` so neither developer starts unready work.

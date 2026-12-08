@@ -13,7 +13,11 @@
 > - [Thai Version (REQUIREMENTS.th.md)](./REQUIREMENTS.th.md)
 > - [Domain Glossary](../GLOSSARY.md)
 > - [ADR-0001: Use Standard TOTP Authenticator Instead of SMS OTP](../docs/adr/0001-totp-mfa-over-sms.md)
-> - [ADR-0002: Local Mock Identity Provider Behind an SSO-Ready Auth Boundary](../docs/adr/0002-mock-idp-for-future-sso.md)
+> - [ADR-0002: Local Mock Identity Provider (Superseded by ADR-0003)](../docs/adr/0002-mock-idp-for-future-sso.md)
+> - [ADR-0003: Adopt NetBird Self-Hosted as the Open-Source WireGuard VPN Foundation (Accepted)](../docs/adr/0003-open-source-vpn-foundation.md)
+> - [Shared Integration Contract](../contracts/netbird-integration.md)
+
+> **Phase 0 Outcome (Accepted 2026-12-08)**: [ADR-0003](../docs/adr/0003-open-source-vpn-foundation.md) selected **NetBird Self-Hosted (v0.62+ unified architecture) + Option B1 (Thin MANGO Companion App + Nginx Theme Overlay)**. NetBird natively owns `users`, `roles`, `devices`, `vpn_peers`, `vpn_policies`, `audit_logs`, `agent_versions` (`nb_version_check`), embedded Dex OIDC/TOTP IdP, and the official BSD-3-Clause Windows VPN Client. Our custom code is scoped strictly to `apps/companion/` (Next.js App Router + PostgreSQL `vpn_sessions` 30s poller), `theme/` (`/mango-theme/` CSS overlay), and `infra/` (Docker Compose + Nginx). Where earlier Phase 0 notes below mention building a custom Mock IdP, custom 8-table schema, or Headscale, **ADR-0003 takes precedence**.
 
 ---
 
@@ -158,20 +162,19 @@ Canonical terms are defined in [GLOSSARY.md](../GLOSSARY.md): **`Device`**, **`V
 
 ---
 
-## 5. Recommended 2-Developer Work Split
+## 5. Active 2-Developer Work Split (Post-ADR-0003)
 
-Recommended stack for AI-assisted productivity (adjust if Phase 0 selects a fork with a fixed stack): **TypeScript (Next.js/React)** for Portal, **Go or TypeScript (Node.js)** + **PostgreSQL** for Management API & Mock IdP.
+Stack locked by [ADR-0003](../docs/adr/0003-open-source-vpn-foundation.md): **Next.js App Router (TypeScript) + PostgreSQL** for `apps/companion/`, **NetBird Self-Hosted (`netbird-server` + unmodified `netbirdio/dashboard`) + Nginx** for `infra/`.
 
-| Track | Primary Owner | Responsibilities |
-| :--- | :--- | :--- |
-| **Track A — Portal, Auth & Admin** | **Developer 1** | MANGO VPN Portal UI (User Connect view + Admin Dashboard); Mock OIDC/TOTP Identity Provider API; JWT issuance/refresh; `users`, `roles`, `audit_logs`, and `agent_versions` APIs & UI |
-| **Track B — VPN Engine, Policies & Lab** | **Developer 2** | Phase 0 OSS VPN engine spike (Headscale/Defguard/etc.); WireGuard Server & `VPN Policy` enforcement; `devices`, `vpn_peers`, and `vpn_sessions` backend integration; Windows Client Agent setup; GNS3 VM lab topology |
+| Track | Primary Owner | Directories | Responsibilities |
+| :--- | :--- | :--- | :--- |
+| **Track A (`track:a`) — Companion App & Branding** | **Rain** (`@Muhammadfarid09`) | `apps/companion/`, `theme/` | **Companion Portal** UI (OIDC login, end-user onboarding/status, Windows VPN Client download, `VPN Session` history), Companion API + 30s NetBird `GET /api/peers` poller + PostgreSQL `vpn_sessions` schema, local `NETBIRD_API_MODE=mock` mode, and shared company design tokens + `/mango-theme/theme.css` overlay for the **Admin Dashboard** |
+| **Track B (`track:b`) — NetBird Infra, Policies & Lab** | **Sobree** (`@SobreeH`) | `infra/`, `lab/` | NetBird Self-Hosted Docker Compose (`netbird-server`, `dashboard`, `nginx`, `postgres`), Nginx reverse-proxy routing & `/mango-theme/` read-only mount, embedded Dex IdP + TOTP MFA setup, `VPN Policy` & `nb_version_check` posture check configuration, Windows VPN Client verification, and Phase 2 GNS3 lab topology |
 
-### Shared Contracts (Define First in Phase 1)
-To let both developers work in parallel with minimal merge conflicts:
-1. **Database Schema (`migrations/`)**: Agree on the 8-table PostgreSQL schema upfront.
-2. **OpenAPI / REST Spec**: Agree on the API contract between Portal ↔ Management API ↔ VPN Engine Adapter.
-3. **Auth / OIDC Contract**: Agree on JWT claims (`sub`, `role`, `device_id`, `mfa_verified`) issued by the Mock IdP.
+### Shared Contracts (`contracts/`, `GLOSSARY.md`, `docs/adr/`)
+Defined in [contracts/netbird-integration.md](../contracts/netbird-integration.md) so Rain and Sobree work in parallel with zero file overlap:
+1. **Nginx URL Routing & `/mango-theme/` Mount Contract**: Exact path/host routing between Companion Portal, Admin Dashboard, Dex OIDC, and static theme assets.
+2. **NetBird REST API & OIDC Contract**: Exact NetBird API endpoints/JSON shapes (`GET /api/peers`, `GET /api/users/current`) and OIDC client/env var contract (with `NETBIRD_API_MODE=mock` for offline Track A development).
 
 ---
 

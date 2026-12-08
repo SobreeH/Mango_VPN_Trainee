@@ -1,42 +1,60 @@
 # MANGO VPN — Agent Guardrails
 
-**Current Phase**: `Phase 0 — Open-Source Foundation Evaluation`  
-Stop and ask a human before scaffolding Phase 1, 2, or 3 application/infrastructure code until `docs/adr/0003-open-source-vpn-foundation.md` is accepted and this line is updated.
+**Current Phase**: `Phase 1 — Local Implementation (NetBird + MANGO Companion)`  
+[ADR-0003](docs/adr/0003-open-source-vpn-foundation.md) is **Accepted**. Do not scaffold Phase 2 (GNS3) or Phase 3 (AWS) production infrastructure outside Track B's planned tickets without human confirmation.
 
 ## Context Pointers
 
-- **Project scope, 8-table schema, phased roadmap, 2-dev split**: read [`.requirements/REQUIREMENTS.md`](.requirements/REQUIREMENTS.md) (Thai: [`.requirements/REQUIREMENTS.th.md`](.requirements/REQUIREMENTS.th.md)) before planning or implementing any task.
-- **Domain terminology**: read [`GLOSSARY.md`](GLOSSARY.md) before naming tables, APIs, types, or docs; use canonical terms (`Device`, `VPN Peer`, `VPN Session`, `VPN Policy`) and avoid listed synonyms.
-- **Architectural decisions**: read [`docs/adr/`](docs/adr/) before changing auth, MFA, SSO, or VPN engine design; follow every accepted ADR and ask a human before deviating.
+- **Architecture decision (source of truth)**: read [`docs/adr/0003-open-source-vpn-foundation.md`](docs/adr/0003-open-source-vpn-foundation.md) and [`contracts/netbird-integration.md`](contracts/netbird-integration.md) before writing any code.
+- **Project scope & phased roadmap**: read [`.requirements/REQUIREMENTS.md`](.requirements/REQUIREMENTS.md) (Thai: [`.requirements/REQUIREMENTS.th.md`](.requirements/REQUIREMENTS.th.md)).
+- **Domain terminology**: read [`GLOSSARY.md`](GLOSSARY.md) before naming tables, APIs, types, or docs; use canonical terms (`Device`, `VPN Peer`, `VPN Session`, `VPN Policy`, `Companion Portal`, `Admin Dashboard`) and avoid listed synonyms.
 - **OpenCode delegation (`psu-dot-blue`)**: load [`.agents/skills/provision-psu-models/SKILL.md`](.agents/skills/provision-psu-models/SKILL.md) before spawning OpenCode CLI workers.
 
-## Git & Pull Request Workflow
+## Strict Track Ownership & Directory Boundaries
 
-- Activate repo hooks once per clone: `git config core.hooksPath .githooks`.
-- Create a dedicated feature branch (`feat/...`, `fix/...`, `chore/...`, `docs/...`) for every task and land changes into `main` via Pull Request. Never commit or push directly to `main`, never force-push, and never run destructive resets (`git reset --hard`, `git clean -fd`).
-- Before opening a PR, check for merge conflicts against `origin/main`:
-  ```bash
-  git fetch origin main && git merge-tree "$(git merge-base HEAD origin/main)" HEAD origin/main
-  ```
-  Resolve any conflicts cleanly before requesting review.
-- Fill out every checkbox in [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md).
+Two developers work in parallel using agentic coding. **Hard-stop rule**: before editing any file, verify it belongs to your developer's track. If a task seems to require editing a file outside your track, **STOP and ask the human** instead of editing it.
 
-## Track Ownership & Shared Contracts
+| Track | Owner | Allowed Directories (Editable) | Forbidden Without Cross-Dev Approval |
+| :--- | :--- | :--- | :--- |
+| **Track A (`track:a`)** | **Rain** (`@Muhammadfarid09`) | `apps/companion/**`, `theme/**` | `infra/**`, `lab/**`, `contracts/**`, `GLOSSARY.md`, `docs/adr/**`, `.github/**`, `.githooks/**` |
+| **Track B (`track:b`)** | **Sobree** (`@SobreeH`) | `infra/**`, `lab/**` | `apps/companion/**`, `theme/**`, `contracts/**`, `GLOSSARY.md`, `docs/adr/**`, `.github/**`, `.githooks/**` |
+| **Shared (`shared-contract`)** | **Rain + Sobree** | `contracts/**`, `GLOSSARY.md`, `docs/adr/**`, `docs/agents/**`, `.github/**` | Requires `shared-contract` PR label and explicit review from both developers |
 
-- **Track A (Dev 1)**: Portal UI, Mock OIDC/TOTP Identity Provider, `users`, `roles`, `audit_logs`, `agent_versions`.
-- **Track B (Dev 2)**: OSS VPN engine evaluation/setup, WireGuard server & `VPN Policy` enforcement, `devices`, `vpn_peers`, `vpn_sessions`, Windows Client Agent, GNS3 lab.
-- **Shared contracts** (`migrations/`, `contracts/`, `GLOSSARY.md`, `docs/adr/`): ask a human before making breaking or schema-level edits so the other developer's track stays intact.
+> **CI enforces this boundary**: `.github/workflows/ci.yml` fails any PR that edits both Track A (`apps/companion/`, `theme/`) and Track B (`infra/`, `lab/`) paths unless the PR carries the `shared-contract` label.
 
-## VPN & Security Invariants
+## Zero-Skill Agentic Workflow (Mandatory for Every Task)
 
-- Load runtime secrets and config from `.env` files; commit only `.env.example` templates. Never commit `.env`, `*.key`, `*.pem`, `*.crt`, `privatekey`, `presharedkey`, or WireGuard `*.conf` files.
-- Never log raw passwords, JWTs, TOTP secrets, or WireGuard private keys.
-- Enforce TOTP MFA and `VPN Policy` checks on every production path; keep auth/policy mocks strictly inside test fixtures or the documented Phase 1 Mock IdP.
+Follow these steps in order even if no slash-command skill was invoked:
+
+1. **Activate hooks once per clone**: `git config core.hooksPath .githooks`
+2. **Read the GitHub issue first**: `gh issue view <number> --json number,title,body,labels,assignees,blockedBy`
+   - Verify the issue matches your track (`track:a` for Rain, `track:b` for Sobree).
+   - Verify it has **0 open blockers** and is not assigned to the other developer.
+   - Check the ticket's **Allowed paths** and **Do NOT touch** sections.
+3. **Claim the issue before coding**: `gh issue edit <number> --add-assignee @me`
+4. **Create a dedicated feature branch from latest `origin/main`**:
+   ```bash
+   git fetch origin main && git checkout -b feat/<issue-number>-<short-slug> origin/main
+   ```
+   Never commit or push directly to `main`, never force-push, and never run destructive resets (`git reset --hard`, `git clean -fd`).
+5. **Implement strictly inside your Allowed Directories**, run local linters/typechecks/tests, and verify against the issue's acceptance criteria.
+6. **Check for merge conflicts before opening a PR**:
+   ```bash
+   git fetch origin main && git merge-tree "$(git merge-base HEAD origin/main)" HEAD origin/main
+   ```
+7. **Open a Pull Request** targeting `main`, include `Closes #<number>`, fill out every checkbox in [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md), and apply your track label (`track:a`, `track:b`, or `shared-contract`).
+
+## VPN, Legal & Security Invariants
+
+- **Mandatory AGPLv3 Guardrail**: **NEVER clone, fork, vendor, or modify `netbird-server` or `netbirdio/dashboard` source code.** Always deploy unmodified upstream containers, keep `apps/companion/` communicating solely over NetBird's HTTP REST API, and preserve NetBird's copyright/license attribution notices.
+- **Secrets**: Load runtime secrets and config from `.env` files; commit only `.env.example` templates. Never commit `.env`, `*.key`, `*.pem`, `*.crt`, `privatekey`, `presharedkey`, or WireGuard `*.conf` files.
+- **Logging**: Never log raw passwords, JWTs, OIDC tokens, NetBird PATs, TOTP secrets, or WireGuard private keys.
+- **Auth & Mock Boundary**: Keep `NETBIRD_API_MODE=mock` strictly for local dev/tests; production paths must authenticate via NetBird's OIDC issuer (embedded Dex in Phase 1–2 → company SSO in Phase 3) and enforce TOTP MFA + `VPN Policy`.
 
 ## Completion Criterion
 
 A task is done only when all of the following hold:
-1. Changes stay strictly within the active phase and respect `GLOSSARY.md` and `docs/adr/`.
+1. Edits stay strictly within the assigned track's Allowed Directories and respect `GLOSSARY.md`, `contracts/netbird-integration.md`, and `docs/adr/`.
 2. All available linters, typechecks, and tests pass (and CI is green on the PR).
 3. Merge-conflict check against `origin/main` is clean and no secrets or untracked junk are staged.
 

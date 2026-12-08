@@ -5,6 +5,8 @@ node_modules/
 # Build artifacts
 dist/
 build/
+.next/
+out/
 *.tsbuildinfo
 dist-ssr/
 
@@ -22,8 +24,8 @@ presharedkey
 
 # WireGuard configurations
 *.conf
-!Rain/portal/nginx.conf
-!test-targets/nginx/harness.conf
+!infra/nginx/nginx.conf
+!infra/nginx/*.conf
 
 # Logs & Debug
 logs/

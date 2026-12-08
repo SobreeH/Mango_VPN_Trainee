@@ -1,8 +1,9 @@
 # ADR-0003: Adopt NetBird Self-Hosted as the Open-Source WireGuard VPN Foundation
 
-- **Status**: Proposed *(pending human review & acceptance before moving to Phase 1)*
-- **Date**: 2026-12-07
+- **Status**: Accepted *(Phase 0 complete; repo advanced to Phase 1)*
+- **Date**: 2026-12-08
 - **Phase**: Phase 0 — Open-Source Foundation Evaluation
+- **Supersedes**: [ADR-0002](./0002-mock-idp-for-future-sso.md)
 
 ## Context
 
@@ -23,11 +24,14 @@ We select **NetBird Self-Hosted (v0.62+ unified architecture; verified on `v0.84
    - Enforce MFA via **Peer Session Expiration** (e.g., 8-hour TTL + optional re-authentication after >10-minute disconnect) plus immediate Admin revocation.
 3. **8-Table Minimum Data Model Mapping**:
    - **Owned natively by NetBird**: `users`, `roles`, `devices` & `vpn_peers` (persistent overlay VPN IP per `Device`), `vpn_policies` (group-based CIDR + port/protocol policies & private subnet routing), `audit_logs` (`GET /api/events/audit`), and `agent_versions` (native `nb_version_check` posture check blocking outdated Windows clients).
-   - **Owned by MANGO Companion Service**: `vpn_sessions` table recording `user`, `device`, `vpn_ip`, `connected_at`, `disconnected_at`, and `status` via NetBird's free REST API *(no per-session byte counters in v1)*.
-4. **Consistent Company Visual Branding (Zero Upstream Fork)**:
-   - Maintain one shared set of **company design tokens** (colors, typography, logo, decorations) applied across both UIs:
-     - **Admin Dashboard** (internal IT Admins only): Keep `netbirdio/dashboard` **100% unmodified** and apply company colors/logo/typography via a **reverse-proxy CSS/asset theme overlay** (`nginx` `sub_filter` serving `/mango-theme/` from `'self'`).
-     - **Thin MANGO Companion Portal (B1)**: Build a lightweight, natively company-branded web app calling NetBird's REST API and authenticating against the **same OIDC issuer** (embedded Dex now → company SSO later) for end-user onboarding/status (`Connection`, `VPN IP`, Windows client download) and `vpn_sessions` history/reporting.
+   - **Owned by MANGO Companion App (`apps/companion/`)**: `vpn_sessions` table in PostgreSQL recording `user`, `device`, `vpn_ip`, `connected_at`, `disconnected_at`, and `status`. Because NetBird OSS does not emit connect/disconnect webhooks, the Companion App runs a lightweight **30-second background poller** against NetBird `GET /api/peers` to detect `connected` state transitions and persist `VPN Session` rows *(±30s timestamp granularity and no per-session byte counters are accepted v1 trade-offs)*.
+4. **Companion App Tech Stack & Consistent Company Visual Branding (Zero Upstream Fork)**:
+   - **Companion App Stack (`apps/companion/`)**: **TypeScript full-stack (Next.js App Router + PostgreSQL)** housing the **Companion Portal** UI, backend API routes, PostgreSQL migrations for `vpn_sessions`, and the 30s NetBird peer poller in one package. Supports a local `NETBIRD_API_MODE=mock` mode so Track A can develop and test offline in parallel with Track B.
+   - **Admin Dashboard Theme Overlay (`theme/`)**: Keep `netbirdio/dashboard` **100% unmodified** and apply shared company design tokens (colors, typography, logo) via Nginx `sub_filter` serving Rain's static `theme/` directory at `/mango-theme/` from `'self'`.
+5. **Two-Developer Parallel Ownership Split (Zero File Overlap)**:
+   - **Track A — Rain (`@Muhammadfarid09`)**: Owns `apps/companion/` (Companion Portal UI + API + `vpn_sessions` poller/DB) and `theme/` (shared design tokens, logo, `theme.css`).
+   - **Track B — Sobree (`@SobreeH`)**: Owns `infra/` (Docker Compose for `netbird-server`, `dashboard`, `nginx`, `postgres`; Nginx reverse-proxy routing; NetBird Dex/TOTP, `VPN Policy`, and `nb_version_check` config) and `lab/` (Phase 2 GNS3 topology & Windows VPN Client verification).
+   - **Shared Contracts (`contracts/`, `GLOSSARY.md`, `docs/adr/`)**: Defined in `contracts/netbird-integration.md` and reviewed by both developers.
 
 ## Enterprise Legal, License & Trademark Guardrails
 
@@ -59,4 +63,4 @@ Verified locally with Docker Compose (`netbirdio/netbird-server:latest` `v0.84.1
 ## Consequences
 
 - **Positive**: Dramatically reduces Phase 1–2 custom code (no custom Windows agent, no custom WireGuard server daemon, no custom Mock IdP, no custom firewall enforcer), while keeping full company visual consistency and zero enterprise licensing fees.
-- **Trade-offs**: NetBird OSS does not log per-session byte counters; reverse-proxy CSS selectors may need occasional updates on major `netbirdio/dashboard` upgrades; Track A & Track B will coordinate in Phase 1 around NetBird's REST API contract and our lightweight `vpn_sessions` Postgres schema.
+- **Trade-offs**: NetBird OSS does not log per-session byte counters or emit connect/disconnect webhooks (mitigated by the 30s `GET /api/peers` poller with ±30s timestamp granularity); reverse-proxy CSS selectors may need occasional updates on major `netbirdio/dashboard` upgrades; Track A (Rain) and Track B (Sobree) coordinate strictly through `contracts/netbird-integration.md`.

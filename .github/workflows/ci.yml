@@ -8,16 +8,22 @@ on:
 
 jobs:
   repo-hygiene:
-    name: Hygiene & Secret Guardrails
+    name: Hygiene, Secret & Track Guardrails
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Validate git hook scripts syntax
+      - name: Validate git hook scripts syntax and permissions
         run: |
           for hook in .githooks/*; do
             bash -n "$hook"
+            if [[ ! -x "$hook" ]]; then
+              echo "ERROR: Git hook is not executable: $hook (run chmod +x $hook)"
+              exit 1
+            fi
           done
 
       - name: Check for forbidden tracked secret/key files
@@ -36,4 +42,20 @@ jobs:
             exit 1
           fi
 
-      # Phase 1+: add lint, typecheck, and test jobs here once application code lands.
+      - name: Enforce Track A / Track B directory boundary on PRs
+        if: github.event_name == 'pull_request'
+        env:
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          changed_files="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")"
+          touches_a="$(echo "$changed_files" | grep -E '^(apps/companion|theme)/' || true)"
+          touches_b="$(echo "$changed_files" | grep -E '^(infra|lab)/' || true)"
+          if [[ -n "$touches_a" && -n "$touches_b" && ",$PR_LABELS," != *",shared-contract,"* ]]; then
+            echo "ERROR: PR modifies both Track A (apps/companion/, theme/) and Track B (infra/, lab/) paths."
+            echo "Split this into separate track PRs, or add the 'shared-contract' label after coordinating with both Rain and Sobree."
+            exit 1
+          fi
+
+      # Phase 1+: add Next.js lint, typecheck, and test jobs once apps/companion/ lands.

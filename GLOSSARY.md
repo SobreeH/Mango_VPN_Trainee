@@ -5,8 +5,8 @@ A self-hosted WireGuard VPN management system that lets authorized users authent
 ## Language
 
 **Device**:
-A physical or virtual Windows machine registered to a user with the Client Agent installed.
-_Avoid_: Client, endpoint, machine, host
+A physical or virtual Windows machine registered to a user with the VPN Client installed.
+_Avoid_: Client, endpoint, machine, host, Client Agent
 
 **VPN Peer**:
 The WireGuard cryptographic identity (public key and assigned VPN IP address) bound one-to-one to a registered Device.
@@ -19,3 +19,11 @@ _Avoid_: Connection, login session, lease
 **VPN Policy**:
 A named set of allowed private network CIDRs (and optional port or protocol rules) assigned to a role or user to control which internal resources they can reach over the VPN.
 _Avoid_: ACL, firewall rule, network permission
+
+**Companion Portal**:
+The company-branded end-user web application for onboarding, checking VPN connection status and assigned VPN IP, downloading the Windows VPN Client, and viewing VPN Session history.
+_Avoid_: Main portal, user dashboard, frontend
+
+**Admin Dashboard**:
+The internal IT Admin web interface for managing users, roles, Devices, VPN Policies, audit logs, and minimum VPN Client versions.
+_Avoid_: Admin portal, NetBird UI, backend dashboard
