@@ -1,0 +1,135 @@
+name: mango-vpn-local
+
+services:
+  # ---------------------------------------------------------------------------
+  # Unmodified NetBird Combined Server (Management + Signal + Relay + STUN + Dex)
+  # ---------------------------------------------------------------------------
+  netbird-server:
+    image: netbirdio/netbird-server:${NETBIRD_SERVER_TAG:-0.84.1}
+    restart: unless-stopped
+    command: ["--config", "/etc/netbird/config.yaml"]
+    environment:
+      NB_AUTH_SECRET: ${NB_AUTH_SECRET:-local-dev-netbird-auth-secret-change-me}
+      NB_SERVER_LOGLEVEL: ${NB_SERVER_LOGLEVEL:-info}
+    ports:
+      - "3478:3478/udp"
+    volumes:
+      - ./netbird/config.yaml:/etc/netbird/config.yaml:ro
+      - netbird_data:/var/lib/netbird
+    networks:
+      - mango-net
+
+  # ---------------------------------------------------------------------------
+  # Unmodified NetBird Admin Dashboard (AGPLv3 — zero source modification)
+  # ---------------------------------------------------------------------------
+  dashboard:
+    image: netbirdio/dashboard:${NETBIRD_DASHBOARD_TAG:-v2.100.0}
+    restart: unless-stopped
+    environment:
+      NETBIRD_MGMT_API_ENDPOINT: http://admin.mango.localhost:${NGINX_HTTP_PORT:-8080}
+      NETBIRD_MGMT_GRPC_API_ENDPOINT: http://admin.mango.localhost:${NGINX_HTTP_PORT:-8080}
+      AUTH_AUDIENCE: netbird-dashboard
+      AUTH_CLIENT_ID: netbird-dashboard
+      AUTH_CLIENT_SECRET: ""
+      AUTH_AUTHORITY: http://admin.mango.localhost:${NGINX_HTTP_PORT:-8080}/oauth2
+      USE_AUTH0: "false"
+      AUTH_SUPPORTED_SCOPES: "openid profile email groups"
+      AUTH_REDIRECT_URI: /nb-auth
+      AUTH_SILENT_REDIRECT_URI: /nb-silent-auth
+      NETBIRD_TOKEN_SOURCE: idToken
+    depends_on:
+      - netbird-server
+    networks:
+      - mango-net
+
+  # ---------------------------------------------------------------------------
+  # PostgreSQL dedicated to MANGO Companion App (vpn_sessions)
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: postgres:${POSTGRES_TAG:-16-alpine}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-mango_companion}
+      POSTGRES_USER: ${POSTGRES_USER:-mango}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mango}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mango} -d ${POSTGRES_DB:-mango_companion}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - mango-net
+
+  # ---------------------------------------------------------------------------
+  # Nginx Reverse Proxy (separate-hostname routing + /mango-theme/ overlay)
+  # ---------------------------------------------------------------------------
+  nginx:
+    image: nginx:${NGINX_TAG:-1.27-alpine}
+    restart: unless-stopped
+    ports:
+      - "${NGINX_HTTP_PORT:-8080}:8080"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ${MANGO_THEME_DIR:-./nginx/theme-fallback}:/usr/share/nginx/html/mango-theme:ro
+    depends_on:
+      - netbird-server
+      - dashboard
+    networks:
+      - mango-net
+
+  # ---------------------------------------------------------------------------
+  # Track A Service Hooks (enabled via: docker compose --profile companion up)
+  # ---------------------------------------------------------------------------
+  companion:
+    profiles: ["companion"]
+    build:
+      context: ../apps/companion
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://mango:mango@postgres:5432/mango_companion}
+      NETBIRD_API_MODE: ${NETBIRD_API_MODE:-live}
+      NETBIRD_API_BASE_URL: ${NETBIRD_API_BASE_URL:-http://netbird-server:80/api}
+      NETBIRD_API_TOKEN: ${NETBIRD_API_TOKEN:-}
+      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-http://admin.mango.localhost:8080/oauth2}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-mango-companion}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://portal.mango.localhost:8080}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      WINDOWS_CLIENT_DOWNLOAD_URL: ${WINDOWS_CLIENT_DOWNLOAD_URL:-https://pkgs.netbird.io/windows/x64}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      netbird-server:
+        condition: service_started
+    networks:
+      - mango-net
+
+  companion-poller:
+    profiles: ["companion"]
+    build:
+      context: ../apps/companion
+    command: ["npm", "run", "poller"]
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://mango:mango@postgres:5432/mango_companion}
+      NETBIRD_API_MODE: ${NETBIRD_API_MODE:-live}
+      NETBIRD_API_BASE_URL: ${NETBIRD_API_BASE_URL:-http://netbird-server:80/api}
+      NETBIRD_API_TOKEN: ${NETBIRD_API_TOKEN:-}
+      SESSION_POLL_INTERVAL_SECONDS: ${SESSION_POLL_INTERVAL_SECONDS:-30}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      netbird-server:
+        condition: service_started
+    networks:
+      - mango-net
+
+volumes:
+  netbird_data:
+  postgres_data:
+
+networks:
+  mango-net:
+    driver: bridge

@@ -1,0 +1,22 @@
+# NetBird Self-Hosted combined server configuration (Phase 1 local dev)
+# Secrets (authSecret, store encryption key) are injected via NB_* env vars from infra/.env.
+server:
+  listenAddress: ":80"
+  exposedAddress: "http://admin.mango.localhost:8080"
+  stunPorts:
+    - 3478
+  metricsPort: 9090
+  healthcheckAddress: ":9000"
+  logLevel: "info"
+  logFile: "console"
+  dataDir: "/var/lib/netbird"
+  store:
+    engine: "sqlite"
+  auth:
+    issuer: "http://admin.mango.localhost:8080/oauth2"
+    signKeyRefreshEnabled: true
+    dashboardRedirectURIs:
+      - "http://admin.mango.localhost:8080/nb-auth"
+      - "http://admin.mango.localhost:8080/nb-silent-auth"
+    cliRedirectURIs:
+      - "http://localhost:53000/"
