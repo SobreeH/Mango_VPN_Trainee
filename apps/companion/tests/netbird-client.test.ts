@@ -82,6 +82,49 @@ describe("NetBird API adapter", () => {
     );
   });
 
+  it("accepts NetBird Service Users with empty email in live listUsers()", async () => {
+    const mockFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify([
+          {
+            id: "user-owner-1",
+            email: "admin@company.local",
+            name: "Admin",
+            role: "owner",
+            status: "active",
+            is_blocked: false,
+            is_service_user: false,
+          },
+          {
+            id: "svc-user-1",
+            email: "",
+            name: "companion-poller",
+            role: "admin",
+            status: "active",
+            is_blocked: false,
+            is_service_user: true,
+          },
+        ]),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    const client = createNetBirdClient({
+      mode: "live",
+      baseUrl: "http://netbird-server:80/api",
+      token: "test-pat-value",
+      fetchImpl: mockFetch,
+    });
+
+    const users = await client.listUsers();
+    expect(users).toHaveLength(2);
+    expect(users[1]).toMatchObject({
+      id: "svc-user-1",
+      email: "",
+      is_service_user: true,
+    });
+  });
+
   it("requires baseUrl and token in live mode", () => {
     expect(() =>
       createNetBirdClient({ mode: "live", baseUrl: "", token: "abc" })

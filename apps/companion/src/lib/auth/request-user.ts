@@ -151,7 +151,10 @@ export async function resolveUserFromCookieHeader(
     if (verified) {
       const users = await listUsersCached(client);
       const matched = users.find(
-        (u) => u.email.toLowerCase() === verified.email.toLowerCase()
+        (u) =>
+          !u.is_service_user &&
+          u.email.length > 0 &&
+          u.email.toLowerCase() === verified.email.toLowerCase()
       );
       if (matched && !matched.is_blocked) {
         return toAuthenticatedUser(matched);
