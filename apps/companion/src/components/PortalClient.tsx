@@ -4,7 +4,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { AuthenticatedUser } from "@/lib/auth/request-user";
 import { getMessages, type Locale } from "@/lib/i18n";
-import type { NetBirdApiMode, NetBirdPeer } from "@/lib/netbird/types";
+import type {
+  NetBirdApiMode,
+  NetBirdPeer,
+  NetBirdUser,
+} from "@/lib/netbird/types";
 import { buildSessionsCsv } from "@/lib/sessions/csv";
 import {
   CheckIcon,
@@ -14,12 +18,12 @@ import {
   DownloadIcon,
   ExternalIcon,
   HistoryIcon,
-  LogoutIcon,
   MenuIcon,
   MoonIcon,
   OverviewIcon,
   RefreshIcon,
   SunIcon,
+  UsersIcon,
 } from "./Icons";
 import { MangoLogo } from "./MangoLogo";
 
@@ -39,6 +43,7 @@ export interface PortalClientProps {
   initialLocale: Locale;
   apiMode: NetBirdApiMode;
   user: AuthenticatedUser | null;
+  users: NetBirdUser[];
   devices: NetBirdPeer[];
   initialSessions: SerializedSession[];
   initialPagination: {
@@ -51,7 +56,7 @@ export interface PortalClientProps {
   adminDashboardUrl: string;
 }
 
-type ActiveTab = "overview" | "devices" | "sessions" | "setup";
+type ActiveTab = "overview" | "users" | "devices" | "sessions" | "setup";
 
 function formatTimestamp(iso: string, locale: Locale): string {
   const date = new Date(iso);
@@ -88,10 +93,16 @@ function formatDuration(
   return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
 }
 
+function shortUserName(email: string): string {
+  const idx = email.indexOf("@");
+  return idx > 0 ? email.slice(0, idx) : email;
+}
+
 export function PortalClient({
   initialLocale,
   apiMode,
   user,
+  users,
   devices,
   initialSessions,
   initialPagination,
@@ -109,7 +120,7 @@ export function PortalClient({
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [loadingSessions, setLoadingSessions] = useState(false);
   const [sessionsError, setSessionsError] = useState<string | null>(null);
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [copiedIp, setCopiedIp] = useState<string | null>(null);
 
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -117,6 +128,17 @@ export function PortalClient({
   const sessionsRequestIdRef = useRef(0);
 
   useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("mango_theme");
+      if (saved === "dark" || saved === "light") {
+        setTheme(saved);
+        document.documentElement.setAttribute("data-theme", saved);
+      } else {
+        document.documentElement.setAttribute("data-theme", "dark");
+      }
+    } catch {
+      // ignore storage errors
+    }
     return () => {
       if (searchDebounceRef.current) {
         clearTimeout(searchDebounceRef.current);
@@ -127,26 +149,27 @@ export function PortalClient({
     };
   }, []);
 
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem("mango_theme");
-      if (saved === "dark" || saved === "light") {
-        setTheme(saved);
-        document.documentElement.setAttribute("data-theme", saved);
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
-
   const t = getMessages(locale);
+  const isAdmin = user?.role === "admin";
   const connectedDevices = devices.filter(
     (d) => d.connected && !d.login_expired
   );
+  const expiredDevices = devices.filter((d) => d.login_expired);
   const primaryDevice = connectedDevices[0] ?? null;
 
-  function toggleTheme() {
-    const next = theme === "dark" ? "light" : "dark";
+  const userEmailById = new Map<string, string>();
+  const deviceCountByUserId = new Map<string, number>();
+  for (const u of users) {
+    userEmailById.set(u.id, u.email);
+  }
+  for (const d of devices) {
+    deviceCountByUserId.set(
+      d.user_id,
+      (deviceCountByUserId.get(d.user_id) ?? 0) + 1
+    );
+  }
+
+  function applyTheme(next: "dark" | "light") {
     setTheme(next);
     document.documentElement.setAttribute("data-theme", next);
     try {
@@ -270,7 +293,7 @@ export function PortalClient({
   }
 
   function handleExportCsv() {
-    const csv = buildSessionsCsv(sessions, user?.role === "admin");
+    const csv = buildSessionsCsv(sessions, isAdmin);
     const blob = new Blob(["\uFEFF", csv], {
       type: "text/csv;charset=utf-8;",
     });
@@ -289,73 +312,98 @@ export function PortalClient({
     setSidebarOpen(false);
   }
 
+  function renderLocaleAndThemeControls() {
+    return (
+      <>
+        <div
+          className="pill-toggle"
+          role="group"
+          aria-label="Language switcher"
+        >
+          <button
+            type="button"
+            className={`pill-toggle-btn ${locale === "th" ? "active" : ""}`}
+            onClick={() => void handleLocaleChange("th")}
+          >
+            TH
+          </button>
+          <button
+            type="button"
+            className={`pill-toggle-btn ${locale === "en" ? "active" : ""}`}
+            onClick={() => void handleLocaleChange("en")}
+          >
+            EN
+          </button>
+        </div>
+
+        <div className="pill-toggle" role="group" aria-label="Color theme">
+          <button
+            type="button"
+            className={`pill-toggle-btn ${theme === "light" ? "active" : ""}`}
+            onClick={() => applyTheme("light")}
+            aria-label={t.nav.lightMode}
+            title={t.nav.lightMode}
+          >
+            <SunIcon size={14} />
+          </button>
+          <button
+            type="button"
+            className={`pill-toggle-btn ${theme === "dark" ? "active" : ""}`}
+            onClick={() => applyTheme("dark")}
+            aria-label={t.nav.darkMode}
+            title={t.nav.darkMode}
+          >
+            <MoonIcon size={14} />
+          </button>
+        </div>
+      </>
+    );
+  }
+
   /* -----------------------------------------------------------------------
-   * Unauthenticated Architectural Split-Screen View (No Sidebar)
+   * Unauthenticated Split-Screen View (Images 2 & 3 Style + OIDC PKCE)
    * ----------------------------------------------------------------------- */
   if (!user) {
     return (
-      <div className="auth-split">
-        <aside className="auth-brand-pane">
-          <div>
-            <MangoLogo height={40} />
-            <div className="auth-brand-tag">MANGO VPN · Companion Portal</div>
-          </div>
-          <ul className="auth-spec-list">
-            <li>
-              <span className="auth-spec-dot" />
-              <span>{t.auth.specTunnel}</span>
-            </li>
-            <li>
-              <span className="auth-spec-dot" />
-              <span>{t.auth.specMfa}</span>
-            </li>
-            <li>
-              <span className="auth-spec-dot" />
-              <span>{t.auth.specExpiry}</span>
-            </li>
-            <li>
-              <span className="auth-spec-dot" />
-              <span>{t.auth.specPolicy}</span>
-            </li>
-          </ul>
-        </aside>
-
-        <main className="auth-form-pane">
-          <div className="auth-top-controls">
-            <div
-              className="locale-toggle"
-              role="group"
-              aria-label="Language switcher"
-            >
-              <button
-                type="button"
-                className={`locale-btn ${locale === "th" ? "active" : ""}`}
-                onClick={() => void handleLocaleChange("th")}
-              >
-                TH
-              </button>
-              <button
-                type="button"
-                className={`locale-btn ${locale === "en" ? "active" : ""}`}
-                onClick={() => void handleLocaleChange("en")}
-              >
-                EN
-              </button>
+      <div className="auth-page">
+        <header className="auth-header">
+          <div className="auth-brand-lockup logo-adapt">
+            <MangoLogo height={34} />
+            <div className="auth-brand-meta">
+              <span className="auth-brand-name">MANGO VPN</span>
+              <span className="auth-brand-company">{t.auth.companyName}</span>
             </div>
-            <button
-              type="button"
-              className="btn btn-secondary btn-icon"
-              onClick={toggleTheme}
-              aria-label={theme === "dark" ? t.nav.lightMode : t.nav.darkMode}
-              title={theme === "dark" ? t.nav.lightMode : t.nav.darkMode}
-            >
-              {theme === "dark" ? <SunIcon /> : <MoonIcon />}
-            </button>
           </div>
+          <div className="auth-controls">{renderLocaleAndThemeControls()}</div>
+        </header>
 
-          <div className="auth-form-center">
-            <h1>{t.auth.welcomeTitle}</h1>
-            <p>{t.auth.welcomeBody}</p>
+        <main className="auth-body">
+          <section className="auth-hero">
+            <h1>{t.auth.heroTitle}</h1>
+            <p>{t.auth.heroSubtitle}</p>
+            <ul className="auth-specs">
+              <li>
+                <span className="status-dot" style={{ color: "#68bb45" }} />
+                <span>{t.auth.specTunnel}</span>
+              </li>
+              <li>
+                <span className="status-dot" style={{ color: "#68bb45" }} />
+                <span>{t.auth.specMfa}</span>
+              </li>
+              <li>
+                <span className="status-dot" style={{ color: "#27bfa9" }} />
+                <span>{t.auth.specExpiry}</span>
+              </li>
+              <li>
+                <span className="status-dot" style={{ color: "#27bfa9" }} />
+                <span>{t.auth.specPolicy}</span>
+              </li>
+            </ul>
+          </section>
+
+          <section className="auth-card">
+            <h2>{t.auth.welcomeTitle}</h2>
+            <p className="auth-card-desc">{t.auth.welcomeBody}</p>
             <a
               href="/api/auth/login"
               className="btn btn-primary"
@@ -363,15 +411,15 @@ export function PortalClient({
             >
               {t.auth.signInButton}
             </a>
+            <p className="auth-it-note">{t.auth.itHelpNote}</p>
 
             {apiMode === "mock" && (
-              <div className="auth-mock-box">
-                <div className="auth-mock-label">{t.auth.mockHint}</div>
-                <div className="auth-mock-actions">
+              <div className="auth-mock-divider">
+                <div className="auth-mock-title">{t.auth.mockHint}</div>
+                <div className="auth-mock-row">
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
-                    style={{ flex: 1 }}
                     onClick={() => void handleMockSwitch("alice@company.local")}
                   >
                     {t.nav.mockUser}
@@ -379,7 +427,6 @@ export function PortalClient({
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
-                    style={{ flex: 1 }}
                     onClick={() => void handleMockSwitch("admin@company.local")}
                   >
                     {t.nav.mockAdmin}
@@ -387,20 +434,30 @@ export function PortalClient({
                 </div>
               </div>
             )}
-          </div>
+          </section>
         </main>
+
+        <footer className="auth-footer">{t.auth.copyright}</footer>
       </div>
     );
   }
 
   const currentTabTitle =
     activeTab === "overview"
-      ? t.nav.overview
-      : activeTab === "devices"
-        ? t.devices.title
-        : activeTab === "sessions"
-          ? t.sessions.title
-          : t.onboarding.title;
+      ? isAdmin
+        ? t.nav.overviewOrg
+        : t.nav.overview
+      : activeTab === "users"
+        ? t.users.title
+        : activeTab === "devices"
+          ? isAdmin
+            ? t.nav.devicesAll
+            : t.nav.devices
+          : activeTab === "sessions"
+            ? isAdmin
+              ? t.nav.sessionsAll
+              : t.nav.sessions
+            : t.onboarding.title;
 
   function renderDevicesTable(rows: NetBirdPeer[]) {
     if (rows.length === 0) {
@@ -419,16 +476,11 @@ export function PortalClient({
           </thead>
           <tbody>
             {rows.map((device) => {
-              const dotClass = device.login_expired
-                ? "dot-warning"
+              const pillClass = device.login_expired
+                ? "pill-warning"
                 : device.connected
-                  ? "dot-connected"
-                  : "dot-disconnected";
-              const textClass = device.login_expired
-                ? "text-warning"
-                : device.connected
-                  ? "text-connected"
-                  : "text-disconnected";
+                  ? "pill-connected"
+                  : "pill-disconnected";
               const statusLabel = device.login_expired
                 ? t.devices.statusExpired
                 : device.connected
@@ -443,6 +495,9 @@ export function PortalClient({
                       <strong>{device.name}</strong>
                       <span className="device-meta">
                         {device.os} · v{device.version}
+                        {isAdmin && userEmailById.get(device.user_id)
+                          ? ` · ${userEmailById.get(device.user_id)}`
+                          : ""}
                       </span>
                     </div>
                   </td>
@@ -461,8 +516,8 @@ export function PortalClient({
                     </span>
                   </td>
                   <td>
-                    <span className={`status-inline ${textClass}`}>
-                      <span className={`status-dot ${dotClass}`} />
+                    <span className={`status-pill ${pillClass}`}>
+                      <span className="status-dot" />
                       {statusLabel}
                     </span>
                   </td>
@@ -491,7 +546,7 @@ export function PortalClient({
           <table className="data-table">
             <thead>
               <tr>
-                {user?.role === "admin" && <th>{t.sessions.columnUser}</th>}
+                {isAdmin && <th>{t.sessions.columnUser}</th>}
                 <th>{t.sessions.columnDevice}</th>
                 <th>{t.sessions.columnVpnIp}</th>
                 <th>{t.sessions.columnConnectedAt}</th>
@@ -501,18 +556,12 @@ export function PortalClient({
             </thead>
             <tbody>
               {rows.map((session) => {
-                const dotClass =
+                const pillClass =
                   session.status === "active"
-                    ? "dot-connected"
+                    ? "pill-connected"
                     : session.status === "expired"
-                      ? "dot-warning"
-                      : "dot-disconnected";
-                const textClass =
-                  session.status === "active"
-                    ? "text-connected"
-                    : session.status === "expired"
-                      ? "text-warning"
-                      : "text-disconnected";
+                      ? "pill-warning"
+                      : "pill-disconnected";
                 const label =
                   session.status === "active"
                     ? t.sessions.statusActive
@@ -522,7 +571,7 @@ export function PortalClient({
 
                 return (
                   <tr key={session.id}>
-                    {user?.role === "admin" && <td>{session.userEmail}</td>}
+                    {isAdmin && <td>{session.userEmail}</td>}
                     <td>
                       <strong>{session.deviceName}</strong>
                     </td>
@@ -541,8 +590,8 @@ export function PortalClient({
                       )}
                     </td>
                     <td>
-                      <span className={`status-inline ${textClass}`}>
-                        <span className={`status-dot ${dotClass}`} />
+                      <span className={`status-pill ${pillClass}`}>
+                        <span className="status-dot" />
                         {label}
                       </span>
                     </td>
@@ -598,322 +647,388 @@ export function PortalClient({
   }
 
   /* -----------------------------------------------------------------------
-   * Authenticated Enterprise Sidebar Console
+   * Authenticated Floating Forest-Emerald Sidebar Console (Image 1 Style)
    * ----------------------------------------------------------------------- */
   return (
-    <div className="console-shell">
+    <div className="forest-wrapper">
+      <div className="utility-strip">
+        {apiMode === "mock" && (
+          <>
+            <span>{t.nav.mockBanner}</span>
+            <select
+              aria-label="Switch mock user"
+              className="mock-select"
+              value={user.email}
+              onChange={(e) => void handleMockSwitch(e.target.value)}
+            >
+              <option value="alice@company.local">{t.nav.mockUser}</option>
+              <option value="admin@company.local">{t.nav.mockAdmin}</option>
+              <option value="anonymous">{t.nav.mockSignedOut}</option>
+            </select>
+          </>
+        )}
+        {renderLocaleAndThemeControls()}
+      </div>
+
       <div
         className={`sidebar-backdrop ${sidebarOpen ? "open" : ""}`}
         onClick={() => setSidebarOpen(false)}
       />
 
-      <aside className={`sidebar ${sidebarOpen ? "open" : ""}`}>
-        <div className="sidebar-brand">
-          <div className="sidebar-brand-left">
-            <MangoLogo height={26} />
-            <span className="vpn-badge">VPN</span>
-          </div>
-          <button
-            type="button"
-            className="btn btn-secondary btn-icon mobile-only"
-            onClick={() => setSidebarOpen(false)}
-            aria-label="Close navigation"
-          >
-            <CloseIcon />
-          </button>
-        </div>
-
-        <nav className="sidebar-nav" aria-label="Companion Portal navigation">
-          <div className="nav-section-label">{t.nav.sectionMain}</div>
-
-          <button
-            type="button"
-            className={`nav-item ${activeTab === "overview" ? "active" : ""}`}
-            onClick={() => selectTab("overview")}
-          >
-            <span className="nav-item-left">
-              <OverviewIcon />
-              <span>{t.nav.overview}</span>
-            </span>
-          </button>
-
-          <button
-            type="button"
-            className={`nav-item ${activeTab === "devices" ? "active" : ""}`}
-            onClick={() => selectTab("devices")}
-          >
-            <span className="nav-item-left">
-              <DeviceIcon />
-              <span>{t.nav.devices}</span>
-            </span>
-            <span className="nav-count tabular">{devices.length}</span>
-          </button>
-
-          <button
-            type="button"
-            className={`nav-item ${activeTab === "sessions" ? "active" : ""}`}
-            onClick={() => selectTab("sessions")}
-          >
-            <span className="nav-item-left">
-              <HistoryIcon />
-              <span>{t.nav.sessions}</span>
-            </span>
-            <span className="nav-count tabular">{pagination.total}</span>
-          </button>
-
-          <button
-            type="button"
-            className={`nav-item ${activeTab === "setup" ? "active" : ""}`}
-            onClick={() => selectTab("setup")}
-          >
-            <span className="nav-item-left">
-              <DownloadIcon />
-              <span>{t.nav.setup}</span>
-            </span>
-          </button>
-
-          {user.role === "admin" && (
-            <>
-              <div className="nav-section-label">{t.nav.sectionAdmin}</div>
-              <a
-                href={adminDashboardUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="nav-item"
-              >
-                <span className="nav-item-left">
-                  <ExternalIcon />
-                  <span>{t.nav.adminDashboard}</span>
-                </span>
-              </a>
-            </>
-          )}
-        </nav>
-
-        <div className="sidebar-footer">
-          <div className="sidebar-user">
-            <span className="user-avatar">
-              {(user.name || user.email).charAt(0).toUpperCase()}
-            </span>
-            <div className="user-info">
-              <div className="user-email" title={user.email}>
-                {user.email}
-              </div>
-              <div className="user-role">
-                {user.role === "admin" ? t.nav.roleAdmin : t.nav.roleUser}
-              </div>
-            </div>
-          </div>
-
-          <div className="sidebar-controls">
-            <div
-              className="locale-toggle"
-              role="group"
-              aria-label="Language switcher"
-            >
+      <div className="forest-grid">
+        <aside className={`floating-sidebar ${sidebarOpen ? "open" : ""}`}>
+          <div className="sidebar-top">
+            <div className="sidebar-top-row logo-adapt">
+              <MangoLogo height={28} />
               <button
                 type="button"
-                className={`locale-btn ${locale === "th" ? "active" : ""}`}
-                onClick={() => void handleLocaleChange("th")}
+                className="btn btn-secondary btn-icon mobile-only"
+                onClick={() => setSidebarOpen(false)}
+                aria-label="Close navigation"
               >
-                TH
-              </button>
-              <button
-                type="button"
-                className={`locale-btn ${locale === "en" ? "active" : ""}`}
-                onClick={() => void handleLocaleChange("en")}
-              >
-                EN
+                <CloseIcon />
               </button>
             </div>
-
-            <div className="pagination-actions">
-              <button
-                type="button"
-                className="btn btn-secondary btn-icon"
-                onClick={toggleTheme}
-                aria-label={theme === "dark" ? t.nav.lightMode : t.nav.darkMode}
-                title={theme === "dark" ? t.nav.lightMode : t.nav.darkMode}
-              >
-                {theme === "dark" ? <SunIcon /> : <MoonIcon />}
-              </button>
-              <a
-                href="/api/auth/logout"
-                className="btn btn-secondary btn-icon"
-                aria-label={t.nav.signOut}
-                title={t.nav.signOut}
-              >
-                <LogoutIcon />
-              </a>
-            </div>
+            <span className="role-badge-pill">
+              {isAdmin ? t.nav.roleAdmin : t.nav.roleUser}
+            </span>
           </div>
-        </div>
-      </aside>
 
-      <div className="console-main-col">
-        <header className="topbar">
-          <div className="topbar-left">
+          <nav
+            className="sidebar-nav"
+            aria-label="Companion Portal navigation"
+          >
             <button
               type="button"
-              className="btn btn-secondary btn-icon mobile-only"
-              onClick={() => setSidebarOpen(true)}
-              aria-label="Open navigation"
+              className={`nav-item ${activeTab === "overview" ? "active" : ""}`}
+              onClick={() => selectTab("overview")}
             >
-              <MenuIcon />
-            </button>
-            <h1 className="topbar-title">{currentTabTitle}</h1>
-            <span className="topbar-meta tabular">
-              <span className="status-dot dot-connected" />
-              <span>{t.nav.portalOnline}</span>
-              <span>·</span>
-              <span>
-                {connectedDevices.length}/{devices.length}{" "}
-                {t.summary.connectedDevices}
+              <span className="nav-item-left">
+                <OverviewIcon />
+                <span>{isAdmin ? t.nav.overviewOrg : t.nav.overview}</span>
               </span>
-            </span>
-          </div>
+            </button>
 
-          <div className="topbar-right">
-            {apiMode === "mock" && (
-              <select
-                aria-label="Switch mock user"
-                className="mock-select"
-                value={user.email}
-                onChange={(e) => void handleMockSwitch(e.target.value)}
+            {isAdmin && (
+              <button
+                type="button"
+                className={`nav-item ${activeTab === "users" ? "active" : ""}`}
+                onClick={() => selectTab("users")}
               >
-                <option value="alice@company.local">
-                  {t.nav.mockBanner}: {t.nav.mockUser}
-                </option>
-                <option value="admin@company.local">
-                  {t.nav.mockBanner}: {t.nav.mockAdmin}
-                </option>
-                <option value="anonymous">
-                  {t.nav.mockBanner}: {t.nav.mockSignedOut}
-                </option>
-              </select>
+                <span className="nav-item-left">
+                  <UsersIcon />
+                  <span>{t.nav.users}</span>
+                </span>
+                <span className="nav-count tabular">{users.length}</span>
+              </button>
             )}
 
             <button
               type="button"
-              className="btn btn-secondary btn-icon"
-              onClick={handleRefresh}
-              disabled={loadingSessions}
-              aria-label={t.nav.refresh}
-              title={t.nav.refresh}
+              className={`nav-item ${activeTab === "devices" ? "active" : ""}`}
+              onClick={() => selectTab("devices")}
             >
-              <RefreshIcon />
+              <span className="nav-item-left">
+                <DeviceIcon />
+                <span>{isAdmin ? t.nav.devicesAll : t.nav.devices}</span>
+              </span>
+              <span className="nav-count tabular">{devices.length}</span>
             </button>
-          </div>
-        </header>
 
-        <main className="console-content">
+            <button
+              type="button"
+              className={`nav-item ${activeTab === "sessions" ? "active" : ""}`}
+              onClick={() => selectTab("sessions")}
+            >
+              <span className="nav-item-left">
+                <HistoryIcon />
+                <span>{isAdmin ? t.nav.sessionsAll : t.nav.sessions}</span>
+              </span>
+              <span className="nav-count tabular">{pagination.total}</span>
+            </button>
+
+            <button
+              type="button"
+              className={`nav-item ${activeTab === "setup" ? "active" : ""}`}
+              onClick={() => selectTab("setup")}
+            >
+              <span className="nav-item-left">
+                <DownloadIcon />
+                <span>{t.nav.setup}</span>
+              </span>
+            </button>
+          </nav>
+
+          <div className="sidebar-bottom">
+            <div className="sidebar-user-email" title={user.email}>
+              {user.email}
+            </div>
+            <a href="/api/auth/logout" className="sidebar-logout-link">
+              {t.nav.switchOrLogout}
+            </a>
+          </div>
+        </aside>
+
+        <main className="main-stack">
+          <header className="floating-header">
+            <div className="header-left">
+              <button
+                type="button"
+                className="btn btn-secondary btn-icon mobile-only"
+                onClick={() => setSidebarOpen(true)}
+                aria-label="Open navigation"
+              >
+                <MenuIcon />
+              </button>
+              <h1 className="header-title">{currentTabTitle}</h1>
+              <span className="status-pill pill-connected">
+                <span className="status-dot" />
+                {t.nav.portalOnline}
+              </span>
+            </div>
+
+            <div className="header-right">
+              <button
+                type="button"
+                className="btn btn-secondary btn-icon"
+                onClick={handleRefresh}
+                disabled={loadingSessions}
+                aria-label={t.nav.refresh}
+                title={t.nav.refresh}
+              >
+                <RefreshIcon />
+              </button>
+            </div>
+          </header>
+
           {activeTab === "overview" && (
             <>
-              <section className="connection-strip">
-                <div className="connection-strip-left">
-                  {primaryDevice ? (
-                    <>
-                      <div className="connection-primary">
-                        <span className="status-inline text-connected">
-                          <span className="status-dot dot-connected" />
-                          {t.devices.statusConnected}
-                        </span>
-                        <span>·</span>
-                        <span>{primaryDevice.name}</span>
-                      </div>
-                      <div className="connection-sub">
-                        <span>{t.devices.columnVpnIp}:</span>
-                        <span className="ip-copy-wrap">
-                          <code className="mono-code tabular">
-                            {primaryDevice.ip}
-                          </code>
-                          <button
-                            type="button"
-                            className={`copy-btn ${copiedIp === primaryDevice.ip ? "copied" : ""}`}
-                            onClick={() => void handleCopyIp(primaryDevice.ip)}
-                          >
-                            {copiedIp === primaryDevice.ip ? (
-                              <>
-                                <CheckIcon />
-                                <span>{t.summary.copied}</span>
-                              </>
-                            ) : (
-                              <>
-                                <CopyIcon />
-                                <span>{t.summary.copyIp}</span>
-                              </>
-                            )}
-                          </button>
-                        </span>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="connection-primary">
-                      <span className="status-inline text-disconnected">
-                        <span className="status-dot dot-disconnected" />
-                        {t.summary.noActiveDevice}
-                      </span>
+              <section className="metrics-shell" aria-label="Summary metrics">
+                {isAdmin ? (
+                  <div className="metric-tile">
+                    <span className="metric-label">{t.summary.usersLabel}</span>
+                    <span className="metric-value tabular">{users.length}</span>
+                  </div>
+                ) : (
+                  <div className="metric-tile">
+                    <span className="metric-label">
+                      {t.devices.columnVpnIp}
+                    </span>
+                    <span
+                      className="metric-value mono-code tabular"
+                      style={{ fontSize: "1.1rem" }}
+                    >
+                      {primaryDevice ? primaryDevice.ip : "—"}
+                    </span>
+                  </div>
+                )}
+
+                <div className="metric-tile">
+                  <span className="metric-label">
+                    {t.summary.connectedDevices}
+                  </span>
+                  <span className="metric-value tabular">
+                    {connectedDevices.length} / {devices.length}
+                  </span>
+                </div>
+
+                <div className="metric-tile">
+                  <span className="metric-label">
+                    {t.summary.recentSessions}
+                  </span>
+                  <span className="metric-value tabular">
+                    {pagination.total}
+                  </span>
+                </div>
+
+                <div className="metric-tile">
+                  <span className="metric-label">
+                    {t.summary.actionRequired}
+                  </span>
+                  <span className="metric-value tabular">
+                    {expiredDevices.length}
+                  </span>
+                </div>
+              </section>
+
+              <section className="two-col-cards">
+                <div className="glass-panel">
+                  <div className="panel-head">
+                    <div>
+                      <h2 className="panel-title">
+                        {t.summary.actionRequired}
+                      </h2>
+                      <p className="panel-sub">
+                        {t.summary.actionRequiredSubtitle}
+                      </p>
                     </div>
-                  )}
-                </div>
-
-                <a
-                  href={windowsDownloadUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn btn-primary btn-sm"
-                >
-                  <DownloadIcon size={14} />
-                  <span>{t.onboarding.downloadButton}</span>
-                </a>
-              </section>
-
-              <section className="panel">
-                <div className="panel-header">
-                  <div>
-                    <h2 className="panel-title">{t.devices.title}</h2>
-                    <p className="panel-subtitle">{t.devices.subtitle}</p>
                   </div>
-                  <button
-                    type="button"
-                    className="btn-link"
-                    onClick={() => selectTab("devices")}
-                  >
-                    {t.summary.viewAll} →
-                  </button>
+                  <div className="compact-list">
+                    {expiredDevices.length === 0 ? (
+                      <div className="empty-state">
+                        {t.summary.actionRequiredEmpty}
+                      </div>
+                    ) : (
+                      expiredDevices.map((dev) => (
+                        <div className="compact-row" key={dev.id}>
+                          <span className="compact-primary">{dev.name}</span>
+                          <span className="compact-mid">
+                            {userEmailById.get(dev.user_id) ?? dev.ip}
+                          </span>
+                          <span className="status-pill pill-warning">
+                            <span className="status-dot" />
+                            {t.summary.actionBadge}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
                 </div>
-                {renderDevicesTable(devices)}
+
+                <div className="glass-panel">
+                  <div className="panel-head">
+                    <div>
+                      <h2 className="panel-title">
+                        {t.summary.recentSessionsTitle}
+                      </h2>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn-link"
+                      onClick={() => selectTab("sessions")}
+                    >
+                      {t.summary.viewAll}
+                    </button>
+                  </div>
+                  <div className="compact-list">
+                    {sessions.length === 0 ? (
+                      <div className="empty-state">{t.sessions.empty}</div>
+                    ) : (
+                      sessions.slice(0, 5).map((s) => {
+                        const pillClass =
+                          s.status === "active"
+                            ? "pill-connected"
+                            : s.status === "expired"
+                              ? "pill-warning"
+                              : "pill-disconnected";
+                        const label =
+                          s.status === "active"
+                            ? t.sessions.statusActive
+                            : s.status === "expired"
+                              ? t.sessions.statusExpired
+                              : t.sessions.statusDisconnected;
+                        return (
+                          <div className="compact-row" key={s.id}>
+                            <span className="compact-primary">
+                              {shortUserName(s.userEmail)}
+                            </span>
+                            <span className="compact-mid mono-code">
+                              {s.deviceName}
+                            </span>
+                            <span className={`status-pill ${pillClass}`}>
+                              <span className="status-dot" />
+                              {label}
+                            </span>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
               </section>
 
-              <section className="panel">
-                <div className="panel-header">
-                  <div>
-                    <h2 className="panel-title">{t.sessions.title}</h2>
-                    <p className="panel-subtitle">
-                      {user.role === "admin"
-                        ? t.sessions.subtitleAdmin
-                        : t.sessions.subtitleUser}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn-link"
-                    onClick={() => selectTab("sessions")}
+              {isAdmin ? (
+                <section className="admin-callout">
+                  <div className="admin-callout-text">{t.nav.adminHint}</div>
+                  <a
+                    href={adminDashboardUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-teal"
                   >
-                    {t.summary.viewAll} →
-                  </button>
-                </div>
-                {renderSessionsTable(sessions.slice(0, 5), false)}
-              </section>
+                    <span>{t.nav.adminDashboard}</span>
+                    <ExternalIcon size={14} />
+                  </a>
+                </section>
+              ) : (
+                <section className="admin-callout">
+                  <div className="admin-callout-text">
+                    {t.onboarding.subtitle}
+                  </div>
+                  <a
+                    href={windowsDownloadUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-teal"
+                  >
+                    <DownloadIcon size={15} />
+                    <span>{t.onboarding.downloadButton}</span>
+                  </a>
+                </section>
+              )}
             </>
           )}
 
+          {activeTab === "users" && isAdmin && (
+            <section className="glass-panel">
+              <div className="panel-head">
+                <div>
+                  <h2 className="panel-title">{t.users.title}</h2>
+                  <p className="panel-sub">{t.users.subtitle}</p>
+                </div>
+              </div>
+              {users.length === 0 ? (
+                <div className="empty-state">{t.users.empty}</div>
+              ) : (
+                <div className="table-wrap">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>{t.users.columnName}</th>
+                        <th>{t.users.columnEmail}</th>
+                        <th>{t.users.columnRole}</th>
+                        <th>{t.users.columnDevices}</th>
+                        <th>{t.users.columnStatus}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {users.map((u) => (
+                        <tr key={u.id}>
+                          <td>
+                            <strong>{u.name || shortUserName(u.email)}</strong>
+                          </td>
+                          <td>{u.email}</td>
+                          <td>
+                            <span className="mono-code">{u.role}</span>
+                          </td>
+                          <td className="tabular">
+                            {deviceCountByUserId.get(u.id) ?? 0}
+                          </td>
+                          <td>
+                            <span
+                              className={`status-pill ${u.is_blocked ? "pill-disconnected" : "pill-connected"}`}
+                            >
+                              <span className="status-dot" />
+                              {u.is_blocked
+                                ? t.users.statusBlocked
+                                : t.users.statusActive}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          )}
+
           {activeTab === "devices" && (
-            <section className="panel">
-              <div className="panel-header">
+            <section className="glass-panel">
+              <div className="panel-head">
                 <div>
                   <h2 className="panel-title">{t.devices.title}</h2>
-                  <p className="panel-subtitle">{t.devices.subtitle}</p>
+                  <p className="panel-sub">{t.devices.subtitle}</p>
                 </div>
               </div>
               {renderDevicesTable(devices)}
@@ -921,12 +1036,12 @@ export function PortalClient({
           )}
 
           {activeTab === "sessions" && (
-            <section className="panel">
-              <div className="panel-header">
+            <section className="glass-panel">
+              <div className="panel-head">
                 <div>
                   <h2 className="panel-title">{t.sessions.title}</h2>
-                  <p className="panel-subtitle">
-                    {user.role === "admin"
+                  <p className="panel-sub">
+                    {isAdmin
                       ? t.sessions.subtitleAdmin
                       : t.sessions.subtitleUser}
                   </p>
@@ -979,8 +1094,12 @@ export function PortalClient({
               {sessionsError && (
                 <div
                   role="alert"
-                  className="empty-state text-disconnected"
-                  style={{ padding: "0.75rem 1.25rem", textAlign: "left" }}
+                  className="empty-state"
+                  style={{
+                    color: "var(--pill-danger-text)",
+                    padding: "0.75rem 1.25rem",
+                    textAlign: "left",
+                  }}
                 >
                   {sessionsError}
                 </div>
@@ -992,11 +1111,11 @@ export function PortalClient({
 
           {activeTab === "setup" && (
             <section className="setup-grid">
-              <div className="panel">
-                <div className="panel-header">
+              <div className="glass-panel">
+                <div className="panel-head">
                   <div>
                     <h2 className="panel-title">{t.onboarding.title}</h2>
-                    <p className="panel-subtitle">{t.onboarding.subtitle}</p>
+                    <p className="panel-sub">{t.onboarding.subtitle}</p>
                   </div>
                 </div>
                 <ol className="setup-steps">
@@ -1030,8 +1149,8 @@ export function PortalClient({
                 </ol>
               </div>
 
-              <aside className="panel">
-                <div className="panel-header">
+              <aside className="glass-panel">
+                <div className="panel-head">
                   <h2 className="panel-title">
                     {t.onboarding.requirementsTitle}
                   </h2>
@@ -1046,7 +1165,7 @@ export function PortalClient({
                     href={windowsDownloadUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="btn btn-primary"
+                    className="btn btn-teal"
                     style={{ width: "100%" }}
                   >
                     <DownloadIcon size={15} />
