@@ -1,0 +1,17 @@
+# MANGO VPN — Track Ownership (CODEOWNERS)
+# Track A (Rain): Companion App & Company Theme
+/apps/companion/  @Muhammadfarid09
+/theme/           @Muhammadfarid09
+
+# Track B (Sobree): NetBird Infra & Phase 2 GNS3 Lab
+/infra/           @SobreeH
+/lab/             @SobreeH
+
+# Shared Contracts & Repo Guardrails (requires review from both developers)
+/contracts/       @SobreeH @Muhammadfarid09
+/GLOSSARY.md      @SobreeH @Muhammadfarid09
+/AGENTS.md        @SobreeH @Muhammadfarid09
+/docs/adr/        @SobreeH @Muhammadfarid09
+/docs/agents/     @SobreeH @Muhammadfarid09
+/.github/         @SobreeH @Muhammadfarid09
+/.githooks/       @SobreeH @Muhammadfarid09

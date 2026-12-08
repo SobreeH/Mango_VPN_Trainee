@@ -13,7 +13,11 @@
 > - [ฉบับภาษาอังกฤษ (REQUIREMENTS.md)](./REQUIREMENTS.md)
 > - [คำศัพท์เฉพาะของระบบ (GLOSSARY.md)](../GLOSSARY.md)
 > - [ADR-0001: การใช้ TOTP Authenticator แทน SMS OTP](../docs/adr/0001-totp-mfa-over-sms.md)
-> - [ADR-0002: การทำ Mock Identity Provider เพื่อรองรับ SSO ของบริษัทในอนาคต](../docs/adr/0002-mock-idp-for-future-sso.md)
+> - [ADR-0002: การทำ Mock Identity Provider (ถูกแทนที่โดย ADR-0003)](../docs/adr/0002-mock-idp-for-future-sso.md)
+> - [ADR-0003: เลือกใช้ NetBird Self-Hosted + Option B1 (Accepted)](../docs/adr/0003-open-source-vpn-foundation.md)
+> - [Shared Integration Contract](../contracts/netbird-integration.md)
+
+> **อัปเดตผล Phase 0 (Accepted 2026-12-08)**: ตาม [ADR-0003](../docs/adr/0003-open-source-vpn-foundation.md) ทีมเลือกใช้ **NetBird Self-Hosted + Option B1** (Next.js App Router + PostgreSQL สำหรับ `apps/companion/` และ Nginx CSS Theme Overlay ใน `theme/`) โดยแบ่งงานใหม่เป็น **Track A (Rain)**: `apps/companion/` + `theme/` และ **Track B (Sobree)**: `infra/` + `lab/` หากข้อความเดิมด้านล่างกล่าวถึงการสร้าง Mock IdP เองหรือ Headscale ให้ยึดตาม **ADR-0003** และ **REQUIREMENTS.md** เป็นหลัก
 
 ---
 

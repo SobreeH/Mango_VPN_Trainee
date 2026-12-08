@@ -20,6 +20,6 @@ Apply these orthogonal labels alongside the triage role so Rain and Sobree can w
 
 | Label             | Owner  | Scope                                                                                                                |
 | ----------------- | ------ | -------------------------------------------------------------------------------------------------------------------- |
-| `track:a`         | Rain   | Track A (Dev 1): Portal UI, Mock OIDC/TOTP Identity Provider, `users`, `roles`, `audit_logs`, `agent_versions`       |
-| `track:b`         | Sobree | Track B (Dev 2): OSS VPN engine, WireGuard server & `VPN Policy` enforcement, `devices`, `vpn_peers`, `vpn_sessions`, Windows Client Agent, GNS3 lab |
-| `shared-contract` | Both   | Touches `migrations/`, `contracts/`, `GLOSSARY.md`, or `docs/adr/` — requires review from both Rain and Sobree       |
+| `track:a`         | Rain   | Track A (`@Muhammadfarid09`): `apps/companion/` (Companion Portal UI + API + `vpn_sessions` poller/DB) & `theme/`    |
+| `track:b`         | Sobree | Track B (`@SobreeH`): `infra/` (NetBird Docker stack, Nginx routing, Dex/TOTP, `VPN Policy`, `nb_version_check`) & `lab/` |
+| `shared-contract` | Both   | Touches `contracts/`, `GLOSSARY.md`, `docs/adr/`, or `.github/` — requires review from both Rain and Sobree          |
