@@ -39,3 +39,17 @@ A task is done only when all of the following hold:
 1. Changes stay strictly within the active phase and respect `GLOSSARY.md` and `docs/adr/`.
 2. All available linters, typechecks, and tests pass (and CI is green on the PR).
 3. Merge-conflict check against `origin/main` is clean and no secrets or untracked junk are staged.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs are tracked in GitHub Issues (`SobreeH/Mango_VPN_Trainee`) via the `gh` CLI, with `track:a` (Rain), `track:b` (Sobree), and `shared-contract` labels plus assignee claiming for 2-dev parallel work. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five canonical triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) plus `track:a` (Rain), `track:b` (Sobree), and `shared-contract` routing labels. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout (`GLOSSARY.md` and `docs/adr/` at the repo root), shared across Track A (Rain) and Track B (Sobree). See `docs/agents/domain.md`.
