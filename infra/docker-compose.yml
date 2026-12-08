@@ -77,7 +77,10 @@ services:
       - netbird-server
       - dashboard
     networks:
-      - mango-net
+      mango-net:
+        aliases:
+          - admin.mango.localhost
+          - portal.mango.localhost
 
   # ---------------------------------------------------------------------------
   # Track A Service Hooks (enabled via: docker compose --profile companion up)
