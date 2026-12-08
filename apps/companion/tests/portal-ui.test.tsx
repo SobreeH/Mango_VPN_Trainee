@@ -22,21 +22,22 @@ const BASE_PROPS: PortalClientProps = {
   adminDashboardUrl: "http://admin.mango.localhost:8080",
 };
 
-describe("Companion Portal UI rendering (th / en & auth states)", () => {
-  it("renders unauthenticated sign-in view in Thai and English", () => {
+describe("Companion Portal UI rendering (Sidebar Console, th / en & auth states)", () => {
+  it("renders architectural split-screen sign-in view in Thai and English without sidebar", () => {
     const thHtml = renderToStaticMarkup(<PortalClient {...BASE_PROPS} />);
-    expect(thHtml).toContain("ยินดีต้อนรับสู่ MANGO VPN Companion Portal");
+    expect(thHtml).toContain("เข้าสู่ระบบ Companion Portal");
     expect(thHtml).toContain("/api/auth/login");
     expect(thHtml).not.toContain("DESKTOP-WIN11-01");
+    expect(thHtml).not.toContain("console-shell");
 
     const enHtml = renderToStaticMarkup(
       <PortalClient {...BASE_PROPS} initialLocale="en" />
     );
-    expect(enHtml).toContain("Welcome to MANGO VPN Companion Portal");
+    expect(enHtml).toContain("Sign in to Companion Portal");
     expect(enHtml).toContain("Sign in with OIDC + TOTP MFA");
   });
 
-  it("renders authenticated User dashboard with Device, VPN Peer IP, Windows download & VPN Session history", () => {
+  it("renders authenticated User Sidebar Console with Device, VPN Peer IP, Copy IP, Windows download & VPN Session history", () => {
     const html = renderToStaticMarkup(
       <PortalClient
         {...BASE_PROPS}
@@ -57,22 +58,24 @@ describe("Companion Portal UI rendering (th / en & auth states)", () => {
             deviceName: "DESKTOP-WIN11-01",
             vpnIp: "100.64.0.12",
             connectedAt: "2026-12-08T08:00:00.000Z",
-            disconnectedAt: null,
-            status: "active",
+            disconnectedAt: "2026-12-08T09:30:00.000Z",
+            status: "disconnected",
           },
         ]}
         initialPagination={{ page: 1, pageSize: 10, total: 1, totalPages: 1 }}
       />
     );
 
+    expect(html).toContain("console-shell");
     expect(html).toContain("DESKTOP-WIN11-01");
     expect(html).toContain("100.64.0.12");
+    expect(html).toContain("1h 30m");
     expect(html).toContain("https://pkgs.netbird.io/windows/x64");
     expect(html).toContain("Download Windows VPN Client");
-    expect(html).not.toContain("Open Admin Dashboard");
+    expect(html).not.toContain("http://admin.mango.localhost:8080");
   });
 
-  it("renders Admin Dashboard link for Admin role", () => {
+  it("renders Admin Dashboard navigation item in Sidebar for Admin role", () => {
     const html = renderToStaticMarkup(
       <PortalClient
         {...BASE_PROPS}
@@ -87,7 +90,7 @@ describe("Companion Portal UI rendering (th / en & auth states)", () => {
       />
     );
 
-    expect(html).toContain("เปิด Admin Dashboard");
+    expect(html).toContain("Admin Dashboard");
     expect(html).toContain("http://admin.mango.localhost:8080");
   });
 });
