@@ -22,11 +22,12 @@ export const netBirdPeersResponseSchema = z.array(netBirdPeerSchema);
 
 export const netBirdUserSchema = z.object({
   id: z.string(),
-  email: z.string().email(),
+  email: z.union([z.string().email(), z.literal("")]),
   name: z.string(),
   role: z.string(),
   status: z.string(),
   is_blocked: z.boolean(),
+  is_service_user: z.boolean().optional(),
 });
 
 export const netBirdUsersResponseSchema = z.array(netBirdUserSchema);

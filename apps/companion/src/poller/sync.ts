@@ -44,7 +44,9 @@ export async function reconcilePeerSnapshot(
 
   const userEmailById = new Map<string, string>();
   for (const user of input.users) {
-    userEmailById.set(user.id, user.email);
+    if (user.email) {
+      userEmailById.set(user.id, user.email);
+    }
   }
 
   const peerByDeviceId = new Map<string, NetBirdPeer>();
