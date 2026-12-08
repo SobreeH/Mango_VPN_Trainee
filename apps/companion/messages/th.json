@@ -1,0 +1,74 @@
+{
+  "appTitle": "MANGO VPN — Companion Portal",
+  "portalSubtitle": "พอร์ทัลผู้ใช้งานสำหรับตรวจสอบสถานะ Device, VPN Peer IP และประวัติ VPN Session",
+  "nav": {
+    "portalOnline": "Portal ออนไลน์",
+    "signIn": "เข้าสู่ระบบด้วย MANGO SSO",
+    "signOut": "ออกจากระบบ",
+    "adminDashboard": "เปิด Admin Dashboard",
+    "roleAdmin": "ผู้ดูแลระบบ (Admin)",
+    "roleUser": "ผู้ใช้งาน (User)",
+    "mockBanner": "โหมดจำลอง (Mock Mode)",
+    "mockUser": "Alice (User)",
+    "mockAdmin": "Admin",
+    "mockSignedOut": "ยังไม่ล็อกอิน"
+  },
+  "auth": {
+    "welcomeTitle": "ยินดีต้อนรับสู่ MANGO VPN Companion Portal",
+    "welcomeBody": "เข้าสู่ระบบด้วยบัญชีบริษัทและยืนยันตัวตน 2 ขั้นตอน (TOTP MFA) เพื่อดูสถานะเครื่อง Windows, VPN Peer IP และประวัติการเชื่อมต่อของคุณ",
+    "signInButton": "เข้าสู่ระบบด้วย OIDC + TOTP MFA",
+    "mockHint": "ขณะนี้ทำงานในโหมด NETBIRD_API_MODE=mock คุณสามารถใช้แถบสลับบัญชีด้านบนเพื่อทดสอบมุมมอง User หรือ Admin ได้ทันที"
+  },
+  "summary": {
+    "portalStatus": "สถานะพอร์ทัล",
+    "online": "ออนไลน์",
+    "connectedDevices": "Device ที่เชื่อมต่ออยู่",
+    "totalDevices": "จากทั้งหมด",
+    "recentSessions": "ประวัติ VPN Session",
+    "apiMode": "โหมดการเชื่อมต่อ"
+  },
+  "devices": {
+    "title": "รายการ Windows Device และ VPN Peer",
+    "subtitle": "เครื่อง Windows ที่ลงทะเบียนกับบัญชีของคุณพร้อม Static VPN Peer IP",
+    "empty": "ยังไม่มี Windows Device ที่ลงทะเบียนในบัญชีนี้",
+    "columnDevice": "ชื่อ Device",
+    "columnVpnIp": "VPN Peer IP",
+    "columnOsVersion": "ระบบปฏิบัติการ / เวอร์ชัน",
+    "columnStatus": "สถานะ",
+    "columnLastSeen": "ออนไลน์ล่าสุด",
+    "statusConnected": "เชื่อมต่อแล้ว",
+    "statusDisconnected": "ไม่ได้เชื่อมต่อ",
+    "statusExpired": "Session หมดอายุ (ต้องยืนยัน MFA ใหม่)"
+  },
+  "onboarding": {
+    "title": "ติดตั้งและเชื่อมต่อ Windows VPN Client",
+    "subtitle": "สำหรับเครื่อง Windows 10 / 11 ของบริษัท",
+    "downloadButton": "ดาวน์โหลด Windows VPN Client",
+    "step1": "1. ดาวน์โหลดและติดตั้งโปรแกรม NetBird Windows Client อย่างเป็นทางการ",
+    "step2": "2. เปิดโปรแกรมแล้วกด Connect เพื่อยืนยันตัวตนด้วยบัญชีบริษัทและรหัส TOTP 6 หลัก",
+    "step3": "3. เมื่อเชื่อมต่อสำเร็จ เครื่องของคุณจะปรากฏในรายการ Device พร้อม VPN Peer IP ด้านบน"
+  },
+  "sessions": {
+    "title": "ประวัติ VPN Session",
+    "subtitleUser": "บันทึกประวัติการเชื่อมต่อและตัดการเชื่อมต่อของบัญชีคุณ",
+    "subtitleAdmin": "บันทึกประวัติการเชื่อมต่อ VPN Session ของผู้ใช้งานทั้งหมด",
+    "filterAll": "ทุกสถานะ",
+    "filterActive": "กำลังเชื่อมต่อ (active)",
+    "filterDisconnected": "ตัดการเชื่อมต่อ (disconnected)",
+    "filterExpired": "หมดอายุ (expired)",
+    "empty": "ไม่พบประวัติ VPN Session ที่ตรงกับเงื่อนไข",
+    "columnUser": "ผู้ใช้งาน",
+    "columnDevice": "Device",
+    "columnVpnIp": "VPN Peer IP",
+    "columnConnectedAt": "เวลาเชื่อมต่อ",
+    "columnDisconnectedAt": "เวลาตัดการเชื่อมต่อ",
+    "columnStatus": "สถานะ",
+    "statusActive": "กำลังเชื่อมต่อ",
+    "statusDisconnected": "ตัดการเชื่อมต่อแล้ว",
+    "statusExpired": "หมดอายุ",
+    "stillActive": "กำลังใช้งานอยู่",
+    "prevPage": "ก่อนหน้า",
+    "nextPage": "ถัดไป",
+    "pageOf": "หน้า"
+  }
+}
