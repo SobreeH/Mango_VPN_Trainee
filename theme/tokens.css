@@ -1,0 +1,126 @@
+/*
+ * MANGO VPN — Shared Company Design Tokens
+ *
+ * Consumed by:
+ *   1. Companion Portal (apps/companion/)
+ *   2. Unmodified NetBird Admin Dashboard overlay (/mango-theme/theme.css)
+ *
+ * CSP & Offline Guardrail:
+ *   - Zero external CDN links or @import URLs (strictly 'self' compliant).
+ *   - Uses system font stacks with Thai + Latin fallback for offline Phase 2 GNS3 readiness.
+ */
+
+:root {
+  /* Brand Palette — MANGO Amber / Gold */
+  --mango-brand-50: #fffbeb;
+  --mango-brand-100: #fef3c7;
+  --mango-brand-200: #fde68a;
+  --mango-brand-300: #fcd34d;
+  --mango-brand-400: #fbbf24;
+  --mango-brand-500: #f59e0b;
+  --mango-brand-600: #d97706;
+  --mango-brand-700: #b45309;
+  --mango-brand-800: #92400e;
+  --mango-brand-900: #78350f;
+
+  /* Primary Semantic Brand Aliases */
+  --mango-primary: var(--mango-brand-500);
+  --mango-primary-hover: var(--mango-brand-600);
+  --mango-primary-active: var(--mango-brand-700);
+  --mango-primary-subtle: rgba(245, 158, 11, 0.14);
+  --mango-primary-contrast: #0f172a;
+
+  /* Neutral Surfaces — Light Mode Default (Companion Portal) */
+  --mango-bg-canvas: #f8fafc;
+  --mango-bg-surface: #ffffff;
+  --mango-bg-elevated: #f1f5f9;
+  --mango-border-subtle: #e2e8f0;
+  --mango-border-strong: #cbd5e1;
+
+  /* Typography Colors — Light Mode */
+  --mango-text-primary: #0f172a;
+  --mango-text-secondary: #475569;
+  --mango-text-muted: #64748b;
+
+  /* Status Colors (VPN Peer / VPN Session states) */
+  --mango-status-connected: #10b981;
+  --mango-status-connected-bg: rgba(16, 185, 129, 0.14);
+  --mango-status-warning: #f59e0b;
+  --mango-status-warning-bg: rgba(245, 158, 11, 0.16);
+  --mango-status-disconnected: #ef4444;
+  --mango-status-disconnected-bg: rgba(239, 68, 68, 0.14);
+  --mango-status-info: #0ea5e9;
+  --mango-status-info-bg: rgba(14, 165, 233, 0.14);
+
+  /* Typography */
+  --mango-font-sans:
+    "Noto Sans Thai", "Sarabun", "Leelawadee UI", "Segoe UI", system-ui,
+    -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --mango-font-mono:
+    ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, Monaco, Consolas,
+    "Liberation Mono", "Courier New", monospace;
+
+  --mango-text-xs: 0.75rem;     /* 12px */
+  --mango-text-sm: 0.875rem;    /* 14px */
+  --mango-text-base: 1rem;      /* 16px */
+  --mango-text-lg: 1.125rem;    /* 18px */
+  --mango-text-xl: 1.25rem;     /* 20px */
+  --mango-text-2xl: 1.5rem;     /* 24px */
+  --mango-text-3xl: 1.875rem;   /* 30px */
+
+  --mango-leading-tight: 1.25;
+  --mango-leading-normal: 1.5;
+  --mango-leading-relaxed: 1.65;
+
+  /* Spacing Scale */
+  --mango-space-1: 0.25rem;   /* 4px */
+  --mango-space-2: 0.5rem;    /* 8px */
+  --mango-space-3: 0.75rem;   /* 12px */
+  --mango-space-4: 1rem;      /* 16px */
+  --mango-space-5: 1.25rem;   /* 20px */
+  --mango-space-6: 1.5rem;    /* 24px */
+  --mango-space-8: 2rem;      /* 32px */
+  --mango-space-10: 2.5rem;   /* 40px */
+  --mango-space-12: 3rem;     /* 48px */
+
+  /* Border Radii */
+  --mango-radius-sm: 0.375rem;  /* 6px */
+  --mango-radius-md: 0.5rem;    /* 8px */
+  --mango-radius-lg: 0.75rem;   /* 12px */
+  --mango-radius-xl: 1rem;      /* 16px */
+  --mango-radius-full: 9999px;
+
+  /* Elevation & Focus */
+  --mango-shadow-sm: 0 1px 2px 0 rgba(15, 23, 42, 0.06);
+  --mango-shadow-md: 0 4px 12px -2px rgba(15, 23, 42, 0.1);
+  --mango-shadow-lg: 0 12px 28px -6px rgba(15, 23, 42, 0.16);
+  --mango-focus-ring: 0 0 0 3px rgba(245, 158, 11, 0.45);
+
+  /* Motion */
+  --mango-transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --mango-transition-base: 220ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Dark Mode Tokens (Admin Dashboard & Dark Companion Portal) */
+:root.dark,
+[data-theme="dark"] {
+  --mango-primary: var(--mango-brand-400);
+  --mango-primary-hover: var(--mango-brand-500);
+  --mango-primary-active: var(--mango-brand-600);
+  --mango-primary-subtle: rgba(251, 191, 36, 0.15);
+  --mango-primary-contrast: #0f172a;
+
+  --mango-bg-canvas: #0b1120;
+  --mango-bg-surface: #111827;
+  --mango-bg-elevated: #1e293b;
+  --mango-border-subtle: #1f2937;
+  --mango-border-strong: #334155;
+
+  --mango-text-primary: #f8fafc;
+  --mango-text-secondary: #cbd5e1;
+  --mango-text-muted: #94a3b8;
+
+  --mango-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.35);
+  --mango-shadow-md: 0 6px 16px -2px rgba(0, 0, 0, 0.45);
+  --mango-shadow-lg: 0 16px 32px -6px rgba(0, 0, 0, 0.55);
+}

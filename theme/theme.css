@@ -1,0 +1,125 @@
+/*
+ * MANGO VPN — Admin Dashboard CSS Theme Overlay
+ *
+ * Injected into unmodified netbirdio/dashboard HTML via Nginx sub_filter:
+ *   <link rel="stylesheet" href="/mango-theme/theme.css">
+ *
+ * Guardrails:
+ *   - AGPLv3: Pure external CSS overlay only. Never modify NetBird source code
+ *     and never hide or strip NetBird copyright/license attribution notices.
+ *   - CSP: Strictly 'self' compliant. Zero external CDN links.
+ */
+
+@import url("/mango-theme/tokens.css");
+
+/* ---------------------------------------------------------------------------
+ * 1. Base Typography, Selection & Focus Accents
+ * --------------------------------------------------------------------------- */
+html,
+body {
+  font-family: var(--mango-font-sans);
+}
+
+::selection {
+  background-color: var(--mango-primary);
+  color: var(--mango-primary-contrast);
+}
+
+:focus-visible {
+  outline: 2px solid var(--mango-primary);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------------------
+ * 2. Top Brand Accent Bar & Subtle MANGO Visual Identity
+ *    Non-invasive indicator that preserves NetBird's own branding and notices.
+ * --------------------------------------------------------------------------- */
+body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    var(--mango-brand-400) 0%,
+    var(--mango-brand-500) 50%,
+    var(--mango-brand-600) 100%
+  );
+  z-index: 9999;
+  pointer-events: none;
+}
+
+/* MANGO company mark anchored in top navigation / sidebar header if present */
+header::after,
+aside nav::before {
+  background-repeat: no-repeat;
+  background-size: contain;
+}
+
+/* ---------------------------------------------------------------------------
+ * 3. NetBird Dashboard Accent Alignment (Primary Buttons, Active Links, Badges)
+ *    Targets standard Tailwind / Radix / NetBird accent utilities safely.
+ * --------------------------------------------------------------------------- */
+.bg-netbird,
+[class*="bg-netbird-"] {
+  background-color: var(--mango-primary);
+  color: var(--mango-primary-contrast);
+}
+
+.bg-netbird:hover,
+[class*="hover:bg-netbird-"]:hover {
+  background-color: var(--mango-primary-hover);
+}
+
+.text-netbird,
+[class*="text-netbird-"] {
+  color: var(--mango-primary);
+}
+
+.border-netbird,
+[class*="border-netbird-"] {
+  border-color: var(--mango-primary);
+}
+
+/* Active navigation pill accent */
+nav a[aria-current="page"],
+aside a[aria-current="page"] {
+  border-left: 3px solid var(--mango-primary);
+  background-color: var(--mango-primary-subtle);
+}
+
+/* ---------------------------------------------------------------------------
+ * 4. Same-Origin MANGO Logo Utility (usable on custom banners / Companion)
+ * --------------------------------------------------------------------------- */
+.mango-brand-logo {
+  display: inline-block;
+  width: 148px;
+  height: 32px;
+  background-image: url("/mango-theme/logo.svg");
+  background-repeat: no-repeat;
+  background-position: left center;
+  background-size: contain;
+}
+
+/* ---------------------------------------------------------------------------
+ * 5. Scrollbar Polish (Dark & Light)
+ * --------------------------------------------------------------------------- */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--mango-border-strong);
+  border-radius: var(--mango-radius-full);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--mango-primary);
+}
