@@ -8,7 +8,7 @@
 - **Architecture decision (source of truth)**: read [`docs/adr/0003-open-source-vpn-foundation.md`](docs/adr/0003-open-source-vpn-foundation.md) and [`contracts/netbird-integration.md`](contracts/netbird-integration.md) before writing any code.
 - **Project scope & phased roadmap**: read [`.requirements/REQUIREMENTS.md`](.requirements/REQUIREMENTS.md) (Thai: [`.requirements/REQUIREMENTS.th.md`](.requirements/REQUIREMENTS.th.md)).
 - **Domain terminology**: read [`GLOSSARY.md`](GLOSSARY.md) before naming tables, APIs, types, or docs; use canonical terms (`Device`, `VPN Peer`, `VPN Session`, `VPN Policy`, `Companion Portal`, `Admin Dashboard`) and avoid listed synonyms.
-- **OpenCode delegation (`psu-dot-blue`)**: load [`.agents/skills/provision-psu-models/SKILL.md`](.agents/skills/provision-psu-models/SKILL.md) before spawning OpenCode CLI workers.
+- **OpenCode delegation (`psu-dot-blue`)**: load the global `provision-psu-models` skill (`~/.gemini/config/skills/provision-psu-models/SKILL.md`) before spawning OpenCode CLI workers.
 
 ## Strict Track Ownership & Directory Boundaries
 
