@@ -11,7 +11,7 @@ import {
 import { resolveUserFromCookieHeader } from "@/lib/auth/request-user";
 import { LOCALE_COOKIE_NAME, resolveLocale } from "@/lib/i18n";
 import { createNetBirdClient, getNetBirdApiMode } from "@/lib/netbird/client";
-import type { NetBirdPeer } from "@/lib/netbird/types";
+import type { NetBirdPeer, NetBirdUser } from "@/lib/netbird/types";
 
 export const dynamic = "force-dynamic";
 
@@ -45,20 +45,30 @@ export default async function HomePage() {
   );
 
   let devices: NetBirdPeer[] = [];
+  let users: NetBirdUser[] = [];
   let initialSessions: SerializedSession[] = [];
   let initialPagination = { page: 1, pageSize: 10, total: 0, totalPages: 1 };
 
   if (user) {
-    const allPeers = await netbirdClient.listPeers();
+    const [allPeers, allUsers] = await Promise.all([
+      netbirdClient.listPeers(),
+      netbirdClient.listUsers(),
+    ]);
+
     devices =
       user.role === "admin"
         ? allPeers
         : allPeers.filter((peer) => peer.user_id === user.id);
 
-    const repo =
-      process.env.DATABASE_URL
-        ? new DrizzleVpnSessionRepository()
-        : new InMemoryVpnSessionRepository(createMockSeedSessions());
+    // Filter out NetBird service accounts with empty emails for directory views
+    users =
+      user.role === "admin"
+        ? allUsers.filter((u) => u.email.trim().length > 0)
+        : allUsers.filter((u) => u.id === user.id);
+
+    const repo = process.env.DATABASE_URL
+      ? new DrizzleVpnSessionRepository()
+      : new InMemoryVpnSessionRepository(createMockSeedSessions());
 
     const result = await repo.listSessions({
       page: 1,
@@ -97,6 +107,7 @@ export default async function HomePage() {
       initialLocale={locale}
       apiMode={apiMode}
       user={user}
+      users={users}
       devices={devices}
       initialSessions={initialSessions}
       initialPagination={initialPagination}
