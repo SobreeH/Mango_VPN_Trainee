@@ -45,7 +45,7 @@
   /* Status Colors (VPN Peer / VPN Session states) */
   --mango-status-connected: #10b981;
   --mango-status-connected-bg: rgba(16, 185, 129, 0.14);
-  --mango-status-warning: #f59e0b;
+  --mango-status-warning: var(--mango-brand-500);
   --mango-status-warning-bg: rgba(245, 158, 11, 0.16);
   --mango-status-disconnected: #ef4444;
   --mango-status-disconnected-bg: rgba(239, 68, 68, 0.14);

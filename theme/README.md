@@ -36,12 +36,14 @@ This directory provides a single visual identity shared across:
 - `--mango-status-disconnected` / `--mango-status-disconnected-bg` — Disconnected / blocked `Device`
 - `--mango-status-info` / `--mango-status-info-bg` — Informational notices
 
-### Typography, Spacing & Radii
+### Typography, Spacing, Radii & Motion
 - `--mango-font-sans` (Thai + English system font stack), `--mango-font-mono` (for `VPN Peer` IPs & CIDRs)
 - `--mango-text-xs` … `--mango-text-3xl`
+- `--mango-leading-tight`, `--mango-leading-normal`, `--mango-leading-relaxed`
 - `--mango-space-1` … `--mango-space-12`
 - `--mango-radius-sm`, `--mango-radius-md`, `--mango-radius-lg`, `--mango-radius-xl`, `--mango-radius-full`
 - `--mango-shadow-sm`, `--mango-shadow-md`, `--mango-shadow-lg`, `--mango-focus-ring`
+- `--mango-transition-fast`, `--mango-transition-base`
 
 ---
 
@@ -49,7 +51,7 @@ This directory provides a single visual identity shared across:
 
 1. Import `theme/tokens.css` in the root stylesheet (e.g., `apps/companion/src/app/globals.css`) or copy/reference it via Next.js static asset bundling:
    ```css
-   @import "../../../theme/tokens.css";
+   @import "../../../../theme/tokens.css";
    ```
 2. Reference the tokens directly in Tailwind CSS v4 `@theme` blocks or standard CSS rules:
    ```css

@@ -51,35 +51,33 @@ body::before {
   pointer-events: none;
 }
 
-/* MANGO company mark anchored in top navigation / sidebar header if present */
-header::after,
-aside nav::before {
-  background-repeat: no-repeat;
-  background-size: contain;
-}
-
 /* ---------------------------------------------------------------------------
  * 3. NetBird Dashboard Accent Alignment (Primary Buttons, Active Links, Badges)
- *    Targets standard Tailwind / Radix / NetBird accent utilities safely.
+ *    Targets base Tailwind / NetBird utility classes without matching variant
+ *    prefixes such as hover:bg-netbird-* or dark:bg-netbird-*.
  * --------------------------------------------------------------------------- */
 .bg-netbird,
-[class*="bg-netbird-"] {
+[class^="bg-netbird-"],
+[class*=" bg-netbird-"] {
   background-color: var(--mango-primary);
   color: var(--mango-primary-contrast);
 }
 
 .bg-netbird:hover,
-[class*="hover:bg-netbird-"]:hover {
+[class^="hover:bg-netbird-"]:hover,
+[class*=" hover:bg-netbird-"]:hover {
   background-color: var(--mango-primary-hover);
 }
 
 .text-netbird,
-[class*="text-netbird-"] {
+[class^="text-netbird-"],
+[class*=" text-netbird-"] {
   color: var(--mango-primary);
 }
 
 .border-netbird,
-[class*="border-netbird-"] {
+[class^="border-netbird-"],
+[class*=" border-netbird-"] {
   border-color: var(--mango-primary);
 }
 
