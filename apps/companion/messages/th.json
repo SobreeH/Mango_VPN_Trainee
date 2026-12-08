@@ -50,7 +50,6 @@
     "empty": "ยังไม่มี Windows Device ที่ลงทะเบียนในบัญชีนี้",
     "columnDevice": "Device",
     "columnVpnIp": "VPN Peer IP",
-    "columnOsVersion": "ระบบปฏิบัติการ / เวอร์ชัน",
     "columnStatus": "สถานะ",
     "columnLastSeen": "ออนไลน์ล่าสุด",
     "statusConnected": "เชื่อมต่อแล้ว",

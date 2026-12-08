@@ -82,7 +82,8 @@ export class DrizzleVpnSessionRepository implements VpnSessionRepository {
       conditions.push(eq(vpnSessions.status, params.status));
     }
     if (params.search) {
-      const pattern = `%${params.search}%`;
+      const escaped = params.search.replace(/[\\%_]/g, "\\$&");
+      const pattern = `%${escaped}%`;
       const searchCond = or(
         ilike(vpnSessions.deviceName, pattern),
         ilike(vpnSessions.userEmail, pattern),
@@ -179,9 +180,11 @@ export class InMemoryVpnSessionRepository implements VpnSessionRepository {
         if (params.status && row.status !== params.status) return false;
         if (params.search) {
           const needle = params.search.toLowerCase();
-          const haystack =
-            `${row.deviceName} ${row.vpnIp} ${row.userEmail}`.toLowerCase();
-          if (!haystack.includes(needle)) return false;
+          const matchesField =
+            row.deviceName.toLowerCase().includes(needle) ||
+            row.vpnIp.toLowerCase().includes(needle) ||
+            row.userEmail.toLowerCase().includes(needle);
+          if (!matchesField) return false;
         }
         return true;
       })

@@ -7,7 +7,7 @@ export interface CsvSessionRecord {
   status: string;
 }
 
-const FORMULA_PREFIX = /^[=+\-@\t\r]/;
+const FORMULA_PREFIX = /^[\t\r\n ]*[=+\-@]/;
 
 function escapeCsvCell(raw: string): string {
   const safe = FORMULA_PREFIX.test(raw) ? `'${raw}` : raw;

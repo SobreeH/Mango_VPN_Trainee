@@ -43,6 +43,26 @@ describe("VPN Session CSV export", () => {
     );
     expect(userCsv).not.toContain("alice@company.local");
   });
+
+  it("neutralizes formula injection even with leading spaces, tabs, or newlines", () => {
+    const csv = buildSessionsCsv(
+      [
+        {
+          userEmail: "alice@company.local",
+          deviceName: '  =CMD("calc")',
+          vpnIp: "\n+1+1",
+          connectedAt: "\t@SUM(A1:A2)",
+          disconnectedAt: null,
+          status: "active",
+        },
+      ],
+      false
+    );
+
+    expect(csv).toContain(`"'  =CMD(""calc"")"`);
+    expect(csv).toContain(`"'\n+1+1"`);
+    expect(csv).toContain(`'\t@SUM(A1:A2)`);
+  });
 });
 
 describe("Poller interval parser (import-safe)", () => {

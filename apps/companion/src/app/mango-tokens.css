@@ -5,6 +5,7 @@
  */
 
 :root {
+  color-scheme: light;
   --mango-brand-50: #f4fbf0;
   --mango-brand-100: #e4f5db;
   --mango-brand-200: #c7ebb5;
@@ -67,6 +68,7 @@
 
 :root.dark,
 [data-theme="dark"] {
+  color-scheme: dark;
   --mango-primary: var(--mango-brand-400);
   --mango-primary-hover: var(--mango-brand-500);
   --mango-primary-active: var(--mango-brand-600);

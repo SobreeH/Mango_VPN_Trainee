@@ -50,7 +50,6 @@
     "empty": "No Windows Devices are registered to this account yet.",
     "columnDevice": "Device",
     "columnVpnIp": "VPN Peer IP",
-    "columnOsVersion": "OS / Client Version",
     "columnStatus": "Status",
     "columnLastSeen": "Last Seen",
     "statusConnected": "Connected",

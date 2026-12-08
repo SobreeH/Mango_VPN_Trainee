@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AuthenticatedUser } from "@/lib/auth/request-user";
 import { getMessages, type Locale } from "@/lib/i18n";
 import type { NetBirdApiMode, NetBirdPeer } from "@/lib/netbird/types";
@@ -108,8 +108,24 @@ export function PortalClient({
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [loadingSessions, setLoadingSessions] = useState(false);
+  const [sessionsError, setSessionsError] = useState<string | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [copiedIp, setCopiedIp] = useState<string | null>(null);
+
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sessionsAbortRef = useRef<AbortController | null>(null);
+  const sessionsRequestIdRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      if (searchDebounceRef.current) {
+        clearTimeout(searchDebounceRef.current);
+      }
+      if (sessionsAbortRef.current) {
+        sessionsAbortRef.current.abort();
+      }
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -175,7 +191,15 @@ export function PortalClient({
     nextStatus: string,
     nextSearch: string
   ) {
+    if (sessionsAbortRef.current) {
+      sessionsAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    sessionsAbortRef.current = controller;
+    const requestId = ++sessionsRequestIdRef.current;
+
     setLoadingSessions(true);
+    setSessionsError(null);
     try {
       const qs = new URLSearchParams({
         page: String(nextPage),
@@ -187,7 +211,12 @@ export function PortalClient({
       if (nextSearch.trim()) {
         qs.set("search", nextSearch.trim());
       }
-      const res = await fetch(`/api/companion/sessions?${qs.toString()}`);
+      const res = await fetch(`/api/companion/sessions?${qs.toString()}`, {
+        signal: controller.signal,
+      });
+      if (requestId !== sessionsRequestIdRef.current) {
+        return;
+      }
       if (res.ok) {
         const data = (await res.json()) as {
           items: SerializedSession[];
@@ -195,20 +224,42 @@ export function PortalClient({
         };
         setSessions(data.items);
         setPagination(data.pagination);
+      } else {
+        setSessionsError(`HTTP ${res.status}`);
+      }
+    } catch (error: unknown) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        return;
+      }
+      if (requestId === sessionsRequestIdRef.current) {
+        setSessionsError("Network error");
       }
     } finally {
-      setLoadingSessions(false);
+      if (requestId === sessionsRequestIdRef.current) {
+        setLoadingSessions(false);
+      }
     }
   }
 
   function handleStatusFilterChange(nextStatus: string) {
+    if (searchDebounceRef.current) {
+      clearTimeout(searchDebounceRef.current);
+      searchDebounceRef.current = null;
+    }
     setStatusFilter(nextStatus);
     void loadSessions(1, nextStatus, searchQuery);
   }
 
   function handleSearchChange(nextSearch: string) {
-    setSearchQuery(nextSearch);
-    void loadSessions(1, statusFilter, nextSearch);
+    const clamped = nextSearch.slice(0, 100);
+    setSearchQuery(clamped);
+    if (searchDebounceRef.current) {
+      clearTimeout(searchDebounceRef.current);
+    }
+    searchDebounceRef.current = setTimeout(() => {
+      searchDebounceRef.current = null;
+      void loadSessions(1, statusFilter, clamped);
+    }, 250);
   }
 
   function handleRefresh() {
@@ -220,7 +271,9 @@ export function PortalClient({
 
   function handleExportCsv() {
     const csv = buildSessionsCsv(sessions, user?.role === "admin");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob(["\uFEFF", csv], {
+      type: "text/csv;charset=utf-8;",
+    });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -885,6 +938,7 @@ export function PortalClient({
                     aria-label={t.sessions.searchPlaceholder}
                     className="search-input"
                     placeholder={t.sessions.searchPlaceholder}
+                    maxLength={100}
                     value={searchQuery}
                     onChange={(e) => handleSearchChange(e.target.value)}
                   />
@@ -921,6 +975,16 @@ export function PortalClient({
                   </button>
                 </div>
               </div>
+
+              {sessionsError && (
+                <div
+                  role="alert"
+                  className="empty-state text-disconnected"
+                  style={{ padding: "0.75rem 1.25rem", textAlign: "left" }}
+                >
+                  {sessionsError}
+                </div>
+              )}
 
               {renderSessionsTable(sessions, true)}
             </section>
