@@ -1,4 +1,9 @@
+import { useId } from "react";
+
 export function MangoLogo({ height = 34 }: { height?: number }) {
+  const uid = useId();
+  const topGradId = `${uid}-leaf-top`;
+  const sideGradId = `${uid}-leaf-side`;
   const width = Math.round((216 / 64) * height);
   return (
     <svg
@@ -10,12 +15,12 @@ export function MangoLogo({ height = 34 }: { height?: number }) {
       aria-label="Mango Consultant — Grow your success"
     >
       <defs>
-        <linearGradient id="mc-leaf-top" x1="0%" y1="100%" x2="100%" y2="0%">
+        <linearGradient id={topGradId} x1="0%" y1="100%" x2="100%" y2="0%">
           <stop offset="0%" stopColor="#86C341" />
           <stop offset="55%" stopColor="#68BB45" />
           <stop offset="100%" stopColor="#4E9F36" />
         </linearGradient>
-        <linearGradient id="mc-leaf-side" x1="0%" y1="0%" x2="100%" y2="100%">
+        <linearGradient id={sideGradId} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#86C341" />
           <stop offset="100%" stopColor="#4E9F36" />
         </linearGradient>
@@ -44,11 +49,11 @@ export function MangoLogo({ height = 34 }: { height?: number }) {
       </text>
       <path
         d="M153 26 C150 14, 161 5, 174 3 C176 14, 169 26, 155 27 Z"
-        fill="url(#mc-leaf-top)"
+        fill={`url(#${topGradId})`}
       />
       <path
         d="M159 29 C168 25, 180 30, 184 39 C174 41, 162 38, 159 29 Z"
-        fill="url(#mc-leaf-side)"
+        fill={`url(#${sideGradId})`}
       />
     </svg>
   );

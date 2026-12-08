@@ -93,6 +93,7 @@ export default async function HomePage() {
 
   return (
     <PortalClient
+      key={user?.id ?? "anonymous"}
       initialLocale={locale}
       apiMode={apiMode}
       user={user}

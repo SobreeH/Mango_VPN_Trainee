@@ -138,16 +138,48 @@ export async function discoverOidcMetadata(
   };
 }
 
-function extractEmailFromIdToken(idToken: string): string | null {
+export function extractEmailFromIdToken(
+  idToken: string,
+  expected: { issuerUrl: string; clientId: string; nowSeconds?: number }
+): string | null {
   const parts = idToken.split(".");
   if (parts.length < 2 || !parts[1]) return null;
   try {
     const payload = JSON.parse(
       Buffer.from(parts[1], "base64url").toString("utf8")
-    ) as { email?: unknown };
-    return typeof payload.email === "string" && payload.email
-      ? payload.email
-      : null;
+    ) as {
+      email?: unknown;
+      iss?: unknown;
+      aud?: unknown;
+      exp?: unknown;
+    };
+
+    if (typeof payload.email !== "string" || !payload.email) {
+      return null;
+    }
+
+    const expectedIss = expected.issuerUrl.replace(/\/+$/, "");
+    const actualIss =
+      typeof payload.iss === "string" ? payload.iss.replace(/\/+$/, "") : "";
+    if (!actualIss || actualIss !== expectedIss) {
+      return null;
+    }
+
+    const audMatches =
+      typeof payload.aud === "string"
+        ? payload.aud === expected.clientId
+        : Array.isArray(payload.aud) &&
+          payload.aud.includes(expected.clientId);
+    if (!audMatches) {
+      return null;
+    }
+
+    const nowSec = expected.nowSeconds ?? Math.floor(Date.now() / 1000);
+    if (typeof payload.exp !== "number" || payload.exp <= nowSec) {
+      return null;
+    }
+
+    return payload.email;
   } catch {
     return null;
   }
@@ -160,7 +192,7 @@ export async function handleOidcLogin(
   const clientId = process.env.OIDC_CLIENT_ID || "mango-companion";
   const publicUrl = getAppPublicUrl();
 
-  if (getNetBirdApiMode() === "mock" && !issuerUrl) {
+  if (getNetBirdApiMode() === "mock") {
     const res = NextResponse.redirect(`${publicUrl}/`);
     res.cookies.set(MOCK_USER_COOKIE_NAME, "alice@company.local", {
       httpOnly: false,
@@ -177,8 +209,25 @@ export async function handleOidcLogin(
     );
   }
 
-  const secret = getSessionSecret();
-  const metadata = await discoverOidcMetadata(issuerUrl, deps.fetchImpl);
+  let secret: string;
+  try {
+    secret = getSessionSecret();
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+
+  let metadata: OidcMetadata;
+  try {
+    metadata = await discoverOidcMetadata(issuerUrl, deps.fetchImpl);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    return NextResponse.json(
+      { error: `OIDC discovery unavailable: ${message}` },
+      { status: 502 }
+    );
+  }
+
   const { codeVerifier, codeChallenge, state } = generatePkcePair();
 
   const authUrl = new URL(metadata.authorization_endpoint);
@@ -241,7 +290,14 @@ export async function handleOidcCallback(
     );
   }
 
-  const secret = getSessionSecret();
+  let secret: string;
+  try {
+    secret = getSessionSecret();
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+
   const cookies = parseCookies(request.headers.get("cookie"));
   const rawTx = cookies.get(OIDC_TX_COOKIE_NAME);
   if (!rawTx) {
@@ -263,7 +319,16 @@ export async function handleOidcCallback(
   }
 
   const fetchImpl = deps.fetchImpl ?? fetch;
-  const metadata = await discoverOidcMetadata(issuerUrl, fetchImpl);
+  let metadata: OidcMetadata;
+  try {
+    metadata = await discoverOidcMetadata(issuerUrl, fetchImpl);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    return NextResponse.json(
+      { error: `OIDC discovery unavailable: ${message}` },
+      { status: 502 }
+    );
+  }
 
   const form = new URLSearchParams({
     grant_type: "authorization_code",
@@ -276,15 +341,24 @@ export async function handleOidcCallback(
     form.set("client_secret", clientSecret);
   }
 
-  const tokenRes = await fetchImpl(metadata.token_endpoint, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-      Accept: "application/json",
-    },
-    body: form.toString(),
-    cache: "no-store",
-  });
+  let tokenRes: Response;
+  try {
+    tokenRes = await fetchImpl(metadata.token_endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Accept: "application/json",
+      },
+      body: form.toString(),
+      cache: "no-store",
+    });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    return NextResponse.json(
+      { error: `OIDC token endpoint unreachable: ${message}` },
+      { status: 502 }
+    );
+  }
 
   if (!tokenRes.ok) {
     return NextResponse.json(
@@ -317,7 +391,10 @@ export async function handleOidcCallback(
   }
 
   if (!email && tokenJson.id_token) {
-    email = extractEmailFromIdToken(tokenJson.id_token);
+    email = extractEmailFromIdToken(tokenJson.id_token, {
+      issuerUrl,
+      clientId,
+    });
   }
 
   if (!email) {

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  extractEmailFromIdToken,
   generatePkcePair,
   handleLogout,
   handleMockSwitch,
@@ -8,6 +9,7 @@ import {
   OIDC_TX_COOKIE_NAME,
 } from "@/lib/auth/oidc";
 import {
+  MOCK_USER_COOKIE_NAME,
   SESSION_COOKIE_NAME,
   verifySignedSessionCookie,
 } from "@/lib/auth/request-user";
@@ -133,5 +135,103 @@ describe("OIDC Authorization Code + PKCE auth routes", () => {
       })
     );
     expect(res.status).toBe(403);
+  });
+
+  it("supports offline mock login even when OIDC_ISSUER_URL is set from .env.example", async () => {
+    process.env.NETBIRD_API_MODE = "mock";
+    process.env.OIDC_ISSUER_URL = "http://admin.mango.localhost:8080/oauth2";
+    process.env.APP_PUBLIC_URL = "http://portal.mango.localhost:8080";
+
+    const mockFetch = vi.fn<typeof fetch>();
+    const res = await handleOidcLogin({ fetchImpl: mockFetch });
+
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe(
+      "http://portal.mango.localhost:8080/"
+    );
+    expect(res.cookies.get(MOCK_USER_COOKIE_NAME)?.value).toBe(
+      "alice@company.local"
+    );
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it("validates iss, aud, and exp claims in extractEmailFromIdToken", () => {
+    const makeJwt = (payload: object) => {
+      const h = Buffer.from(JSON.stringify({ alg: "RS256" })).toString(
+        "base64url"
+      );
+      const p = Buffer.from(JSON.stringify(payload)).toString("base64url");
+      return `${h}.${p}.sig`;
+    };
+
+    const nowSec = 1_800_000_000;
+    const expected = {
+      issuerUrl: "http://admin.mango.localhost:8080/oauth2",
+      clientId: "mango-companion",
+      nowSeconds: nowSec,
+    };
+
+    expect(
+      extractEmailFromIdToken(
+        makeJwt({
+          email: "alice@company.local",
+          iss: "http://admin.mango.localhost:8080/oauth2/",
+          aud: "mango-companion",
+          exp: nowSec + 300,
+        }),
+        expected
+      )
+    ).toBe("alice@company.local");
+
+    expect(
+      extractEmailFromIdToken(
+        makeJwt({
+          email: "alice@company.local",
+          iss: "https://evil.example/oauth2",
+          aud: "mango-companion",
+          exp: nowSec + 300,
+        }),
+        expected
+      )
+    ).toBeNull();
+
+    expect(
+      extractEmailFromIdToken(
+        makeJwt({
+          email: "alice@company.local",
+          iss: "http://admin.mango.localhost:8080/oauth2",
+          aud: "other-client",
+          exp: nowSec + 300,
+        }),
+        expected
+      )
+    ).toBeNull();
+
+    expect(
+      extractEmailFromIdToken(
+        makeJwt({
+          email: "alice@company.local",
+          iss: "http://admin.mango.localhost:8080/oauth2",
+          aud: "mango-companion",
+          exp: nowSec - 10,
+        }),
+        expected
+      )
+    ).toBeNull();
+  });
+
+  it("returns HTTP 502 JSON error when OIDC discovery is unreachable in live mode", async () => {
+    process.env.NETBIRD_API_MODE = "live";
+    process.env.OIDC_ISSUER_URL = "http://admin.mango.localhost:8080/oauth2";
+    process.env.SESSION_SECRET = "0123456789abcdef0123456789abcdef";
+
+    const failingFetch = vi
+      .fn<typeof fetch>()
+      .mockRejectedValue(new Error("ECONNREFUSED"));
+
+    const res = await handleOidcLogin({ fetchImpl: failingFetch });
+    expect(res.status).toBe(502);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toContain("OIDC discovery unavailable");
   });
 });
