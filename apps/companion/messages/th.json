@@ -26,7 +26,9 @@
     "mockSignedOut": "ยังไม่ล็อกอิน",
     "refresh": "รีเฟรช",
     "darkMode": "โหมดมืด",
-    "lightMode": "โหมดสว่าง"
+    "lightMode": "โหมดสว่าง",
+    "skipToContent": "ข้ามไปยังเนื้อหาหลัก",
+    "lastUpdated": "อัปเดตล่าสุด"
   },
   "auth": {
     "companyName": "Mango Consultant Co., Ltd.",
@@ -110,6 +112,10 @@
     "filterExpired": "หมดอายุ",
     "searchPlaceholder": "ค้นหา Device, VPN IP, อีเมล...",
     "exportCsv": "ส่งออก CSV",
+    "csvExported": "ส่งออกไฟล์ CSV เรียบร้อยแล้ว",
+    "clearFilters": "ล้างตัวกรอง",
+    "retry": "ลองใหม่",
+    "loadError": "ไม่สามารถโหลดประวัติ VPN Session ได้ กรุณาลองใหม่อีกครั้ง",
     "empty": "ไม่พบประวัติ VPN Session ที่ตรงกับเงื่อนไข",
     "columnUser": "ผู้ใช้งาน",
     "columnDevice": "Device",

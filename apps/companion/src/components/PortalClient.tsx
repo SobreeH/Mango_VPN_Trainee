@@ -122,10 +122,24 @@ export function PortalClient({
   const [sessionsError, setSessionsError] = useState<string | null>(null);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [copiedIp, setCopiedIp] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
 
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sessionsAbortRef = useRef<AbortController | null>(null);
   const sessionsRequestIdRef = useRef(0);
+
+  function showToast(message: string) {
+    setToastMessage(message);
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = setTimeout(() => {
+      setToastMessage(null);
+      toastTimerRef.current = null;
+    }, 2400);
+  }
 
   useEffect(() => {
     try {
@@ -139,9 +153,21 @@ export function PortalClient({
     } catch {
       // ignore storage errors
     }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSidebarOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+
     return () => {
+      window.removeEventListener("keydown", handleKeyDown);
       if (searchDebounceRef.current) {
         clearTimeout(searchDebounceRef.current);
+      }
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
       }
       if (sessionsAbortRef.current) {
         sessionsAbortRef.current.abort();
@@ -201,6 +227,7 @@ export function PortalClient({
     try {
       await navigator.clipboard.writeText(ip);
       setCopiedIp(ip);
+      showToast(`${t.summary.copied}: ${ip}`);
       setTimeout(() => {
         setCopiedIp((current) => (current === ip ? null : current));
       }, 1500);
@@ -247,15 +274,21 @@ export function PortalClient({
         };
         setSessions(data.items);
         setPagination(data.pagination);
+        setLastUpdatedAt(
+          new Intl.DateTimeFormat(locale === "th" ? "th-TH" : "en-US", {
+            hour: "2-digit",
+            minute: "2-digit",
+          }).format(new Date())
+        );
       } else {
-        setSessionsError(`HTTP ${res.status}`);
+        setSessionsError(`${t.sessions.loadError} (HTTP ${res.status})`);
       }
     } catch (error: unknown) {
       if (error instanceof DOMException && error.name === "AbortError") {
         return;
       }
       if (requestId === sessionsRequestIdRef.current) {
-        setSessionsError("Network error");
+        setSessionsError(t.sessions.loadError);
       }
     } finally {
       if (requestId === sessionsRequestIdRef.current) {
@@ -285,6 +318,16 @@ export function PortalClient({
     }, 250);
   }
 
+  function handleClearFilters() {
+    if (searchDebounceRef.current) {
+      clearTimeout(searchDebounceRef.current);
+      searchDebounceRef.current = null;
+    }
+    setSearchQuery("");
+    setStatusFilter("");
+    void loadSessions(1, "", "");
+  }
+
   function handleRefresh() {
     router.refresh();
     if (user) {
@@ -305,6 +348,7 @@ export function PortalClient({
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
+    showToast(t.sessions.csvExported);
   }
 
   function selectTab(tab: ActiveTab) {
@@ -323,6 +367,7 @@ export function PortalClient({
           <button
             type="button"
             className={`pill-toggle-btn ${locale === "th" ? "active" : ""}`}
+            aria-pressed={locale === "th"}
             onClick={() => void handleLocaleChange("th")}
           >
             TH
@@ -330,6 +375,7 @@ export function PortalClient({
           <button
             type="button"
             className={`pill-toggle-btn ${locale === "en" ? "active" : ""}`}
+            aria-pressed={locale === "en"}
             onClick={() => void handleLocaleChange("en")}
           >
             EN
@@ -340,6 +386,7 @@ export function PortalClient({
           <button
             type="button"
             className={`pill-toggle-btn ${theme === "light" ? "active" : ""}`}
+            aria-pressed={theme === "light"}
             onClick={() => applyTheme("light")}
             aria-label={t.nav.lightMode}
             title={t.nav.lightMode}
@@ -349,6 +396,7 @@ export function PortalClient({
           <button
             type="button"
             className={`pill-toggle-btn ${theme === "dark" ? "active" : ""}`}
+            aria-pressed={theme === "dark"}
             onClick={() => applyTheme("dark")}
             aria-label={t.nav.darkMode}
             title={t.nav.darkMode}
@@ -537,8 +585,22 @@ export function PortalClient({
     rows: SerializedSession[],
     showPagination: boolean
   ) {
+    const hasActiveFilters = Boolean(searchQuery.trim() || statusFilter);
     if (rows.length === 0) {
-      return <div className="empty-state">{t.sessions.empty}</div>;
+      return (
+        <div className="empty-state">
+          <span>{t.sessions.empty}</span>
+          {showPagination && hasActiveFilters && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={handleClearFilters}
+            >
+              {t.sessions.clearFilters}
+            </button>
+          )}
+        </div>
+      );
     }
     return (
       <>
@@ -651,6 +713,10 @@ export function PortalClient({
    * ----------------------------------------------------------------------- */
   return (
     <div className="forest-wrapper">
+      <a href="#main-content" className="skip-link">
+        {t.nav.skipToContent}
+      </a>
+
       <div className="utility-strip">
         {apiMode === "mock" && (
           <>
@@ -701,6 +767,7 @@ export function PortalClient({
             <button
               type="button"
               className={`nav-item ${activeTab === "overview" ? "active" : ""}`}
+              aria-current={activeTab === "overview" ? "page" : undefined}
               onClick={() => selectTab("overview")}
             >
               <span className="nav-item-left">
@@ -713,6 +780,7 @@ export function PortalClient({
               <button
                 type="button"
                 className={`nav-item ${activeTab === "users" ? "active" : ""}`}
+                aria-current={activeTab === "users" ? "page" : undefined}
                 onClick={() => selectTab("users")}
               >
                 <span className="nav-item-left">
@@ -726,6 +794,7 @@ export function PortalClient({
             <button
               type="button"
               className={`nav-item ${activeTab === "devices" ? "active" : ""}`}
+              aria-current={activeTab === "devices" ? "page" : undefined}
               onClick={() => selectTab("devices")}
             >
               <span className="nav-item-left">
@@ -738,6 +807,7 @@ export function PortalClient({
             <button
               type="button"
               className={`nav-item ${activeTab === "sessions" ? "active" : ""}`}
+              aria-current={activeTab === "sessions" ? "page" : undefined}
               onClick={() => selectTab("sessions")}
             >
               <span className="nav-item-left">
@@ -750,6 +820,7 @@ export function PortalClient({
             <button
               type="button"
               className={`nav-item ${activeTab === "setup" ? "active" : ""}`}
+              aria-current={activeTab === "setup" ? "page" : undefined}
               onClick={() => selectTab("setup")}
             >
               <span className="nav-item-left">
@@ -769,7 +840,7 @@ export function PortalClient({
           </div>
         </aside>
 
-        <main className="main-stack">
+        <main id="main-content" className="main-stack">
           <header className="floating-header">
             <div className="header-left">
               <button
@@ -788,6 +859,11 @@ export function PortalClient({
             </div>
 
             <div className="header-right">
+              {lastUpdatedAt && (
+                <span className="updated-meta tabular">
+                  {t.nav.lastUpdated} {lastUpdatedAt}
+                </span>
+              )}
               <button
                 type="button"
                 className="btn btn-secondary btn-icon"
@@ -796,7 +872,9 @@ export function PortalClient({
                 aria-label={t.nav.refresh}
                 title={t.nav.refresh}
               >
-                <RefreshIcon />
+                <span className={loadingSessions ? "spin" : undefined}>
+                  <RefreshIcon />
+                </span>
               </button>
             </div>
           </header>
@@ -862,6 +940,15 @@ export function PortalClient({
                         {t.summary.actionRequiredSubtitle}
                       </p>
                     </div>
+                    {expiredDevices.length > 0 && (
+                      <button
+                        type="button"
+                        className="btn-link"
+                        onClick={() => selectTab("devices")}
+                      >
+                        {t.summary.viewAll}
+                      </button>
+                    )}
                   </div>
                   <div className="compact-list">
                     {expiredDevices.length === 0 ? (
@@ -1036,7 +1123,7 @@ export function PortalClient({
           )}
 
           {activeTab === "sessions" && (
-            <section className="glass-panel">
+            <section className="glass-panel" aria-busy={loadingSessions}>
               <div className="panel-head">
                 <div>
                   <h2 className="panel-title">{t.sessions.title}</h2>
@@ -1074,12 +1161,22 @@ export function PortalClient({
                         key={val || "all"}
                         type="button"
                         className={`seg-btn ${statusFilter === val ? "active" : ""}`}
+                        aria-pressed={statusFilter === val}
                         onClick={() => handleStatusFilterChange(val)}
                       >
                         {label}
                       </button>
                     ))}
                   </div>
+                  {(searchQuery.trim() || statusFilter) && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={handleClearFilters}
+                    >
+                      {t.sessions.clearFilters}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
@@ -1092,16 +1189,21 @@ export function PortalClient({
               </div>
 
               {sessionsError && (
-                <div
-                  role="alert"
-                  className="empty-state"
-                  style={{
-                    color: "var(--pill-danger-text)",
-                    padding: "0.75rem 1.25rem",
-                    textAlign: "left",
-                  }}
-                >
-                  {sessionsError}
+                <div role="alert" className="error-banner">
+                  <span>{sessionsError}</span>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() =>
+                      void loadSessions(
+                        pagination.page,
+                        statusFilter,
+                        searchQuery
+                      )
+                    }
+                  >
+                    {t.sessions.retry}
+                  </button>
                 </div>
               )}
 
@@ -1177,6 +1279,13 @@ export function PortalClient({
           )}
         </main>
       </div>
+
+      {toastMessage && (
+        <div className="toast-banner" role="status" aria-live="polite">
+          <CheckIcon size={15} />
+          <span>{toastMessage}</span>
+        </div>
+      )}
     </div>
   );
 }

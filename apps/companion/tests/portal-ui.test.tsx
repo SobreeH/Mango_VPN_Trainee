@@ -68,6 +68,9 @@ describe("Companion Portal UI rendering (Deep Forest Sidebar Console, th / en & 
     );
 
     expect(html).toContain("floating-sidebar");
+    expect(html).toContain('href="#main-content"');
+    expect(html).toContain('aria-current="page"');
+    expect(html).toContain('aria-pressed="true"');
     expect(html).toContain("DESKTOP-WIN11-01");
     expect(html).toContain("100.64.0.12");
     expect(html).toContain("https://pkgs.netbird.io/windows/x64");
