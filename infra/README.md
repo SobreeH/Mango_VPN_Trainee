@@ -70,7 +70,21 @@ If a user loses their authenticator device, an Admin can reset their TOTP MFA en
 
 ---
 
-## 4. Verification Commands
+## 4. Seed & Verify Baseline `VPN Policy` Rules and `nb_version_check`
+
+Once `NETBIRD_API_TOKEN` is set in `infra/.env`, seed the baseline Phase 1 groups (`Admin`, `User`), private CIDR resources (`10.10.0.0/16`, `10.10.20.0/24`), minimum Windows VPN Client posture check (`nb_version_check >= 0.35.0`), and `VPN Policy` rules:
+
+```bash
+# Idempotent seed (safe to re-run)
+./infra/scripts/seed-policies.sh
+
+# Verify GET /api/groups, /api/networks, /api/posture-checks, and /api/policies
+./infra/scripts/verify-policies.sh
+```
+
+---
+
+## 5. Verification Commands
 
 ```bash
 # 1. Embedded Dex OIDC discovery -> HTTP 200
@@ -88,7 +102,7 @@ curl -s -o /dev/null -w "%{http_code}\n" \
 
 ---
 
-## 5. Integrating Track A (`apps/companion/` + `theme/`) for Phase 1 E2E (`#83`)
+## 6. Integrating Track A (`apps/companion/` + `theme/`) for Phase 1 E2E (`#83`)
 
 Once Track A's `theme/` and `apps/companion/` have merged to `main`:
 
