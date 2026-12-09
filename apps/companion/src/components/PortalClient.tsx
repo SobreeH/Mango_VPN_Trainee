@@ -9,7 +9,6 @@ import type {
   NetBirdPeer,
   NetBirdUser,
 } from "@/lib/netbird/types";
-import { buildSessionsCsv } from "@/lib/sessions/csv";
 import {
   CheckIcon,
   CloseIcon,
@@ -41,6 +40,7 @@ export interface SerializedSession {
 
 export interface PortalClientProps {
   initialLocale: Locale;
+  initialTheme?: "dark" | "light";
   apiMode: NetBirdApiMode;
   user: AuthenticatedUser | null;
   users: NetBirdUser[];
@@ -100,6 +100,7 @@ function shortUserName(email: string): string {
 
 export function PortalClient({
   initialLocale,
+  initialTheme = "dark",
   apiMode,
   user,
   users,
@@ -120,7 +121,7 @@ export function PortalClient({
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [loadingSessions, setLoadingSessions] = useState(false);
   const [sessionsError, setSessionsError] = useState<string | null>(null);
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [theme, setTheme] = useState<"dark" | "light">(initialTheme);
   const [copiedIp, setCopiedIp] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
@@ -142,18 +143,6 @@ export function PortalClient({
   }
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem("mango_theme");
-      if (saved === "dark" || saved === "light") {
-        setTheme(saved);
-        document.documentElement.setAttribute("data-theme", saved);
-      } else {
-        document.documentElement.setAttribute("data-theme", "dark");
-      }
-    } catch {
-      // ignore storage errors
-    }
-
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setSidebarOpen(false);
@@ -195,13 +184,17 @@ export function PortalClient({
     );
   }
 
-  function applyTheme(next: "dark" | "light") {
+  async function applyTheme(next: "dark" | "light") {
     setTheme(next);
     document.documentElement.setAttribute("data-theme", next);
     try {
-      window.localStorage.setItem("mango_theme", next);
+      await fetch("/api/companion/theme", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ theme: next }),
+      });
     } catch {
-      // ignore storage errors
+      // ignore network error on preference save
     }
   }
 
@@ -336,18 +329,23 @@ export function PortalClient({
   }
 
   function handleExportCsv() {
-    const csv = buildSessionsCsv(sessions, isAdmin);
-    const blob = new Blob(["\uFEFF", csv], {
-      type: "text/csv;charset=utf-8;",
-    });
-    const url = URL.createObjectURL(blob);
+    const qs = new URLSearchParams();
+    if (statusFilter) {
+      qs.set("status", statusFilter);
+    }
+    if (searchQuery.trim()) {
+      qs.set("search", searchQuery.trim());
+    }
+    const query = qs.toString();
+    const exportUrl = query
+      ? `/api/companion/sessions/export?${query}`
+      : "/api/companion/sessions/export";
     const link = document.createElement("a");
-    link.href = url;
+    link.href = exportUrl;
     link.download = "mango-vpn-sessions.csv";
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
     showToast(t.sessions.csvExported);
   }
 
@@ -1249,6 +1247,22 @@ export function PortalClient({
                     </div>
                   </li>
                 </ol>
+                <div
+                  style={{
+                    margin: "0 1.25rem 1.25rem",
+                    padding: "0.85rem 1rem",
+                    borderRadius: "10px",
+                    background: "var(--surface-panel-inner)",
+                    border: "1px solid var(--surface-border)",
+                  }}
+                >
+                  <div className="step-title">
+                    {t.onboarding.connectHintTitle}
+                  </div>
+                  <div className="step-body">
+                    {t.onboarding.connectHintBody}
+                  </div>
+                </div>
               </div>
 
               <aside className="glass-panel">
