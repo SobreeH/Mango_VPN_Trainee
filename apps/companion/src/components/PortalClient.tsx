@@ -725,7 +725,7 @@ export function PortalClient({
           <div className="sidebar-top">
             <div className="sidebar-top-row">
               <div className="sidebar-brand-lockup logo-adapt">
-                <MangoLogo height={36} />
+                <MangoLogo height={54} />
                 <span className="vpn-tag">VPN</span>
               </div>
               <button
@@ -976,6 +976,7 @@ export function PortalClient({
                             </span>
                           </div>
                           <span className="status-pill pill-warning">
+                            <span className="status-dot" aria-hidden="true" />
                             {t.summary.actionBadge}
                           </span>
                         </div>
@@ -1030,6 +1031,7 @@ export function PortalClient({
                               </span>
                             </div>
                             <span className={`status-pill ${pillClass}`}>
+                              <span className="status-dot" aria-hidden="true" />
                               {label}
                             </span>
                           </div>
