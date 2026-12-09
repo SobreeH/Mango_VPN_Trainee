@@ -97,6 +97,8 @@
     "step2": "เปิดโปรแกรมแล้วกด Connect เพื่อล็อกอินด้วยบัญชีบริษัทและกรอกรหัส TOTP 6 หลัก",
     "step3Title": "ตรวจสอบสถานะ",
     "step3": "เมื่อเชื่อมต่อสำเร็จ เครื่องของคุณจะปรากฏในรายการ Device พร้อม Static VPN Peer IP",
+    "connectHintTitle": "วิธีกดเชื่อมต่อ / ตัดการเชื่อมต่อ VPN",
+    "connectHintBody": "ปุ่ม Connect / Disconnect อยู่ในแอป NetBird บนเครื่อง Windows (ไอคอนมุมขวาล่าง System Tray) ไม่ใช่บนหน้าเว็บ Browser — หากล็อกอินครั้งแรกให้สแกน QR Code ด้วยแอป Authenticator (Microsoft / Google Authenticator) เพื่อรับรหัส 6 หลัก",
     "requirementsTitle": "ข้อกำหนดระบบ",
     "reqOs": "ระบบปฏิบัติการ: Windows 10 / 11 (64-bit)",
     "reqVersion": "เวอร์ชันขั้นต่ำ: v0.35.0 ขึ้นไป",

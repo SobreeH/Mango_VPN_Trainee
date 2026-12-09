@@ -1,6 +1,10 @@
 import crypto from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
-import { handleGetSessions } from "@/lib/sessions/handler";
+import { POST as setThemeRoute } from "@/app/api/companion/theme/route";
+import {
+  handleExportSessionsCsv,
+  handleGetSessions,
+} from "@/lib/sessions/handler";
 import {
   createMockSeedSessions,
   InMemoryVpnSessionRepository,
@@ -246,5 +250,66 @@ describe("GET /api/companion/sessions", () => {
       pagination: { total: number };
     };
     expect(isolatedBody.pagination.total).toBe(0);
+  });
+
+  it("exports filtered CSV with UTF-8 BOM and enforces RBAC on GET /api/companion/sessions/export", async () => {
+    process.env.NETBIRD_API_MODE = "mock";
+    const repository = new InMemoryVpnSessionRepository(
+      createMockSeedSessions()
+    );
+    const netbirdClient = createNetBirdClient({ mode: "mock" });
+
+    // Admin export includes user_email and all matching rows with UTF-8 BOM
+    const adminRes = await handleExportSessionsCsv(
+      new Request(
+        "http://portal.mango.localhost:8080/api/companion/sessions/export?status=active",
+        { headers: { "x-mango-mock-user": "admin@company.local" } }
+      ),
+      { repository, netbirdClient }
+    );
+    expect(adminRes.status).toBe(200);
+    expect(adminRes.headers.get("content-type")).toContain("text/csv");
+    const adminBytes = new Uint8Array(await adminRes.arrayBuffer());
+    expect(Array.from(adminBytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+    const adminCsv = new TextDecoder("utf-8").decode(adminBytes);
+    expect(adminCsv).toContain("user_email,device_name");
+    expect(adminCsv).toContain("ADMIN-WIN11-01");
+    expect(adminCsv).toContain("DESKTOP-WIN11-01");
+    expect(adminCsv).not.toContain("LAPTOP-WIN11-02");
+
+    // User export omits user_email and scopes strictly to own sessions
+    const userRes = await handleExportSessionsCsv(
+      new Request(
+        "http://portal.mango.localhost:8080/api/companion/sessions/export",
+        { headers: { "x-mango-mock-user": "alice@company.local" } }
+      ),
+      { repository, netbirdClient }
+    );
+    expect(userRes.status).toBe(200);
+    const userCsv = await userRes.text();
+    expect(userCsv).not.toContain("ADMIN-WIN11-01");
+    expect(userCsv).toContain("DESKTOP-WIN11-01");
+
+    // Unauthenticated returns 401
+    const unauthRes = await handleExportSessionsCsv(
+      new Request(
+        "http://portal.mango.localhost:8080/api/companion/sessions/export",
+        { headers: { "x-mango-mock-user": "anonymous" } }
+      ),
+      { repository, netbirdClient }
+    );
+    expect(unauthRes.status).toBe(401);
+  });
+
+  it("persists mango_theme cookie via POST /api/companion/theme", async () => {
+    const res = await setThemeRoute(
+      new Request("http://portal.mango.localhost:8080/api/companion/theme", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ theme: "light" }),
+      })
+    );
+    expect(res.status).toBe(200);
+    expect(res.cookies.get("mango_theme")?.value).toBe("light");
   });
 });

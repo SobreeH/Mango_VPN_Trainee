@@ -13,6 +13,16 @@ import {
 import { resolveRequestUser } from "@/lib/auth/request-user";
 import { createNetBirdClient, getNetBirdApiMode } from "@/lib/netbird/client";
 import type { NetBirdClient } from "@/lib/netbird/types";
+import { buildSessionsCsv } from "./csv";
+
+const MAX_EXPORT_ROWS = 5000;
+
+const exportQuerySchema = z.object({
+  status: z.enum(VPN_SESSION_STATUSES).optional(),
+  deviceId: z.string().min(1).optional(),
+  userId: z.string().min(1).optional(),
+  search: z.string().trim().max(100).optional(),
+});
 
 const querySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -119,4 +129,74 @@ export async function handleGetSessions(
     },
     { status: 200 }
   );
+}
+
+export async function handleExportSessionsCsv(
+  request: Request,
+  deps: SessionsRouteDeps = {}
+): Promise<NextResponse> {
+  const client = deps.netbirdClient ?? createNetBirdClient();
+  const currentUser = await resolveRequestUser(request, client);
+
+  if (!currentUser) {
+    return NextResponse.json(
+      { error: "Authentication required." },
+      { status: 401 }
+    );
+  }
+
+  const url = new URL(request.url);
+  const parsed = exportQuerySchema.safeParse({
+    status: url.searchParams.get("status") ?? undefined,
+    deviceId: url.searchParams.get("deviceId") ?? undefined,
+    userId: url.searchParams.get("userId") ?? undefined,
+    search: url.searchParams.get("search") ?? undefined,
+  });
+
+  if (!parsed.success) {
+    return NextResponse.json(
+      {
+        error: "Invalid query parameters.",
+        details: parsed.error.flatten().fieldErrors,
+      },
+      { status: 400 }
+    );
+  }
+
+  const { status, deviceId, userId, search } = parsed.data;
+  const scopedUserId =
+    currentUser.role === "admin" ? userId : currentUser.id;
+
+  const repository = deps.repository ?? getDefaultRepository();
+  const result = await repository.listSessions({
+    page: 1,
+    pageSize: MAX_EXPORT_ROWS,
+    status: status as VpnSessionStatus | undefined,
+    deviceId,
+    userId: scopedUserId,
+    search: search || undefined,
+  });
+
+  const csv = buildSessionsCsv(
+    result.items.map((row) => ({
+      userEmail: row.userEmail,
+      deviceName: row.deviceName,
+      vpnIp: row.vpnIp,
+      connectedAt: row.connectedAt.toISOString(),
+      disconnectedAt: row.disconnectedAt
+        ? row.disconnectedAt.toISOString()
+        : null,
+      status: row.status,
+    })),
+    currentUser.role === "admin"
+  );
+
+  return new NextResponse(`\uFEFF${csv}`, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": 'attachment; filename="mango-vpn-sessions.csv"',
+      "Cache-Control": "no-store",
+    },
+  });
 }

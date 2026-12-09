@@ -97,6 +97,8 @@
     "step2": "Open the client, click Connect, and authenticate with your company account and 6-digit TOTP code.",
     "step3Title": "Verify VPN Peer IP",
     "step3": "Once connected, your Device and static VPN Peer IP appear under Devices.",
+    "connectHintTitle": "Where to Connect / Disconnect VPN",
+    "connectHintBody": "The Connect / Disconnect button lives in the NetBird Windows Client app (bottom-right System Tray), not in this web portal. On first sign-in, scan the TOTP QR code with Microsoft or Google Authenticator to generate 6-digit MFA codes.",
     "requirementsTitle": "System Requirements",
     "reqOs": "Operating System: Windows 10 / 11 (64-bit)",
     "reqVersion": "Minimum Client: v0.35.0 or newer",
