@@ -22,6 +22,13 @@
   --accent-green-hover: #4e9f36;
   --accent-teal: #14b8a6;
   --accent-teal-hover: #0d9488;
+  --btn-primary-bg: var(--mango-brand-500);
+  --btn-primary-hover: var(--mango-brand-600);
+  --btn-primary-text: #0f172a;
+  --btn-teal-bg: #0f766e;
+  --btn-teal-hover: #115e59;
+  --btn-teal-text: #ffffff;
+  --metric-warn-text: #b45309;
   --nav-active-bg: rgba(104, 187, 69, 0.16);
   --nav-active-border: rgba(104, 187, 69, 0.3);
   --nav-active-text: #275e1c;
@@ -64,6 +71,13 @@
   --accent-green-hover: #68bb45;
   --accent-teal: #14b8a6;
   --accent-teal-hover: #2dd4bf;
+  --btn-primary-bg: var(--mango-brand-400);
+  --btn-primary-hover: var(--mango-brand-500);
+  --btn-primary-text: #0f172a;
+  --btn-teal-bg: var(--mango-teal-500);
+  --btn-teal-hover: var(--mango-teal-400);
+  --btn-teal-text: #061816;
+  --metric-warn-text: #fbbf24;
   --nav-active-bg: rgba(134, 195, 65, 0.18);
   --nav-active-border: rgba(134, 195, 65, 0.36);
   --nav-active-text: #c7ebb5;
@@ -133,8 +147,8 @@ select:focus-visible {
   left: -9999px;
   top: 0.75rem;
   z-index: 100;
-  background: var(--accent-teal);
-  color: #ffffff;
+  background: var(--btn-teal-bg);
+  color: var(--btn-teal-text);
   font-weight: 700;
   font-size: 0.85rem;
   padding: 0.55rem 1rem;
@@ -596,11 +610,7 @@ select:focus-visible {
 }
 
 .metric-value-warn {
-  color: #d97706;
-}
-
-[data-theme="dark"] .metric-value-warn {
-  color: #fbbf24;
+  color: var(--metric-warn-text);
 }
 
 .two-col-cards {
@@ -784,29 +794,21 @@ select:focus-visible {
 }
 
 .btn-primary {
-  background: var(--accent-green);
-  color: #ffffff;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
 }
 
 .btn-primary:hover {
-  background: var(--accent-green-hover);
-}
-
-[data-theme="dark"] .btn-primary {
-  color: #0f172a;
+  background: var(--btn-primary-hover);
 }
 
 .btn-teal {
-  background: var(--accent-teal);
-  color: #ffffff;
+  background: var(--btn-teal-bg);
+  color: var(--btn-teal-text);
 }
 
 .btn-teal:hover {
-  background: var(--accent-teal-hover);
-}
-
-[data-theme="dark"] .btn-teal {
-  color: #061816;
+  background: var(--btn-teal-hover);
 }
 
 .btn-secondary {
