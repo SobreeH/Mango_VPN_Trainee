@@ -4,11 +4,11 @@ export function MangoLogo({ height = 34 }: { height?: number }) {
   const uid = useId();
   const topGradId = `${uid}-leaf-top`;
   const sideGradId = `${uid}-leaf-side`;
-  const width = Math.round((216 / 64) * height);
+  const width = Math.round((188 / 64) * height);
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 216 64"
+      viewBox="0 0 188 64"
       width={width}
       height={height}
       role="img"

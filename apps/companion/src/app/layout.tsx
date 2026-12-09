@@ -18,7 +18,7 @@ export default async function RootLayout({
   const cookieStore = await cookies();
   const locale = resolveLocale(cookieStore.get(LOCALE_COOKIE_NAME)?.value);
   const rawTheme = cookieStore.get("mango_theme")?.value;
-  const theme = rawTheme === "light" ? "light" : "dark";
+  const theme = rawTheme === "dark" ? "dark" : "light";
 
   return (
     <html lang={locale} data-theme={theme}>
