@@ -725,7 +725,7 @@ export function PortalClient({
           <div className="sidebar-top">
             <div className="sidebar-top-row">
               <div className="sidebar-brand-lockup logo-adapt">
-                <MangoLogo height={36} />
+                <MangoLogo height={46} />
                 <span className="vpn-tag">VPN</span>
               </div>
               <button
