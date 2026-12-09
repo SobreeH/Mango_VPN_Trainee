@@ -15,6 +15,7 @@
 > - [ADR-0001: Use Standard TOTP Authenticator Instead of SMS OTP](../docs/adr/0001-totp-mfa-over-sms.md)
 > - [ADR-0002: Local Mock Identity Provider (Superseded by ADR-0003)](../docs/adr/0002-mock-idp-for-future-sso.md)
 > - [ADR-0003: Adopt NetBird Self-Hosted as the Open-Source WireGuard VPN Foundation (Accepted)](../docs/adr/0003-open-source-vpn-foundation.md)
+> - [ADR-0004: Phase 2 GNS3 Lab Architecture — In-Topology HTTPS Control Plane, Internal PKI & Dual-Subnet Routing Peer (Accepted)](../docs/adr/0004-phase2-gns3-lab-architecture.md)
 > - [Shared Integration Contract](../contracts/netbird-integration.md)
 
 > **Phase 0 Outcome (Accepted 2026-12-08)**: [ADR-0003](../docs/adr/0003-open-source-vpn-foundation.md) selected **NetBird Self-Hosted (v0.62+ unified architecture) + Option B1 (Thin MANGO Companion App + Nginx Theme Overlay)**. NetBird natively owns `users`, `roles`, `devices`, `vpn_peers`, `vpn_policies`, `audit_logs`, `agent_versions` (`nb_version_check`), embedded Dex OIDC/TOTP IdP, and the official BSD-3-Clause Windows VPN Client. Our custom code is scoped strictly to `apps/companion/` (Next.js App Router + PostgreSQL `vpn_sessions` 30s poller), `theme/` (`/mango-theme/` CSS overlay), and `infra/` (Docker Compose + Nginx). Where earlier Phase 0 notes below mention building a custom Mock IdP, custom 8-table schema, or Headscale, **ADR-0003 takes precedence**.
@@ -86,7 +87,7 @@ flowchart TD
 
 ## 3. Domain Model & Database Schema
 
-Canonical terms are defined in [GLOSSARY.md](../GLOSSARY.md): **`Device`**, **`VPN Peer`**, **`VPN Session`**, **`VPN Policy`**.
+Canonical terms are defined in [GLOSSARY.md](../GLOSSARY.md): **`Device`**, **`VPN Peer`**, **`Routing Peer`**, **`VPN Session`**, **`VPN Policy`**, **`Companion Portal`**, **`Admin Dashboard`**.
 
 *All 8 tables from [1796628906420.jpg](./1796628906420.jpg):*
 
@@ -178,8 +179,9 @@ Defined in [contracts/netbird-integration.md](../contracts/netbird-integration.m
 
 ---
 
-## 6. Open Decisions / Footnotes (Revisit After Phase 0)
+## 6. Post-Phase 0 Decisions & Remaining Open Items
 
-1. **Session Expiry & Active Tunnel Termination**: Decide whether Admin revocation or a max session TTL (e.g., 8 hours) immediately tears down an active WireGuard tunnel and forces fresh TOTP MFA *(implementation depends on the Phase 0 OSS engine's node/key expiry mechanics)*.
-2. **Portal ↔ Client Agent Connect Trigger**: Decide whether users click `VPN CONNECT` inside the browser Portal (via a local `127.0.0.1` Agent API) or connect via the OSS native Windows desktop client while using the browser Portal for auth/status/admin.
-3. **AWS Deployment Topology (Phase 3)**: Finalize VPC layout, EC2/ECS sizing, DNS/TLS, and RDS vs. self-hosted Postgres in a dedicated AWS planning session after Phase 2.
+1. **Session Expiry & Active Tunnel Termination *(Resolved in ADR-0003)*:** Configured via NetBird Account **Peer Session Expiration (`peer_login_expiration: 28800` = 8 hours)** so tunnels automatically expire and require fresh TOTP MFA, while Admin `Device` revocation or user block immediately terminates active access.
+2. **Portal ↔ Client Agent Connect Trigger *(Resolved in ADR-0003)*:** End users connect via the unmodified official BSD-3-Clause **NetBird Windows VPN Client** (which opens the browser OIDC + TOTP flow), while using the **Companion Portal** for onboarding, live connection/`VPN Peer` status, installer download, and `VPN Session` history.
+3. **Phase 2 GNS3 Lab Topology *(Resolved in ADR-0004)*:** Full Docker Compose control plane runs inside an in-topology `NetBird-Server` Ubuntu 24.04 VM (`192.168.50.10`) over HTTPS (`https://*.mango.local`) with an internal Root CA, `Alpine-GW` DNS/WAN cut-off, offline GeoIP/installer hosting, and a headless Linux **`Routing Peer`** (`192.168.50.20`, group `MANGO-Routers`) forwarding into dual private target subnets (`10.10.20.0/24` and `10.10.10.0/24`).
+4. **AWS Deployment Topology (Phase 3 — Open):** Finalize VPC layout, EC2 sizing, public DNS/TLS, RDS vs. self-hosted Postgres, and external Microsoft Entra ID OIDC SSO cutover (`localAuthDisabled: true`) after Phase 2 verification passes.

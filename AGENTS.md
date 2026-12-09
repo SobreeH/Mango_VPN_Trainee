@@ -1,13 +1,13 @@
 # MANGO VPN — Agent Guardrails
 
-**Current Phase**: `Phase 1 — Local Implementation (NetBird + MANGO Companion)`  
-[ADR-0003](docs/adr/0003-open-source-vpn-foundation.md) is **Accepted**. Do not scaffold Phase 2 (GNS3) or Phase 3 (AWS) production infrastructure outside Track B's planned tickets without human confirmation.
+**Current Phase**: `Phase 2 — GNS3 Lab Simulation (NetBird + Windows 10/11 + Routing Peer)`  
+[ADR-0003](docs/adr/0003-open-source-vpn-foundation.md) and [ADR-0004](docs/adr/0004-phase2-gns3-lab-architecture.md) are **Accepted**. Do not scaffold Phase 3 (AWS) production infrastructure without human confirmation.
 
 ## Context Pointers
 
-- **Architecture decision (source of truth)**: read [`docs/adr/0003-open-source-vpn-foundation.md`](docs/adr/0003-open-source-vpn-foundation.md) and [`contracts/netbird-integration.md`](contracts/netbird-integration.md) before writing any code.
+- **Architecture decisions (source of truth)**: read [`docs/adr/0003-open-source-vpn-foundation.md`](docs/adr/0003-open-source-vpn-foundation.md), [`docs/adr/0004-phase2-gns3-lab-architecture.md`](docs/adr/0004-phase2-gns3-lab-architecture.md), and [`contracts/netbird-integration.md`](contracts/netbird-integration.md) before writing any code.
 - **Project scope & phased roadmap**: read [`.requirements/REQUIREMENTS.md`](.requirements/REQUIREMENTS.md) (Thai: [`.requirements/REQUIREMENTS.th.md`](.requirements/REQUIREMENTS.th.md)).
-- **Domain terminology**: read [`GLOSSARY.md`](GLOSSARY.md) before naming tables, APIs, types, or docs; use canonical terms (`Device`, `VPN Peer`, `VPN Session`, `VPN Policy`, `Companion Portal`, `Admin Dashboard`) and avoid listed synonyms.
+- **Domain terminology**: read [`GLOSSARY.md`](GLOSSARY.md) before naming tables, APIs, types, or docs; use canonical terms (`Device`, `VPN Peer`, `Routing Peer`, `VPN Session`, `VPN Policy`, `Companion Portal`, `Admin Dashboard`) and avoid listed synonyms.
 - **OpenCode delegation (`psu-dot-blue`)**: load the global `provision-psu-models` skill (`~/.gemini/config/skills/provision-psu-models/SKILL.md`) before spawning OpenCode CLI workers.
 
 ## Strict Track Ownership & Directory Boundaries
@@ -29,7 +29,7 @@ Two developers work in parallel using agentic coding. **Hard-stop rule**: before
   - **English prompt** → assume the active developer is **Sobree (`track:b`, `@SobreeH`)**. Reply in **English** and enforce **Track B** boundaries (`infra/**`, `lab/**` only).
   - When uncertain (or when a task touches `shared-contract` files), verify the active GitHub user with `gh api user --jq .login` (`Muhammadfarid09` = Rain / `track:a`, `SobreeH` = Sobree / `track:b`) and ask before editing outside the confirmed track.
 - **Guardrails Apply Equally**: Enforce **100% of the guardrails** in this file regardless of prompt language.
-- **Code & Git**: Keep code identifiers, DB columns, API paths, branch names, and commit messages in **English** using canonical [`GLOSSARY.md`](GLOSSARY.md) terms (`Device`, `VPN Peer`, `VPN Session`, `VPN Policy`, `Companion Portal`, `Admin Dashboard`). PR descriptions and issue comments may be English or bilingual (Thai + English).
+- **Code & Git**: Keep code identifiers, DB columns, API paths, branch names, and commit messages in **English** using canonical [`GLOSSARY.md`](GLOSSARY.md) terms (`Device`, `VPN Peer`, `Routing Peer`, `VPN Session`, `VPN Policy`, `Companion Portal`, `Admin Dashboard`). PR descriptions and issue comments may be English or bilingual (Thai + English).
 
 ### สรุปกฎเหล็กสำหรับนักพัฒนาและ AI Agent (Thai Quick Guardrails — Track A / Rain)
 

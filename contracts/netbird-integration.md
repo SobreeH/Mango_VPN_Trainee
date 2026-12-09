@@ -1,6 +1,6 @@
 # MANGO VPN — Shared Integration Contract (Track A ↔ Track B)
 
-> **Status**: Active (Phase 1 — Locked)  
+> **Status**: Active (Phase 2 — GNS3 Lab & HTTPS Ready)  
 > **Owners**: Shared (`@Muhammadfarid09` Rain + `@SobreeH` Sobree)  
 > **Rule**: Any breaking change to this file requires the `shared-contract` PR label and review from both developers.
 
@@ -20,7 +20,10 @@ Sobree owns `infra/nginx/nginx.conf`. Because unmodified `netbirdio/dashboard` u
 | `http://admin.mango.localhost:8080/oauth2/*` | `netbird-server:80` (embedded Dex IdP) | Track B (Sobree) | OIDC Discovery: `http://admin.mango.localhost:8080/oauth2/.well-known/openid-configuration` |
 | `http://admin.mango.localhost:8080/api/*` | `netbird-server:80` (NetBird Management API) | Track B (Sobree) | NetBird REST API (also reachable internally at `http://netbird-server:80/api`) |
 
-*(In Phase 2 GNS3 and Phase 3 AWS, the same two-host pattern maps directly to `https://portal.mango.local` / `https://admin.mango.local` and `https://portal.<company>` / `https://admin.<company>`.)*
+*(In Phase 2 GNS3 and Phase 3 AWS, the same two-host pattern maps directly to `https://portal.mango.local` / `https://admin.mango.local` via `infra/docker-compose.tls.yml` + `infra/nginx/nginx.tls.conf`, and `https://portal.<company>` / `https://admin.<company>` in production. In Phase 2 offline labs, `https://admin.mango.local/downloads/*` also serves the cached Windows VPN Client installer.)*
+
+### Internal PKI / Custom CA Trust (`NODE_EXTRA_CA_CERTS`)
+- When `OIDC_ISSUER_URL` uses an internal Root CA in Phase 2 (`https://admin.mango.local/oauth2`), Track B's `infra/docker-compose.tls.yml` mounts the Root CA certificate read-only into the `companion` container (`/etc/ssl/mango/ca.crt:ro`) and sets `NODE_EXTRA_CA_CERTS=/etc/ssl/mango/ca.crt` so Node.js `fetch` trusts the OIDC issuer without disabling TLS verification (`NODE_TLS_REJECT_UNAUTHORIZED` must **never** be set to `0`).
 
 ### `/mango-theme/` Asset Contract
 - Sobree's Nginx injects **one** stylesheet tag into `netbirdio/dashboard` HTML via `sub_filter`:
@@ -47,7 +50,8 @@ Rain's Companion App reads configuration exclusively from these environment vari
 | `APP_PUBLIC_URL` | `http://portal.mango.localhost:8080` | Public Companion Portal origin used for OIDC redirect URI (`/api/auth/callback`) |
 | `SESSION_SECRET` | `<32+ byte random hex>` | Secret for signing HTTP-only OIDC session cookies (never committed) |
 | `SESSION_POLL_INTERVAL_SECONDS` | `30` | Interval for the standalone `npm run poller` worker |
-| `WINDOWS_CLIENT_DOWNLOAD_URL` | `https://pkgs.netbird.io/windows/x64` | Official NetBird Windows VPN Client installer link shown in Companion Portal |
+| `WINDOWS_CLIENT_DOWNLOAD_URL` | `https://pkgs.netbird.io/windows/x64` *(or `https://admin.mango.local/downloads/...` in offline lab)* | Official NetBird Windows VPN Client installer link shown in Companion Portal |
+| `NODE_EXTRA_CA_CERTS` | `/etc/ssl/mango/ca.crt` *(Phase 2 TLS overlay only)* | Optional Node.js runtime env var injected by `infra/docker-compose.tls.yml` so `companion` trusts the internal lab Root CA |
 
 ---
 
@@ -116,10 +120,19 @@ Table: `vpn_sessions`
 | `disconnected_at` | `timestamptz` (NULLABLE) | Timestamp when poller observed `connected: true → false` (or `login_expired: true`) |
 | `status` | `text` (NOT NULL) | `'active'` \| `'disconnected'` \| `'expired'` |
 
+### User `Device` vs. Infrastructure `Routing Peer` Filtering (`apps/companion/`)
+In Phase 2 (GNS3) and Phase 3 (AWS), headless Linux **`Routing Peer`** nodes enroll via NetBird Setup Keys (`user_id: ""`, auto-assigned to group `"MANGO-Routers"`) to route traffic into private internal subnets. `GET /api/peers` returns **both** end-user Windows `Devices` and infrastructure `Routing Peers`.
+
+`apps/companion/` (both the `Companion Portal` UI/API and the standalone `vpn_sessions` poller) **must** treat a peer as a user **`Device`** if and only if:
+- `peer.user_id.trim() !== ""` **AND**
+- `!peer.groups.some((g) => g.name === "MANGO-Routers")`
+
+Infrastructure `Routing Peers` failing this check **must** be excluded from the `Companion Portal` `Device` directory and **must never** open rows in `vpn_sessions`.
+
 ### Standalone Poller Execution & State Transition Rules (`npm run poller`)
 Runs as a **separate standalone TypeScript worker process/container** sharing the Drizzle DB layer (never inside Next.js `instrumentation.ts`, preventing duplicate timers across hot-reloads or web replicas):
 
-1. **New active peer** (`connected: true`, no open `'active'` row for `device_id`): insert a new row with `status = 'active'` and `connected_at = now()`.
-2. **Still connected** (`connected: true`, open `'active'` row exists): no-op.
-3. **Disconnected or expired** (`connected: false` or `login_expired: true`, open `'active'` row exists): update row with `disconnected_at = now()` and `status = login_expired ? 'expired' : 'disconnected'`.
-4. **Poller startup recovery**: treat existing `'active'` rows whose peer is currently `connected: false` as closed (`disconnected_at = now()`, `status = 'disconnected'`).
+1. **New active user `Device` peer** (passes user `Device` filter above, `connected: true`, `login_expired: false`, no open `'active'` row for `device_id`): insert a new row with `status = 'active'` and `connected_at = now()`.
+2. **Still connected** (`connected: true`, `login_expired: false`, open `'active'` row exists): no-op.
+3. **Disconnected, revoked, or expired** (`connected: false`, peer removed/revoked, or `login_expired: true` while open `'active'` row exists): update row with `disconnected_at = now()` and `status = login_expired ? 'expired' : 'disconnected'`. *(Administrative revocations and user blocks record `'disconnected'` in `vpn_sessions` while NetBird's `audit_logs` records the admin action; `'expired'` is reserved strictly for `login_expired: true` 8-hour MFA session TTL expiration.)*
+4. **Poller startup recovery**: treat existing `'active'` rows whose peer is missing, fails the user `Device` filter, or is currently `connected: false` / `login_expired: true` as closed (`disconnected_at = now()`, `status = login_expired ? 'expired' : 'disconnected'`).

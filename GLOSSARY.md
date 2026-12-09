@@ -12,6 +12,10 @@ _Avoid_: Client, endpoint, machine, host, Client Agent
 The WireGuard cryptographic identity (public key and assigned VPN IP address) bound one-to-one to a registered Device.
 _Avoid_: Tunnel key, WG client, node
 
+**Routing Peer**:
+A headless Linux infrastructure node enrolled via setup key that forwards traffic between the VPN overlay and private internal subnets; not bound to a human user or logged as a Device.
+_Avoid_: Gateway, subnet router, bastion, exit node
+
 **VPN Session**:
 A single logged connection lifecycle from the moment a Device connects to the VPN until it disconnects or expires.
 _Avoid_: Connection, login session, lease
