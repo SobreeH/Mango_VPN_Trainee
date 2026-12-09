@@ -13,12 +13,29 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INFRA_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 ENV_FILE="${INFRA_DIR}/.env"
 
-if [[ -f "${ENV_FILE}" ]]; then
-  set -a
-  # shellcheck disable=SC1090
-  source "${ENV_FILE}"
-  set +a
-fi
+load_env_defaults() {
+  local env_file="$1"
+  [[ -f "${env_file}" ]] || return 0
+  local -A caller_set=()
+  local k
+  while IFS= read -r k; do
+    [[ -n "${k}" ]] && caller_set["${k}"]=1
+  done < <(compgen -e)
+  while IFS= read -r line || [[ -n "${line}" ]]; do
+    line="${line#"${line%%[![:space:]]*}"}"
+    [[ -z "${line}" || "${line}" == \#* || "${line}" != *=* ]] && continue
+    local key="${line%%=*}"
+    local val="${line#*=}"
+    key="${key%"${key##*[![:space:]]}"}"
+    if [[ "${key}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ && -z "${caller_set[${key}]+x}" ]]; then
+      val="${val#\"}" && val="${val%\"}"
+      val="${val#\'}" && val="${val%\'}"
+      export "${key}=${val}"
+    fi
+  done < "${env_file}"
+}
+
+load_env_defaults "${ENV_FILE}"
 
 OIDC_CLIENT_ID="${OIDC_CLIENT_ID:-mango-companion}"
 OIDC_CLIENT_SECRET="${OIDC_CLIENT_SECRET:-}"
