@@ -169,8 +169,27 @@ select:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-.logo-adapt svg text {
-  fill: var(--text-main);
+.mango-logo-wrap {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.mango-logo-img {
+  display: block;
+  object-fit: contain;
+}
+
+.mango-logo-dark {
+  display: none;
+}
+
+[data-theme="dark"] .mango-logo-light {
+  display: none;
+}
+
+[data-theme="dark"] .mango-logo-dark {
+  display: block;
 }
 
 /* ---------------------------------------------------------------------------
