@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { buildSessionsCsv } from "@/lib/sessions/csv";
-import { parsePollIntervalSeconds } from "@/poller/index";
+import {
+  awaitWithDeadline,
+  isDirectEntrypoint,
+  parsePollIntervalSeconds,
+} from "@/poller/index";
 
 describe("VPN Session CSV export", () => {
   it("formats RFC 4180 CSV with and without user_email and neutralizes formula injection", () => {
@@ -72,5 +76,23 @@ describe("Poller interval parser (import-safe)", () => {
     expect(() => parsePollIntervalSeconds("0")).toThrow();
     expect(() => parsePollIntervalSeconds("-5")).toThrow();
     expect(() => parsePollIntervalSeconds("abc")).toThrow();
+  });
+
+  it("enforces shutdown deadline in awaitWithDeadline", async () => {
+    const fast = await awaitWithDeadline(Promise.resolve("ok"), 100);
+    expect(fast).toBe(true);
+
+    const slow = await awaitWithDeadline(
+      new Promise((resolve) => setTimeout(resolve, 200)),
+      20
+    );
+    expect(slow).toBe(false);
+  });
+
+  it("safely evaluates isDirectEntrypoint for missing or non-matching paths", () => {
+    expect(isDirectEntrypoint(undefined, import.meta.url)).toBe(false);
+    expect(isDirectEntrypoint("/nonexistent/path.ts", import.meta.url)).toBe(
+      false
+    );
   });
 });

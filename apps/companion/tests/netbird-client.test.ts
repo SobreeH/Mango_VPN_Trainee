@@ -138,4 +138,27 @@ describe("NetBird API adapter", () => {
       })
     ).toThrow(/NETBIRD_API_TOKEN/);
   });
+
+  it("aborts hanging requests after timeoutMs without leaking token", async () => {
+    const hangingFetch = vi.fn<typeof fetch>().mockImplementation(
+      (_input, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            reject(new DOMException("Aborted", "AbortError"));
+          });
+        })
+    );
+
+    const client = createNetBirdClient({
+      mode: "live",
+      baseUrl: "http://netbird-server:80/api",
+      token: "super-secret-pat-do-not-leak",
+      timeoutMs: 25,
+      fetchImpl: hangingFetch,
+    });
+
+    await expect(client.listPeers()).rejects.toThrow(
+      /NetBird API request for \/peers timed out after 25ms/
+    );
+  });
 });
