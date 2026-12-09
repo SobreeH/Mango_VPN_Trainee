@@ -100,7 +100,7 @@ function shortUserName(email: string): string {
 
 export function PortalClient({
   initialLocale,
-  initialTheme = "dark",
+  initialTheme = "light",
   apiMode,
   user,
   users,
@@ -710,29 +710,10 @@ export function PortalClient({
    * Authenticated Floating Forest-Emerald Sidebar Console (Image 1 Style)
    * ----------------------------------------------------------------------- */
   return (
-    <div className="forest-wrapper">
+    <div className={`forest-wrapper ${isAdmin ? "role-admin" : ""}`}>
       <a href="#main-content" className="skip-link">
         {t.nav.skipToContent}
       </a>
-
-      <div className="utility-strip">
-        {apiMode === "mock" && (
-          <>
-            <span>{t.nav.mockBanner}</span>
-            <select
-              aria-label="Switch mock user"
-              className="mock-select"
-              value={user.email}
-              onChange={(e) => void handleMockSwitch(e.target.value)}
-            >
-              <option value="alice@company.local">{t.nav.mockUser}</option>
-              <option value="admin@company.local">{t.nav.mockAdmin}</option>
-              <option value="anonymous">{t.nav.mockSignedOut}</option>
-            </select>
-          </>
-        )}
-        {renderLocaleAndThemeControls()}
-      </div>
 
       <div
         className={`sidebar-backdrop ${sidebarOpen ? "open" : ""}`}
@@ -867,13 +848,26 @@ export function PortalClient({
                 <MenuIcon />
               </button>
               <h1 className="header-title">{currentTabTitle}</h1>
+            </div>
+
+            <div className="header-right">
               <span className="status-pill pill-connected">
                 <span className="status-dot" />
                 {t.nav.portalOnline}
               </span>
-            </div>
-
-            <div className="header-right">
+              {apiMode === "mock" && (
+                <select
+                  aria-label="Switch mock user"
+                  className="mock-select"
+                  value={user.email}
+                  onChange={(e) => void handleMockSwitch(e.target.value)}
+                >
+                  <option value="alice@company.local">{t.nav.mockUser}</option>
+                  <option value="admin@company.local">{t.nav.mockAdmin}</option>
+                  <option value="anonymous">{t.nav.mockSignedOut}</option>
+                </select>
+              )}
+              {renderLocaleAndThemeControls()}
               {lastUpdatedAt && (
                 <span className="updated-meta tabular">
                   {t.nav.lastUpdated} {lastUpdatedAt}
@@ -896,27 +890,27 @@ export function PortalClient({
 
           {activeTab === "overview" && (
             <>
-              <section className="metrics-shell" aria-label="Summary metrics">
+              <section className="metrics-grid" aria-label="Summary metrics">
                 {isAdmin ? (
-                  <div className="metric-tile">
+                  <div className="metric-card">
                     <span className="metric-label">{t.summary.usersLabel}</span>
                     <span className="metric-value tabular">{users.length}</span>
                   </div>
                 ) : (
-                  <div className="metric-tile">
+                  <div className="metric-card">
                     <span className="metric-label">
                       {t.devices.columnVpnIp}
                     </span>
                     <span
                       className="metric-value mono-code tabular"
-                      style={{ fontSize: "1.1rem" }}
+                      style={{ fontSize: "1.15rem" }}
                     >
                       {primaryDevice ? primaryDevice.ip : "—"}
                     </span>
                   </div>
                 )}
 
-                <div className="metric-tile">
+                <div className="metric-card">
                   <span className="metric-label">
                     {t.summary.connectedDevices}
                   </span>
@@ -925,7 +919,7 @@ export function PortalClient({
                   </span>
                 </div>
 
-                <div className="metric-tile">
+                <div className="metric-card">
                   <span className="metric-label">
                     {t.summary.recentSessions}
                   </span>
@@ -934,11 +928,13 @@ export function PortalClient({
                   </span>
                 </div>
 
-                <div className="metric-tile">
+                <div className="metric-card">
                   <span className="metric-label">
                     {t.summary.actionRequired}
                   </span>
-                  <span className="metric-value tabular">
+                  <span
+                    className={`metric-value tabular ${expiredDevices.length > 0 ? "metric-value-warn" : ""}`}
+                  >
                     {expiredDevices.length}
                   </span>
                 </div>
@@ -972,13 +968,14 @@ export function PortalClient({
                       </div>
                     ) : (
                       expiredDevices.map((dev) => (
-                        <div className="compact-row" key={dev.id}>
-                          <span className="compact-primary">{dev.name}</span>
-                          <span className="compact-mid">
-                            {userEmailById.get(dev.user_id) ?? dev.ip}
-                          </span>
+                        <div className="stack-row" key={dev.id}>
+                          <div className="stack-row-info">
+                            <span className="stack-row-title">{dev.name}</span>
+                            <span className="stack-row-sub">
+                              {userEmailById.get(dev.user_id) ?? dev.ip}
+                            </span>
+                          </div>
                           <span className="status-pill pill-warning">
-                            <span className="status-dot" />
                             {t.summary.actionBadge}
                           </span>
                         </div>
@@ -993,6 +990,9 @@ export function PortalClient({
                       <h2 className="panel-title">
                         {t.summary.recentSessionsTitle}
                       </h2>
+                      <p className="panel-sub">
+                        {t.summary.recentSessionsSubtitle}
+                      </p>
                     </div>
                     <button
                       type="button"
@@ -1020,15 +1020,16 @@ export function PortalClient({
                               ? t.sessions.statusExpired
                               : t.sessions.statusDisconnected;
                         return (
-                          <div className="compact-row" key={s.id}>
-                            <span className="compact-primary">
-                              {shortUserName(s.userEmail)}
-                            </span>
-                            <span className="compact-mid mono-code">
-                              {s.deviceName}
-                            </span>
+                          <div className="stack-row" key={s.id}>
+                            <div className="stack-row-info">
+                              <span className="stack-row-title">
+                                {shortUserName(s.userEmail)}
+                              </span>
+                              <span className="stack-row-sub mono-code">
+                                {s.deviceName}
+                              </span>
+                            </div>
                             <span className={`status-pill ${pillClass}`}>
-                              <span className="status-dot" />
                               {label}
                             </span>
                           </div>
@@ -1041,7 +1042,12 @@ export function PortalClient({
 
               {isAdmin ? (
                 <section className="admin-callout">
-                  <div className="admin-callout-text">{t.nav.adminHint}</div>
+                  <div className="admin-callout-copy">
+                    <div className="admin-callout-title">
+                      {t.nav.adminHintTitle}
+                    </div>
+                    <div className="admin-callout-text">{t.nav.adminHint}</div>
+                  </div>
                   <a
                     href={adminDashboardUrl}
                     target="_blank"
@@ -1054,8 +1060,13 @@ export function PortalClient({
                 </section>
               ) : (
                 <section className="admin-callout">
-                  <div className="admin-callout-text">
-                    {t.onboarding.subtitle}
+                  <div className="admin-callout-copy">
+                    <div className="admin-callout-title">
+                      {t.onboarding.title}
+                    </div>
+                    <div className="admin-callout-text">
+                      {t.onboarding.subtitle}
+                    </div>
                   </div>
                   <a
                     href={windowsDownloadUrl}

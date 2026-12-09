@@ -32,7 +32,7 @@ export default async function HomePage() {
   const cookieStore = await cookies();
   const locale = resolveLocale(cookieStore.get(LOCALE_COOKIE_NAME)?.value);
   const initialTheme =
-    cookieStore.get("mango_theme")?.value === "light" ? "light" : "dark";
+    cookieStore.get("mango_theme")?.value === "dark" ? "dark" : "light";
   const cookieHeader = cookieStore
     .getAll()
     .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
