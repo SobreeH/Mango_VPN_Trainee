@@ -339,6 +339,26 @@ select:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.sidebar-brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.vpn-tag {
+  font-family: var(--mango-font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 0.18rem 0.5rem;
+  border-radius: 7px;
+  border: 1px solid rgba(104, 187, 69, 0.48);
+  background: rgba(104, 187, 69, 0.14);
+  color: var(--pill-active-text);
+  line-height: 1.2;
 }
 
 .role-badge-pill {

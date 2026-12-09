@@ -742,8 +742,11 @@ export function PortalClient({
       <div className="forest-grid">
         <aside className={`floating-sidebar ${sidebarOpen ? "open" : ""}`}>
           <div className="sidebar-top">
-            <div className="sidebar-top-row logo-adapt">
-              <MangoLogo height={38} />
+            <div className="sidebar-top-row">
+              <div className="sidebar-brand-lockup logo-adapt">
+                <MangoLogo height={36} />
+                <span className="vpn-tag">VPN</span>
+              </div>
               <button
                 type="button"
                 className="btn btn-secondary btn-icon mobile-only"
