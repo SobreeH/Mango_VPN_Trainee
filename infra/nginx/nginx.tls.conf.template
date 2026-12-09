@@ -1,0 +1,120 @@
+# MANGO VPN — Phase 2/3 HTTPS Reverse-Proxy Overlay
+# Rendered at container startup by nginx:1.27-alpine 20-envsubst-on-templates.sh
+# into /etc/nginx/conf.d/mango-tls.conf (substituting ONLY MANGO_ADMIN_HOST and MANGO_PORTAL_HOST).
+
+# 1. HTTP (:80) -> HTTPS (:443) redirect
+server {
+  listen 80;
+  server_name ${MANGO_PORTAL_HOST} ${MANGO_ADMIN_HOST};
+  return 301 https://$host$request_uri;
+}
+
+# 2. End-user Companion Portal over HTTPS (Track A: apps/companion/)
+server {
+  listen 443 ssl;
+  http2 on;
+  server_name ${MANGO_PORTAL_HOST};
+
+  ssl_certificate     /etc/nginx/certs/tls.crt;
+  ssl_certificate_key /etc/nginx/certs/tls.key;
+  ssl_protocols       TLSv1.2 TLSv1.3;
+  ssl_session_cache   shared:MangoTLS:10m;
+  ssl_session_timeout 1d;
+
+  location / {
+    set $companion_upstream http://companion:3000;
+    proxy_pass $companion_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+  }
+}
+
+# 3. Unmodified NetBird Admin Dashboard + Dex OIDC + Management/Signal gRPC over HTTPS
+server {
+  listen 443 ssl default_server;
+  http2 on;
+  server_name ${MANGO_ADMIN_HOST};
+
+  ssl_certificate     /etc/nginx/certs/tls.crt;
+  ssl_certificate_key /etc/nginx/certs/tls.key;
+  ssl_protocols       TLSv1.2 TLSv1.3;
+  ssl_session_cache   shared:MangoTLS:10m;
+  ssl_session_timeout 1d;
+
+  # NetBird gRPC Management & Signal services (TLS terminated here -> h2c to netbird-server)
+  location ~ ^/(signalexchange\.SignalExchange|management\.ManagementService)/ {
+    grpc_pass grpc://netbird-server:80;
+    grpc_set_header Host $http_host;
+    grpc_set_header X-Real-IP $remote_addr;
+    grpc_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    grpc_read_timeout 1d;
+    grpc_send_timeout 1d;
+  }
+
+  # Same-origin static mount for MANGO theme overlay (CSP style-src 'self' compliant)
+  location /mango-theme/ {
+    alias /usr/share/nginx/html/mango-theme/;
+    add_header Cache-Control "no-cache";
+    try_files $uri =404;
+  }
+
+  # Offline lab downloads mount (cached official NetBird Windows installer + public Root CA)
+  location /downloads/ {
+    alias /usr/share/nginx/html/downloads/;
+    autoindex off;
+    add_header Cache-Control "no-cache";
+    try_files $uri =404;
+  }
+
+  # Embedded Dex OIDC provider
+  location /oauth2/ {
+    proxy_pass http://netbird-server:80;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  }
+
+  # NetBird Management REST API
+  location /api/ {
+    proxy_pass http://netbird-server:80;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  }
+
+  # NetBird Relay & WebSocket proxy endpoints (rels:// over TLS :443)
+  location ~ ^/(relay|ws-proxy)/ {
+    proxy_pass http://netbird-server:80;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+  }
+
+  # Unmodified NetBird Admin Dashboard with /mango-theme/theme.css injection
+  location / {
+    proxy_pass http://dashboard:80;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
+    # Disable upstream compression so sub_filter can inject the stylesheet link into HTML
+    proxy_set_header Accept-Encoding "";
+    sub_filter_once on;
+    sub_filter '</head>' '<link rel="stylesheet" href="/mango-theme/theme.css"></head>';
+  }
+}
