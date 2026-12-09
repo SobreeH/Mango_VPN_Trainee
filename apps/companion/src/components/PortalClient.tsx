@@ -414,7 +414,7 @@ export function PortalClient({
       <div className="auth-page">
         <header className="auth-header">
           <div className="auth-brand-lockup logo-adapt">
-            <MangoLogo height={34} />
+            <MangoLogo height={42} />
             <div className="auth-brand-meta">
               <span className="auth-brand-name">MANGO VPN</span>
               <span className="auth-brand-company">{t.auth.companyName}</span>
@@ -743,7 +743,7 @@ export function PortalClient({
         <aside className={`floating-sidebar ${sidebarOpen ? "open" : ""}`}>
           <div className="sidebar-top">
             <div className="sidebar-top-row logo-adapt">
-              <MangoLogo height={28} />
+              <MangoLogo height={38} />
               <button
                 type="button"
                 className="btn btn-secondary btn-icon mobile-only"
