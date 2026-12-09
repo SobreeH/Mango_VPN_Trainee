@@ -15,6 +15,7 @@
 > - [ADR-0001: การใช้ TOTP Authenticator แทน SMS OTP](../docs/adr/0001-totp-mfa-over-sms.md)
 > - [ADR-0002: การทำ Mock Identity Provider (ถูกแทนที่โดย ADR-0003)](../docs/adr/0002-mock-idp-for-future-sso.md)
 > - [ADR-0003: เลือกใช้ NetBird Self-Hosted + Option B1 (Accepted)](../docs/adr/0003-open-source-vpn-foundation.md)
+> - [ADR-0004: สถาปัตยกรรม GNS3 Lab สำหรับ Phase 2 — HTTPS Control Plane, Internal PKI และ Routing Peer (Accepted)](../docs/adr/0004-phase2-gns3-lab-architecture.md)
 > - [Shared Integration Contract](../contracts/netbird-integration.md)
 
 > **อัปเดตผล Phase 0 (Accepted 2026-12-08)**: ตาม [ADR-0003](../docs/adr/0003-open-source-vpn-foundation.md) ทีมเลือกใช้ **NetBird Self-Hosted + Option B1** (Next.js App Router + PostgreSQL สำหรับ `apps/companion/` และ Nginx CSS Theme Overlay ใน `theme/`) โดยแบ่งงานใหม่เป็น **Track A (Rain)**: `apps/companion/` + `theme/` และ **Track B (Sobree)**: `infra/` + `lab/` หากข้อความเดิมด้านล่างกล่าวถึงการสร้าง Mock IdP เองหรือ Headscale ให้ยึดตาม **ADR-0003** และ **REQUIREMENTS.md** เป็นหลัก
@@ -86,7 +87,7 @@ flowchart TD
 
 ## 3. โมเดลโดเมนและโครงสร้างฐานข้อมูล (Domain Model & Database Schema)
 
-คำศัพท์มาตรฐานที่ตกลงร่วมกันใน [GLOSSARY.md](../GLOSSARY.md): **`Device`**, **`VPN Peer`**, **`VPN Session`**, **`VPN Policy`**
+คำศัพท์มาตรฐานที่ตกลงร่วมกันใน [GLOSSARY.md](../GLOSSARY.md): **`Device`**, **`VPN Peer`**, **`Routing Peer`**, **`VPN Session`**, **`VPN Policy`**, **`Companion Portal`**, **`Admin Dashboard`**
 
 *ครบทั้ง 8 ตารางตามแผนภาพ [1796628906420.jpg](./1796628906420.jpg):*
 
@@ -179,8 +180,9 @@ Tech Stack ที่แนะนำสำหรับการพัฒนาด
 
 ---
 
-## 6. ประเด็นที่ยังไม่สรุป / หมายเหตุ (Open Decisions — ทบทวนหลัง Phase 0)
+## 6. ประเด็นที่ได้ข้อสรุปแล้วและหัวข้อที่รอตัดสินใจในระยะถัดไป
 
-1. **การหมดอายุของ Session และการตัด Tunnel อัตโนมัติ**: ตัดสินใจว่าเมื่อ Admin เพิกถอนสิทธิ์/ปิดบัญชี หรือเมื่อครบเวลาสูงสุดของ Session (เช่น 8 ชั่วโมง) ระบบจะสั่งตัด WireGuard Tunnel ที่เปิดอยู่ทันทีและบังคับให้ยืนยัน TOTP MFA ใหม่หรือไม่ *(ขึ้นอยู่กับกลไก Node/Key Expiry ของ OSS Engine ที่เลือกใน Phase 0)*
-2. **กลไกการสั่ง Connect ระหว่าง Portal ↔ Client Agent**: ตัดสินใจว่าผู้ใช้จะกดปุ่ม `VPN CONNECT` ในหน้า Browser Portal (ผ่าน Local `127.0.0.1` Agent API) หรือกดเชื่อมต่อผ่านแอป Windows Desktop ของ OSS โดยใช้ Browser Portal สำหรับ Login/ดูสถานะ/Admin
-3. **สถาปัตยกรรม AWS Deployment (Phase 3)**: กำหนดรายละเอียด VPC, ขนาด EC2/ECS, DNS/TLS และการเลือกใช้ RDS หรือ Self-hosted PostgreSQL ใน Session วางแผน AWS โดยเฉพาะหลังจากผ่าน Phase 2
+1. **การหมดอายุของ Session และการตัด Tunnel อัตโนมัติ *(สรุปแล้วใน ADR-0003)*:** ตั้งค่า **Peer Session Expiration (`peer_login_expiration: 28800` = 8 ชั่วโมง)** บน NetBird เพื่อตัดการเชื่อมต่อและบังคับยืนยัน TOTP MFA ใหม่อัตโนมัติเมื่อครบเวลา รวมถึงตัดสิทธิ์ทันทีเมื่อ Admin เพิกถอน `Device` หรือระงับบัญชีผู้ใช้
+2. **กลไกการสั่ง Connect ระหว่าง Portal ↔ Client Agent *(สรุปแล้วใน ADR-0003)*:** ผู้ใช้งานเชื่อมต่อผ่านแอป **NetBird Official Windows Client** (BSD-3-Clause) ซึ่งเปิดหน้ายืนยันตัวตน OIDC + TOTP บนเบราว์เซอร์ และใช้งาน **Companion Portal** สำหรับดาวน์โหลดตัวติดตั้ง ดูสถานะการเชื่อมต่อ/`VPN Peer` IP และประวัติ `VPN Session`
+3. **สถาปัตยกรรม GNS3 Lab สำหรับ Phase 2 *(สรุปแล้วใน ADR-0004)*:** รัน Docker Compose Control Plane ภายใน VM `NetBird-Server` (`192.168.50.10`) ผ่าน HTTPS (`https://*.mango.local`) ด้วย Internal Root CA ร่วมกับ `Alpine-GW` DNS/WAN Cut-off, การแคชไฟล์ GeoIP/ตัวติดตั้งแบบออฟไลน์ และเครื่อง Linux **`Routing Peer`** (`192.168.50.20`, กลุ่ม `MANGO-Routers`) สำหรับส่งต่อทราฟฟิกเข้าสู่ 2 วงแลนภายใน (`10.10.20.0/24` และ `10.10.10.0/24`)
+4. **สถาปัตยกรรม AWS Deployment (Phase 3 — รอออกแบบหลังจบ Phase 2):** กำหนดรายละเอียด VPC, ขนาด EC2, Public DNS/TLS, การเลือกใช้ RDS หรือ Self-hosted PostgreSQL และแผนสลับไปใช้ Microsoft Entra ID OIDC SSO (`localAuthDisabled: true`) หลังจากผ่านการทดสอบ Phase 2

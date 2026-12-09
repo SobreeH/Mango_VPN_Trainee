@@ -56,29 +56,29 @@ Desktop.ini
 *.swp
 *.swo
 
-# Docker volumes & local overrides
+# Docker volumes, generated certs & local overrides
 postgres_data/
-wireguard_config/
 docker-compose.override.yml
 .local/
+infra/.certs/
+infra/downloads/
+lab/.local/
 
-# Go binaries
+# Installer binaries & archives (supplied/cached outside Git)
 *.exe
-# Installer downloads are supplied outside Git.
+*.msi
 **/downloads/SHA256SUMS.txt
 **/downloads/*.exe
+**/downloads/*.msi
 **/downloads/*.sha256
 *.dll
 *.so
 *.dylib
 bin/
 
-# Local Learning & Trainee Notes
-Sobree/LEARNING_RESOURCES.md
-
-# GNS3 generated lab artifacts
-deploy/gns3/.local/
+# GNS3 & VM disk images
 *.iso
+*.qcow2
 
 # Python bytecode
 __pycache__/
