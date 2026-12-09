@@ -8,10 +8,13 @@ import {
   type NetBirdUser,
 } from "./types";
 
+export const DEFAULT_NETBIRD_TIMEOUT_MS = 10_000;
+
 export interface NetBirdClientOptions {
   mode?: NetBirdApiMode;
   baseUrl?: string;
   token?: string;
+  timeoutMs?: number;
   fetchImpl?: typeof fetch;
 }
 
@@ -48,23 +51,48 @@ class LiveNetBirdClient implements NetBirdClient {
   readonly mode: NetBirdApiMode = "live";
   private readonly baseUrl: string;
   private readonly token: string;
+  private readonly timeoutMs: number;
   private readonly fetchImpl: typeof fetch;
 
-  constructor(baseUrl: string, token: string, fetchImpl: typeof fetch) {
+  constructor(
+    baseUrl: string,
+    token: string,
+    timeoutMs: number,
+    fetchImpl: typeof fetch
+  ) {
     this.baseUrl = baseUrl.replace(/\/+$/, "");
     this.token = token;
+    this.timeoutMs = timeoutMs;
     this.fetchImpl = fetchImpl;
   }
 
   private async requestJson(path: string): Promise<unknown> {
-    const response = await this.fetchImpl(`${this.baseUrl}${path}`, {
-      method: "GET",
-      headers: {
-        Accept: "application/json",
-        Authorization: `Token ${this.token}`,
-      },
-      cache: "no-store",
-    });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => {
+      controller.abort();
+    }, this.timeoutMs);
+
+    let response: Response;
+    try {
+      response = await this.fetchImpl(`${this.baseUrl}${path}`, {
+        method: "GET",
+        headers: {
+          Accept: "application/json",
+          Authorization: `Token ${this.token}`,
+        },
+        cache: "no-store",
+        signal: controller.signal,
+      });
+    } catch (error: unknown) {
+      if (controller.signal.aborted) {
+        throw new Error(
+          `NetBird API request for ${path} timed out after ${this.timeoutMs}ms.`
+        );
+      }
+      throw error;
+    } finally {
+      clearTimeout(timeoutId);
+    }
 
     if (!response.ok) {
       throw new Error(
@@ -97,6 +125,7 @@ export function createNetBirdClient(
   const baseUrl =
     options.baseUrl ?? process.env.NETBIRD_API_BASE_URL ?? "";
   const token = options.token ?? process.env.NETBIRD_API_TOKEN ?? "";
+  const timeoutMs = options.timeoutMs ?? DEFAULT_NETBIRD_TIMEOUT_MS;
 
   if (!baseUrl) {
     throw new Error(
@@ -109,5 +138,10 @@ export function createNetBirdClient(
     );
   }
 
-  return new LiveNetBirdClient(baseUrl, token, options.fetchImpl ?? fetch);
+  return new LiveNetBirdClient(
+    baseUrl,
+    token,
+    timeoutMs,
+    options.fetchImpl ?? fetch
+  );
 }
