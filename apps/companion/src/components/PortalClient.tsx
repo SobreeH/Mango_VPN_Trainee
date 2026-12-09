@@ -826,6 +826,20 @@ export function PortalClient({
                 <span>{t.nav.setup}</span>
               </span>
             </button>
+
+            {isAdmin && (
+              <a
+                href={adminDashboardUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="nav-item"
+              >
+                <span className="nav-item-left">
+                  <ExternalIcon size={16} />
+                  <span>{t.nav.adminDashboard}</span>
+                </span>
+              </a>
+            )}
           </nav>
 
           <div className="sidebar-bottom">

@@ -434,7 +434,8 @@ select:focus-visible {
   color: var(--text-main);
 }
 
-.mobile-only {
+.mobile-only,
+.btn.mobile-only {
   display: none;
 }
 
@@ -446,7 +447,8 @@ select:focus-visible {
   .forest-grid {
     grid-template-columns: 1fr;
   }
-  .mobile-only {
+  .mobile-only,
+  .btn.mobile-only {
     display: inline-flex;
   }
   .floating-sidebar {
