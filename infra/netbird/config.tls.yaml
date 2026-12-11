@@ -9,6 +9,10 @@ server:
   healthcheckAddress: ":9000"
   logLevel: "info"
   logFile: "console"
+  # Air-gapped / restricted networks: never HEAD pkgs.netbird.io for GeoLite2
+  # updates on restart. A manual GeoLite2-City_YYYYMMDD.mmdb placed in dataDir is
+  # still loaded if present; without one, geo lookups are simply unavailable.
+  disableGeoliteUpdate: true
   dataDir: "/var/lib/netbird"
   store:
     engine: "sqlite"

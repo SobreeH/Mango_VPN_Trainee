@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Idempotently synchronize the Phase 2 3-zone WAN MANGO GNS3 project topology.
+"""Idempotently synchronize the Phase 2 5-zone WAN MANGO GNS3 project topology.
 
 The synchronizer ensures every Mango-VPN-Lab node and Ethernet link exists in a
 GNS3 v3.1 project file while preserving any GNS3-created identity or runtime
@@ -54,15 +54,21 @@ LINK_CONNECTIONS = (
     (("NAT1", 0, 0), ("WAN-Core-GW", 0, 0)),
     (("WAN-Core-GW", 1, 0), ("Cloud-Switch", 0, 0)),
     (("Cloud-Switch", 0, 1), ("Mango-Server", 0, 0)),
-    (("WAN-Core-GW", 2, 0), ("Routing-Peer", 0, 0)),
+    (("WAN-Core-GW", 2, 0), ("HQ-Routing-Peer", 0, 0)),
     (("WAN-Core-GW", 3, 0), ("Remote-NAT-GW", 0, 0)),
+    (("WAN-Core-GW", 4, 0), ("CustA-Routing-Peer", 0, 0)),
+    (("WAN-Core-GW", 5, 0), ("CustB-Routing-Peer", 0, 0)),
     (("Remote-NAT-GW", 1, 0), ("Remote-Switch", 0, 0)),
     (("Remote-Switch", 0, 1), ("Win11-Client", 0, 0)),
-    (("Remote-Switch", 0, 2), ("Win10-Client", 0, 0)),
-    (("Remote-Switch", 0, 3), ("Admin-Browser", 0, 0)),
-    (("Routing-Peer", 1, 0), ("Corp-LAN-Switch", 0, 0)),
-    (("Corp-LAN-Switch", 0, 1), ("Private-Target", 0, 0)),
-    (("Corp-LAN-Switch", 0, 2), ("Corp-Target", 0, 0)),
+    (("HQ-Routing-Peer", 1, 0), ("HQ-LAN-Switch", 0, 0)),
+    (("HQ-LAN-Switch", 0, 1), ("Corp-Target", 0, 0)),
+    (("HQ-LAN-Switch", 0, 2), ("Win10-Client", 0, 0)),
+    (("HQ-LAN-Switch", 0, 3), ("Admin-Browser", 0, 0)),
+    (("CustA-Routing-Peer", 1, 0), ("CustA-LAN-Switch", 0, 0)),
+    (("CustA-LAN-Switch", 0, 1), ("Private-Target", 0, 0)),
+    (("CustA-LAN-Switch", 0, 2), ("CustA-Employee", 0, 0)),
+    (("CustB-Routing-Peer", 1, 0), ("CustB-LAN-Switch", 0, 0)),
+    (("CustB-LAN-Switch", 0, 1), ("CustB-Target", 0, 0)),
 )
 
 # Ordered list of every node the topology requires.
@@ -74,12 +80,18 @@ NODE_NAMES = (
     "Remote-NAT-GW",
     "Remote-Switch",
     "Win11-Client",
+    "HQ-Routing-Peer",
+    "HQ-LAN-Switch",
+    "Corp-Target",
     "Win10-Client",
     "Admin-Browser",
-    "Routing-Peer",
-    "Corp-LAN-Switch",
+    "CustA-Routing-Peer",
+    "CustA-LAN-Switch",
     "Private-Target",
-    "Corp-Target",
+    "CustA-Employee",
+    "CustB-Routing-Peer",
+    "CustB-LAN-Switch",
+    "CustB-Target",
 )
 
 
@@ -287,10 +299,10 @@ def build_node_specs():
             "x": -20,
             "y": -300,
             "symbol": "custom_alpine_toolbox.svg",
-            "properties": docker_properties("alpine:3.20", 4, "02:42:6f:ee:cc:00"),
+            "properties": docker_properties("alpine:3.20", 6, "02:42:6f:ee:cc:00"),
             "ram": None,
             "cpus_min": None,
-            "adapters_min": 4,
+            "adapters_min": 6,
             "image": "alpine:3.20",
         },
         {
@@ -356,7 +368,7 @@ def build_node_specs():
             "node_type": "qemu",
             "template_id": win11_template,
             "console_type": "spice+agent",
-            "x": -150,
+            "x": -20,
             "y": 170,
             "symbol": "custom_win11_tiny.svg",
             "properties": qemu_properties(
@@ -368,12 +380,56 @@ def build_node_specs():
             "image": None,
         },
         {
+            "name": "HQ-Routing-Peer",
+            "node_type": "qemu",
+            "template_id": ubuntu_template,
+            "console_type": "telnet",
+            "x": 300,
+            "y": -300,
+            "symbol": "custom_ubuntu_2404.svg",
+            "properties": qemu_properties(
+                ubuntu_backing, routing_ram, "0c:8a:6e:a6:00:00", "-nographic", False, False, cpus=2, adapters=2
+            ),
+            "ram": routing_ram,
+            "cpus_min": 2,
+            "adapters_min": 2,
+            "image": None,
+        },
+        {
+            "name": "HQ-LAN-Switch",
+            "node_type": "ethernet_switch",
+            "template_id": SWITCH_TEMPLATE_ID,
+            "console_type": None,
+            "x": 450,
+            "y": -300,
+            "symbol": ":/symbols/affinity/square/blue/switch.svg",
+            "properties": switch_properties(),
+            "ram": None,
+            "cpus_min": None,
+            "adapters_min": None,
+            "image": None,
+        },
+        {
+            "name": "Corp-Target",
+            "node_type": "docker",
+            "template_id": nginx_template,
+            "console_type": "telnet",
+            "x": 600,
+            "y": -340,
+            "symbol": "custom_nginx.svg",
+            "properties": docker_properties("nginx:1.27-alpine", 2, "02:42:68:75:80:00"),
+            "ram": None,
+            "cpus_min": None,
+            "adapters_min": 2,
+            "image": "nginx:1.27-alpine",
+        },
+        {
             "name": "Win10-Client",
             "node_type": "qemu",
             "template_id": win10_template,
             "console_type": "spice+agent",
-            "x": -20,
-            "y": 170,
+            "x": 600,
+            "y": -200,
             "symbol": "microsoft.svg",
             "properties": qemu_properties(
                 win10_backing, win_ram, "0c:be:8e:1f:00:00", WIN_OPTIONS, True, True, cpus=4, adapters=2
@@ -388,8 +444,8 @@ def build_node_specs():
             "node_type": "docker",
             "template_id": chromium_template,
             "console_type": "vnc",
-            "x": 110,
-            "y": 170,
+            "x": 600,
+            "y": -60,
             "symbol": ":/symbols/classic/docker_guest.svg",
             "properties": docker_properties("gns3/chromium:latest", 1, "02:42:e3:f6:92:00"),
             "ram": None,
@@ -398,15 +454,15 @@ def build_node_specs():
             "image": "gns3/chromium:latest",
         },
         {
-            "name": "Routing-Peer",
+            "name": "CustA-Routing-Peer",
             "node_type": "qemu",
             "template_id": ubuntu_template,
             "console_type": "telnet",
             "x": 300,
-            "y": -80,
+            "y": 0,
             "symbol": "custom_ubuntu_2404.svg",
             "properties": qemu_properties(
-                ubuntu_backing, routing_ram, "0c:8a:6e:a6:00:00", "-nographic", False, False, cpus=2, adapters=2
+                ubuntu_backing, routing_ram, "0c:8a:6e:a6:01:00", "-nographic", False, False, cpus=2, adapters=2
             ),
             "ram": routing_ram,
             "cpus_min": 2,
@@ -414,12 +470,12 @@ def build_node_specs():
             "image": None,
         },
         {
-            "name": "Corp-LAN-Switch",
+            "name": "CustA-LAN-Switch",
             "node_type": "ethernet_switch",
             "template_id": SWITCH_TEMPLATE_ID,
             "console_type": None,
             "x": 450,
-            "y": -80,
+            "y": 0,
             "symbol": ":/symbols/affinity/square/blue/switch.svg",
             "properties": switch_properties(),
             "ram": None,
@@ -432,8 +488,8 @@ def build_node_specs():
             "node_type": "docker",
             "template_id": nginx_template,
             "console_type": "telnet",
-            "x": 560,
-            "y": -100,
+            "x": 600,
+            "y": 40,
             "symbol": "custom_nginx.svg",
             "properties": docker_properties("nginx:1.27-alpine", 2, "02:42:ef:22:04:00"),
             "ram": None,
@@ -442,14 +498,58 @@ def build_node_specs():
             "image": "nginx:1.27-alpine",
         },
         {
-            "name": "Corp-Target",
+            "name": "CustA-Employee",
+            "node_type": "docker",
+            "template_id": alpine_template,
+            "console_type": "telnet",
+            "x": 600,
+            "y": 180,
+            "symbol": "custom_alpine_toolbox.svg",
+            "properties": docker_properties("alpine:3.20", 1, "02:42:11:aa:20:00"),
+            "ram": None,
+            "cpus_min": None,
+            "adapters_min": 1,
+            "image": "alpine:3.20",
+        },
+        {
+            "name": "CustB-Routing-Peer",
+            "node_type": "qemu",
+            "template_id": ubuntu_template,
+            "console_type": "telnet",
+            "x": 300,
+            "y": 300,
+            "symbol": "custom_ubuntu_2404.svg",
+            "properties": qemu_properties(
+                ubuntu_backing, routing_ram, "0c:8a:6e:a6:02:00", "-nographic", False, False, cpus=2, adapters=2
+            ),
+            "ram": routing_ram,
+            "cpus_min": 2,
+            "adapters_min": 2,
+            "image": None,
+        },
+        {
+            "name": "CustB-LAN-Switch",
+            "node_type": "ethernet_switch",
+            "template_id": SWITCH_TEMPLATE_ID,
+            "console_type": None,
+            "x": 450,
+            "y": 300,
+            "symbol": ":/symbols/affinity/square/blue/switch.svg",
+            "properties": switch_properties(),
+            "ram": None,
+            "cpus_min": None,
+            "adapters_min": None,
+            "image": None,
+        },
+        {
+            "name": "CustB-Target",
             "node_type": "docker",
             "template_id": nginx_template,
             "console_type": "telnet",
-            "x": 560,
-            "y": 60,
+            "x": 600,
+            "y": 340,
             "symbol": "custom_nginx.svg",
-            "properties": docker_properties("nginx:1.27-alpine", 2, "02:42:68:75:80:00"),
+            "properties": docker_properties("nginx:1.27-alpine", 2, "02:42:30:62:10:00"),
             "ram": None,
             "cpus_min": None,
             "adapters_min": 2,
@@ -703,10 +803,15 @@ def write_docker_interfaces(project_dir, node_id, ip_address, gateway):
 
 
 def seed_target_network_configs(project_dir, document):
-    """Pre-seed persistent Docker /etc/network/interfaces for both private target containers."""
+    """Pre-seed persistent Docker /etc/network/interfaces for the private target containers."""
     targets = (
         ("Private-Target", env_value("WEB_TARGET_IP", "10.10.20.10"), env_value("WEB_SUBNET_GW", "10.10.20.1/24")),
         ("Corp-Target", env_value("CORP_TARGET_IP", "10.10.10.10"), env_value("CORP_SUBNET_GW", "10.10.10.1/24")),
+        (
+            "CustB-Target",
+            env_value("CUSTB_TARGET_IP", "10.10.30.10"),
+            env_value("CUSTB_SUBNET_GW", "10.10.30.1/24"),
+        ),
     )
     nodes = document.get("topology", {}).get("nodes", [])
     seeded = []

@@ -11,6 +11,11 @@ services:
     environment:
       NB_AUTH_SECRET: ${NB_AUTH_SECRET:-local-dev-netbird-auth-secret-change-me}
       NB_SERVER_LOGLEVEL: ${NB_SERVER_LOGLEVEL:-info}
+      # Optional persistent store encryption key (NetBird v0.83.0+). An empty or
+      # unset value does NOT override server.store.encryptionKey, so the default
+      # Phase 1 compose config keeps working unchanged. Set it (openssl rand
+      # -base64 32) before storing real data, back it up, and never rotate it.
+      NB_STORE_ENCRYPTION_KEY: ${NB_STORE_ENCRYPTION_KEY:-}
     ports:
       - "3478:3478/udp"
     volumes:
