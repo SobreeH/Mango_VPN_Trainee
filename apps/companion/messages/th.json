@@ -9,6 +9,7 @@
     "devicesAll": "Device ทั้งหมด",
     "sessions": "ประวัติของฉัน",
     "sessionsAll": "ประวัติทั้งหมด",
+    "auditEvents": "Audit Event",
     "setup": "ติดตั้งโปรแกรม",
     "sectionMain": "เมนูหลัก",
     "sectionAdmin": "ผู้ดูแลระบบ",
@@ -160,5 +161,21 @@
     "prevPage": "ก่อนหน้า",
     "nextPage": "ถัดไป",
     "pageOf": "หน้า"
+  },
+  "audit": {
+    "title": "ประวัติ Audit Event",
+    "subtitle": "บันทึกเหตุการณ์การยืนยันตัวตน MFA, Device และ VPN Policy สำหรับผู้ดูแลระบบเท่านั้น (แยกจากประวัติ VPN Session)",
+    "searchPlaceholder": "ค้นหาผู้ดำเนินการ, กิจกรรม, เป้าหมาย...",
+    "filterAllActivities": "กิจกรรมทั้งหมด",
+    "clearFilters": "ล้างตัวกรอง",
+    "retry": "ลองใหม่",
+    "loading": "กำลังโหลดข้อมูล Audit Event...",
+    "loadError": "ไม่สามารถโหลดข้อมูล Audit Event ได้ กรุณาลองใหม่อีกครั้ง",
+    "empty": "ไม่พบข้อมูล Audit Event ที่ตรงกับเงื่อนไข",
+    "columnTimestamp": "เวลา",
+    "columnActor": "ผู้ดำเนินการ",
+    "columnActivity": "กิจกรรม",
+    "columnTarget": "เป้าหมาย / รายละเอียด",
+    "systemActor": "ระบบ"
   }
 }

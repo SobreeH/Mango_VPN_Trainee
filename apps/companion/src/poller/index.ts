@@ -2,8 +2,11 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { closeDb } from "@/db";
 import { DrizzleVpnSessionRepository } from "@/db/sessions-repository";
+import { createLogger } from "@/lib/logger";
 import { createNetBirdClient } from "@/lib/netbird/client";
 import { reconcilePeerSnapshot } from "./sync";
+
+const logger = createLogger("poller");
 
 const DEFAULT_POLL_INTERVAL_SECONDS = 30;
 export const DEFAULT_SHUTDOWN_DEADLINE_MS = 5_000;
@@ -78,8 +81,9 @@ export async function runPoller(): Promise<void> {
 
   const stop = async (signal: string) => {
     if (shuttingDown) {
-      console.warn(
-        `[poller] Received second ${signal} during shutdown, forcing immediate exit.`
+      logger.warn(
+        "Received second shutdown signal during shutdown; forcing immediate exit.",
+        { signal }
       );
       process.exit(130);
     }
@@ -89,8 +93,9 @@ export async function runPoller(): Promise<void> {
       clearTimeout(timer);
       timer = null;
     }
-    console.log(
-      `[poller] Received ${signal}, waiting up to ${DEFAULT_SHUTDOWN_DEADLINE_MS}ms for in-flight poll before closing PostgreSQL pool.`
+    logger.info(
+      "Received shutdown signal; waiting for in-flight poll before closing PostgreSQL pool.",
+      { signal, deadlineMs: DEFAULT_SHUTDOWN_DEADLINE_MS }
     );
     if (inFlightTick) {
       const completed = await awaitWithDeadline(
@@ -98,8 +103,9 @@ export async function runPoller(): Promise<void> {
         DEFAULT_SHUTDOWN_DEADLINE_MS
       );
       if (!completed) {
-        console.warn(
-          "[poller] Shutdown deadline reached before in-flight poll finished; closing DB pool anyway."
+        logger.warn(
+          "Shutdown deadline reached before in-flight poll finished; closing DB pool anyway.",
+          { signal, deadlineMs: DEFAULT_SHUTDOWN_DEADLINE_MS }
         );
       }
     }
@@ -113,9 +119,10 @@ export async function runPoller(): Promise<void> {
     void stop("SIGTERM");
   });
 
-  console.log(
-    `[poller] Starting standalone VPN Session poller (mode=${client.mode}, interval=${intervalSeconds}s).`
-  );
+  logger.info("Starting standalone VPN Session poller.", {
+    mode: client.mode,
+    intervalSeconds,
+  });
 
   let isStartup = true;
 
@@ -134,13 +141,21 @@ export async function runPoller(): Promise<void> {
         isStartup,
       });
 
-      console.log(
-        `[poller] Tick complete (startup=${isStartup}): opened=${summary.opened} closed=${summary.closed} expired=${summary.expired} recovered=${summary.recovered} unchanged=${summary.unchanged}`
-      );
+      logger.info("Poll cycle complete.", {
+        startup: isStartup,
+        opened: summary.opened,
+        closed: summary.closed,
+        expired: summary.expired,
+        recovered: summary.recovered,
+        unchanged: summary.unchanged,
+      });
       isStartup = false;
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      console.error(`[poller] Poll cycle failed: ${message}`);
+      logger.error("Poll cycle failed.", {
+        error,
+        startup: isStartup,
+        mode: client.mode,
+      });
     }
   };
 

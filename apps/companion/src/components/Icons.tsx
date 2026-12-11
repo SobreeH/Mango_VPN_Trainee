@@ -153,3 +153,13 @@ export function UsersIcon({ size = 16 }: IconProps) {
     </svg>
   );
 }
+
+export function AuditIcon({ size = 16 }: IconProps) {
+  return (
+    <svg {...baseProps(size)}>
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+      <path d="M9 12h6" />
+      <path d="M9 16h4" />
+    </svg>
+  );
+}

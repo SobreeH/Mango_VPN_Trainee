@@ -1,4 +1,5 @@
 import type {
+  NetBirdAuditEvent,
   NetBirdPeer,
   NetBirdPostureCheck,
   NetBirdUser,
@@ -88,6 +89,79 @@ export const MOCK_NETBIRD_POSTURE_CHECKS: readonly NetBirdPostureCheck[] = [
       nb_version_check: {
         min_version: "0.35.0",
       },
+    },
+  },
+];
+
+export const MOCK_NETBIRD_AUDIT_EVENTS: readonly NetBirdAuditEvent[] = [
+  {
+    id: "105",
+    timestamp: "2026-12-11T08:30:00Z",
+    activity: "Policy updated",
+    activity_code: "policy.update",
+    initiator_id: "user-uuid-002",
+    initiator_name: "MANGO Admin",
+    initiator_email: "admin@company.local",
+    target_id: "policy-corp-lan",
+    meta: {
+      name: "MANGO Corporate LAN VPN Policy",
+      enabled: true,
+    },
+  },
+  {
+    id: "104",
+    timestamp: "2026-12-11T08:15:00Z",
+    activity: "Peer added to account",
+    activity_code: "user.peer.add",
+    initiator_id: "user-uuid-001",
+    initiator_name: "Alice",
+    initiator_email: "alice@company.local",
+    target_id: "peer-uuid-001",
+    meta: {
+      name: "DESKTOP-WIN11-01",
+      fqdn: "desktop-win11-01.mango.local",
+    },
+  },
+  {
+    id: "103",
+    timestamp: "2026-12-11T07:50:00Z",
+    activity: "Peer login expired",
+    activity_code: "peer.login.expire",
+    initiator_id: "user-uuid-001",
+    initiator_name: "Alice",
+    initiator_email: "alice@company.local",
+    target_id: "peer-uuid-002",
+    meta: {
+      name: "LAPTOP-WIN11-02",
+      reason: "8h MFA session TTL reached",
+    },
+  },
+  {
+    id: "102",
+    timestamp: "2026-12-10T16:40:00Z",
+    activity: "Posture check updated",
+    activity_code: "posture.check.update",
+    initiator_id: "user-uuid-002",
+    initiator_name: "MANGO Admin",
+    initiator_email: "admin@company.local",
+    target_id: "pc-uuid-001",
+    meta: {
+      name: "MANGO Minimum Windows Client Version",
+      min_version: "0.35.0",
+    },
+  },
+  {
+    id: "101",
+    timestamp: "2026-12-10T10:12:00Z",
+    activity: "Setup key created",
+    activity_code: "setupkey.create",
+    initiator_id: "user-uuid-002",
+    initiator_name: "MANGO Admin",
+    initiator_email: "admin@company.local",
+    target_id: "setupkey-router-01",
+    meta: {
+      name: "MANGO-Routers",
+      type: "reusable",
     },
   },
 ];

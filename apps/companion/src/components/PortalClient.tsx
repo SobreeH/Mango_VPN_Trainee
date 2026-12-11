@@ -6,6 +6,7 @@ import type { AuthenticatedUser } from "@/lib/auth/request-user";
 import { getMessages, type Locale } from "@/lib/i18n";
 import type {
   NetBirdApiMode,
+  NetBirdAuditEvent,
   NetBirdPeer,
   NetBirdUser,
 } from "@/lib/netbird/types";
@@ -16,6 +17,7 @@ import {
   isWindowsDevice,
 } from "@/lib/netbird/version";
 import {
+  AuditIcon,
   CheckIcon,
   CloseIcon,
   CopyIcon,
@@ -58,13 +60,21 @@ export interface PortalClientProps {
     total: number;
     totalPages: number;
   };
+  initialAuditEvents?: NetBirdAuditEvent[];
+  initialTab?: ActiveTab;
   minClientVersion?: string;
   authProviderLabel?: string;
   windowsDownloadUrl: string;
   adminDashboardUrl: string;
 }
 
-type ActiveTab = "overview" | "users" | "devices" | "sessions" | "setup";
+type ActiveTab =
+  | "overview"
+  | "users"
+  | "devices"
+  | "sessions"
+  | "audit"
+  | "setup";
 
 function formatTimestamp(iso: string, locale: Locale): string {
   const date = new Date(iso);
@@ -111,6 +121,31 @@ function formatVersionTag(version: string): string {
   return cleaned ? `v${cleaned}` : "";
 }
 
+function collectAuditActivities(events: NetBirdAuditEvent[]): string[] {
+  const set = new Set<string>();
+  for (const ev of events) {
+    const key = ev.activity_code.trim() || ev.activity.trim();
+    if (key) set.add(key);
+  }
+  return Array.from(set).sort((a, b) => a.localeCompare(b));
+}
+
+function formatAuditDetails(event: NetBirdAuditEvent): string {
+  const parts: string[] = [];
+  if (typeof event.meta.name === "string" && event.meta.name.trim()) {
+    parts.push(event.meta.name.trim());
+  }
+  for (const [k, v] of Object.entries(event.meta)) {
+    if (k === "name" || v === null || v === undefined || v === "") continue;
+    const formatted = typeof v === "object" ? JSON.stringify(v) : String(v);
+    parts.push(`${k}: ${formatted}`);
+  }
+  if (parts.length === 0 && event.target_id) {
+    return event.target_id;
+  }
+  return parts.join(" · ") || "—";
+}
+
 export function PortalClient({
   initialLocale,
   initialTheme = "light",
@@ -120,14 +155,19 @@ export function PortalClient({
   devices,
   initialSessions,
   initialPagination,
+  initialAuditEvents = [],
+  initialTab = "overview",
   minClientVersion = DEFAULT_MIN_WINDOWS_CLIENT_VERSION,
   authProviderLabel = "",
   windowsDownloadUrl,
   adminDashboardUrl,
 }: PortalClientProps) {
   const router = useRouter();
+  const isAdminUser = user?.role === "admin";
   const [locale, setLocale] = useState<Locale>(initialLocale);
-  const [activeTab, setActiveTab] = useState<ActiveTab>("overview");
+  const [activeTab, setActiveTab] = useState<ActiveTab>(
+    initialTab === "audit" && !isAdminUser ? "overview" : initialTab
+  );
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sessions, setSessions] =
     useState<SerializedSession[]>(initialSessions);
@@ -136,15 +176,28 @@ export function PortalClient({
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [loadingSessions, setLoadingSessions] = useState(false);
   const [sessionsError, setSessionsError] = useState<string | null>(null);
+  const [auditEvents, setAuditEvents] = useState<NetBirdAuditEvent[]>(
+    isAdminUser ? initialAuditEvents : []
+  );
+  const [auditActivities, setAuditActivities] = useState<string[]>(() =>
+    isAdminUser ? collectAuditActivities(initialAuditEvents) : []
+  );
+  const [auditSearch, setAuditSearch] = useState<string>("");
+  const [auditActivityFilter, setAuditActivityFilter] = useState<string>("");
+  const [loadingAudit, setLoadingAudit] = useState(false);
+  const [auditError, setAuditError] = useState<string | null>(null);
   const [theme, setTheme] = useState<"dark" | "light">(initialTheme);
   const [copiedIp, setCopiedIp] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
 
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const auditDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sessionsAbortRef = useRef<AbortController | null>(null);
   const sessionsRequestIdRef = useRef(0);
+  const auditAbortRef = useRef<AbortController | null>(null);
+  const auditRequestIdRef = useRef(0);
 
   function showToast(message: string) {
     setToastMessage(message);
@@ -170,11 +223,17 @@ export function PortalClient({
       if (searchDebounceRef.current) {
         clearTimeout(searchDebounceRef.current);
       }
+      if (auditDebounceRef.current) {
+        clearTimeout(auditDebounceRef.current);
+      }
       if (toastTimerRef.current) {
         clearTimeout(toastTimerRef.current);
       }
       if (sessionsAbortRef.current) {
         sessionsAbortRef.current.abort();
+      }
+      if (auditAbortRef.current) {
+        auditAbortRef.current.abort();
       }
     };
   }, []);
@@ -344,10 +403,103 @@ export function PortalClient({
     void loadSessions(1, "", "");
   }
 
+  async function loadAuditEvents(nextSearch: string, nextActivity: string) {
+    if (!isAdmin) return;
+    if (auditAbortRef.current) {
+      auditAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    auditAbortRef.current = controller;
+    const requestId = ++auditRequestIdRef.current;
+
+    setLoadingAudit(true);
+    setAuditError(null);
+    try {
+      const qs = new URLSearchParams();
+      if (nextSearch.trim()) {
+        qs.set("search", nextSearch.trim());
+      }
+      if (nextActivity) {
+        qs.set("activity", nextActivity);
+      }
+      const query = qs.toString();
+      const url = query
+        ? `/api/companion/audit-events?${query}`
+        : "/api/companion/audit-events";
+      const res = await fetch(url, { signal: controller.signal });
+      if (requestId !== auditRequestIdRef.current) {
+        return;
+      }
+      if (res.ok) {
+        const data = (await res.json()) as {
+          items: NetBirdAuditEvent[];
+          activities?: string[];
+        };
+        setAuditEvents(data.items);
+        if (Array.isArray(data.activities)) {
+          setAuditActivities(data.activities);
+        }
+        setLastUpdatedAt(
+          new Intl.DateTimeFormat(locale === "th" ? "th-TH" : "en-US", {
+            hour: "2-digit",
+            minute: "2-digit",
+          }).format(new Date())
+        );
+      } else {
+        setAuditError(`${t.audit.loadError} (HTTP ${res.status})`);
+      }
+    } catch (error: unknown) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        return;
+      }
+      if (requestId === auditRequestIdRef.current) {
+        setAuditError(t.audit.loadError);
+      }
+    } finally {
+      if (requestId === auditRequestIdRef.current) {
+        setLoadingAudit(false);
+      }
+    }
+  }
+
+  function handleAuditSearchChange(nextSearch: string) {
+    const clamped = nextSearch.slice(0, 100);
+    setAuditSearch(clamped);
+    if (auditDebounceRef.current) {
+      clearTimeout(auditDebounceRef.current);
+    }
+    auditDebounceRef.current = setTimeout(() => {
+      auditDebounceRef.current = null;
+      void loadAuditEvents(clamped, auditActivityFilter);
+    }, 250);
+  }
+
+  function handleAuditActivityChange(nextActivity: string) {
+    if (auditDebounceRef.current) {
+      clearTimeout(auditDebounceRef.current);
+      auditDebounceRef.current = null;
+    }
+    setAuditActivityFilter(nextActivity);
+    void loadAuditEvents(auditSearch, nextActivity);
+  }
+
+  function handleClearAuditFilters() {
+    if (auditDebounceRef.current) {
+      clearTimeout(auditDebounceRef.current);
+      auditDebounceRef.current = null;
+    }
+    setAuditSearch("");
+    setAuditActivityFilter("");
+    void loadAuditEvents("", "");
+  }
+
   function handleRefresh() {
     router.refresh();
     if (user) {
       void loadSessions(pagination.page, statusFilter, searchQuery);
+      if (isAdmin && activeTab === "audit") {
+        void loadAuditEvents(auditSearch, auditActivityFilter);
+      }
     }
   }
 
@@ -373,8 +525,14 @@ export function PortalClient({
   }
 
   function selectTab(tab: ActiveTab) {
+    if (tab === "audit" && !isAdmin) {
+      return;
+    }
     setActiveTab(tab);
     setSidebarOpen(false);
+    if (tab === "audit" && isAdmin) {
+      void loadAuditEvents(auditSearch, auditActivityFilter);
+    }
   }
 
   function renderLocaleAndThemeControls() {
@@ -536,7 +694,9 @@ export function PortalClient({
             ? isAdmin
               ? t.nav.sessionsAll
               : t.nav.sessions
-            : t.onboarding.title;
+            : activeTab === "audit" && isAdmin
+              ? t.audit.title
+              : t.onboarding.title;
 
   function renderDevicesTable(rows: NetBirdPeer[]) {
     if (rows.length === 0) {
@@ -861,6 +1021,21 @@ export function PortalClient({
               </span>
               <span className="nav-count tabular">{pagination.total}</span>
             </button>
+
+            {isAdmin && (
+              <button
+                type="button"
+                className={`nav-item ${activeTab === "audit" ? "active" : ""}`}
+                aria-current={activeTab === "audit" ? "page" : undefined}
+                onClick={() => selectTab("audit")}
+              >
+                <span className="nav-item-left">
+                  <AuditIcon />
+                  <span>{t.nav.auditEvents}</span>
+                </span>
+                <span className="nav-count tabular">{auditEvents.length}</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -1400,6 +1575,134 @@ export function PortalClient({
               )}
 
               {renderSessionsTable(sessions, true)}
+            </section>
+          )}
+
+          {activeTab === "audit" && isAdmin && (
+            <section className="glass-panel" aria-busy={loadingAudit}>
+              <div className="panel-head">
+                <div>
+                  <h2 className="panel-title">{t.audit.title}</h2>
+                  <p className="panel-sub">{t.audit.subtitle}</p>
+                </div>
+
+                <div className="sessions-toolbar">
+                  <input
+                    type="search"
+                    aria-label={t.audit.searchPlaceholder}
+                    className="search-input"
+                    placeholder={t.audit.searchPlaceholder}
+                    maxLength={100}
+                    value={auditSearch}
+                    onChange={(e) => handleAuditSearchChange(e.target.value)}
+                  />
+                  <select
+                    aria-label={t.audit.filterAllActivities}
+                    className="mock-select"
+                    value={auditActivityFilter}
+                    onChange={(e) => handleAuditActivityChange(e.target.value)}
+                  >
+                    <option value="">{t.audit.filterAllActivities}</option>
+                    {auditActivities.map((act) => (
+                      <option key={act} value={act}>
+                        {act}
+                      </option>
+                    ))}
+                  </select>
+                  {(auditSearch.trim() || auditActivityFilter) && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={handleClearAuditFilters}
+                    >
+                      {t.audit.clearFilters}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {auditError && (
+                <div role="alert" className="error-banner">
+                  <span>{auditError}</span>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() =>
+                      void loadAuditEvents(auditSearch, auditActivityFilter)
+                    }
+                  >
+                    {t.audit.retry}
+                  </button>
+                </div>
+              )}
+
+              {loadingAudit && auditEvents.length === 0 ? (
+                <div className="empty-state">{t.audit.loading}</div>
+              ) : auditEvents.length === 0 ? (
+                <div className="empty-state">
+                  <span>{t.audit.empty}</span>
+                  {(auditSearch.trim() || auditActivityFilter) && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={handleClearAuditFilters}
+                    >
+                      {t.audit.clearFilters}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="table-wrap">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>{t.audit.columnTimestamp}</th>
+                        <th>{t.audit.columnActor}</th>
+                        <th>{t.audit.columnActivity}</th>
+                        <th>{t.audit.columnTarget}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {auditEvents.map((ev) => (
+                        <tr key={ev.id}>
+                          <td className="tabular">
+                            {formatTimestamp(ev.timestamp, locale)}
+                          </td>
+                          <td>
+                            <div className="device-name-cell">
+                              <strong>
+                                {ev.initiator_name ||
+                                  ev.initiator_email ||
+                                  t.audit.systemActor}
+                              </strong>
+                              {ev.initiator_email && (
+                                <span className="device-meta">
+                                  {ev.initiator_email}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td>
+                            <div className="device-name-cell">
+                              <strong>{ev.activity}</strong>
+                              {ev.activity_code && (
+                                <code className="mono-code">
+                                  {ev.activity_code}
+                                </code>
+                              )}
+                            </div>
+                          </td>
+                          <td>
+                            <span className="device-meta">
+                              {formatAuditDetails(ev)}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </section>
           )}
 

@@ -52,10 +52,45 @@ export const netBirdPostureChecksResponseSchema = z.array(
   netBirdPostureCheckSchema
 );
 
+export const netBirdAuditEventSchema = z.object({
+  id: z.union([z.string(), z.number()]).transform(String),
+  timestamp: z.string(),
+  activity: z.string(),
+  activity_code: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? ""),
+  initiator_id: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? ""),
+  initiator_name: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? ""),
+  initiator_email: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? ""),
+  target_id: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? ""),
+  meta: z
+    .record(z.string(), z.unknown())
+    .nullish()
+    .transform((v) => v ?? {}),
+});
+
+export const netBirdAuditEventsResponseSchema = z.array(
+  netBirdAuditEventSchema
+);
+
 export type NetBirdPeerGroup = z.infer<typeof netBirdPeerGroupSchema>;
 export type NetBirdPeer = z.infer<typeof netBirdPeerSchema>;
 export type NetBirdUser = z.infer<typeof netBirdUserSchema>;
 export type NetBirdPostureCheck = z.infer<typeof netBirdPostureCheckSchema>;
+export type NetBirdAuditEvent = z.infer<typeof netBirdAuditEventSchema>;
 
 export type NetBirdApiMode = "mock" | "live";
 
@@ -64,4 +99,5 @@ export interface NetBirdClient {
   listPeers(): Promise<NetBirdPeer[]>;
   listUsers(): Promise<NetBirdUser[]>;
   listPostureChecks(): Promise<NetBirdPostureCheck[]>;
+  listAuditEvents(): Promise<NetBirdAuditEvent[]>;
 }
