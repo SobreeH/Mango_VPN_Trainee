@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
-"""Idempotently synchronize the Phase 2 MANGO GNS3 project topology."""
+"""Idempotently synchronize the Phase 2 3-zone WAN MANGO GNS3 project topology.
+
+The synchronizer ensures every Mango-VPN-Lab node and Ethernet link exists in a
+GNS3 v3.1 project file while preserving any GNS3-created identity or runtime
+state (node IDs, MAC addresses, console ports, backing files, container IDs,
+positions, symbols, and drawings). Only a small set of key properties (RAM,
+minimum CPUs, minimum adapters, and the Docker image) is normalized, so running
+``--check`` against a correctly built project reports "No changes needed".
+"""
 
 import argparse
 import json
@@ -7,7 +15,6 @@ import os
 import sys
 import tempfile
 import urllib.error
-import urllib.parse
 import urllib.request
 import uuid
 from datetime import datetime, timezone
@@ -16,7 +23,68 @@ from pathlib import Path
 SCRIPT_DIR = Path(__file__).resolve().parent
 LAB_DIR = SCRIPT_DIR.parent
 DEFAULT_SERVER_URL = "http://127.0.0.1:3080"
-CORP_TEMPLATE_ID = "9c8cca62-f5d7-4f69-ba61-f4914884d238"
+DEFAULT_PROJECT_FILE = "Mango-VPN-Lab.gns3"
+
+# Fixed GNS3 template IDs for the built-in NAT and Ethernet switch nodes.
+NAT_TEMPLATE_ID = "2d7eb722-90e8-56c1-8dfa-a30d79847984"
+SWITCH_TEMPLATE_ID = "92a43283-9c7e-5a68-9695-1f05a2e8dd05"
+
+# Template ID defaults; each may be overridden through the environment.
+ALPINE_TEMPLATE_ID = "e2abf49b-2a0e-414e-881b-dbdb4ff11def"
+UBUNTU_TEMPLATE_ID = "e82651b6-a6df-4763-b008-79e46edf578a"
+WIN11_TEMPLATE_ID = "5aad9601-1cf4-4640-9148-c3dcbb9dc602"
+WIN10_TEMPLATE_ID = "cd79be11-d3b3-4a3f-94fd-b21fdd456f50"
+CHROMIUM_TEMPLATE_ID = "f6b83d6f-bbe7-49b5-862a-a69dd55d7742"
+NGINX_TEMPLATE_ID = "9c8cca62-f5d7-4f69-ba61-f4914884d238"
+
+# Golden backing image defaults.
+UBUNTU_BACKING_IMAGE = "ubuntu-24.04-cloudimg-amd64.qcow2"
+WIN11_BACKING_IMAGE = "golden-tiny11-lite.qcow2"
+WIN10_BACKING_IMAGE = "golden-win10-edu.qcow2"
+
+WIN_OPTIONS = (
+    "-machine q35 -cpu host,hv_relaxed,hv_vapic,hv_spinlocks=0x1fff,hv_vpindex,"
+    "hv_runtime,hv_synic,hv_stimer,hv_time -vga virtio -device qemu-xhci "
+    "-device usb-tablet -device virtio-balloon-pci"
+)
+
+# Every Ethernet link the topology requires, expressed as
+# ((node_name, adapter_number, port_number), (node_name, adapter_number, port_number)).
+LINK_CONNECTIONS = (
+    (("NAT1", 0, 0), ("WAN-Core-GW", 0, 0)),
+    (("WAN-Core-GW", 1, 0), ("Cloud-Switch", 0, 0)),
+    (("Cloud-Switch", 0, 1), ("Mango-Server", 0, 0)),
+    (("WAN-Core-GW", 2, 0), ("Routing-Peer", 0, 0)),
+    (("WAN-Core-GW", 3, 0), ("Remote-NAT-GW", 0, 0)),
+    (("Remote-NAT-GW", 1, 0), ("Remote-Switch", 0, 0)),
+    (("Remote-Switch", 0, 1), ("Win11-Client", 0, 0)),
+    (("Remote-Switch", 0, 2), ("Win10-Client", 0, 0)),
+    (("Remote-Switch", 0, 3), ("Admin-Browser", 0, 0)),
+    (("Routing-Peer", 1, 0), ("Corp-LAN-Switch", 0, 0)),
+    (("Corp-LAN-Switch", 0, 1), ("Private-Target", 0, 0)),
+    (("Corp-LAN-Switch", 0, 2), ("Corp-Target", 0, 0)),
+)
+
+# Ordered list of every node the topology requires.
+NODE_NAMES = (
+    "NAT1",
+    "WAN-Core-GW",
+    "Cloud-Switch",
+    "Mango-Server",
+    "Remote-NAT-GW",
+    "Remote-Switch",
+    "Win11-Client",
+    "Win10-Client",
+    "Admin-Browser",
+    "Routing-Peer",
+    "Corp-LAN-Switch",
+    "Private-Target",
+    "Corp-Target",
+)
+
+
+def env_value(name, default):
+    return os.environ.get(name, default)
 
 
 def load_env_file(path):
@@ -45,6 +113,17 @@ def deterministic_id(name, project_id):
     return str(uuid.uuid5(uuid.NAMESPACE_URL, f"mango-vpn:gns3:{project_id or 'mango-vpn-phase2'}:{name}"))
 
 
+def parse_int_env(name, default):
+    raw = os.environ.get(name, str(default))
+    try:
+        number = int(raw)
+    except ValueError as exc:
+        raise ValueError(f"{name} must be an integer, got {raw!r}") from exc
+    if number <= 0:
+        raise ValueError(f"{name} must be greater than zero")
+    return number
+
+
 def make_label(name, x_offset=-20, y_offset=-25):
     return {
         "rotation": 0,
@@ -53,6 +132,330 @@ def make_label(name, x_offset=-20, y_offset=-25):
         "x": x_offset,
         "y": y_offset,
     }
+
+
+def nat_properties():
+    return {
+        "builtin": True,
+        "interfaces": [
+            {
+                "ip_addresses": [
+                    {"address": "192.168.122.1", "family": "ipv4", "netmask": "255.255.255.0"}
+                ],
+                "name": "virbr0",
+                "special": True,
+                "type": "ethernet",
+            }
+        ],
+        "ports_mapping": [
+            {"interface": "virbr0", "name": "nat0", "port_number": 0, "type": "ethernet"}
+        ],
+        "usage": "",
+    }
+
+
+def switch_properties(port_count=8):
+    return {
+        "builtin": True,
+        "ports_mapping": [
+            {
+                "ethertype": "0x8100",
+                "name": f"Ethernet{index}",
+                "port_number": index,
+                "type": "access",
+                "vlan": 1,
+            }
+            for index in range(port_count)
+        ],
+        "usage": "",
+    }
+
+
+def docker_properties(image, adapters, mac_address):
+    return {
+        "adapters": adapters,
+        "builtin": False,
+        "compute_id": "local",
+        "console_http_path": "/",
+        "console_http_port": 80,
+        "console_resolution": "1024x768",
+        "container_id": "",
+        "cpus": 0.0,
+        "environment": None,
+        "extra_configs": [],
+        "extra_hosts": None,
+        "extra_volumes": [],
+        "image": image,
+        "mac_address": mac_address,
+        "memory": 0,
+        "start_command": None,
+        "usage": "",
+    }
+
+
+def qemu_properties(backing_file, ram, mac_address, options, tpm, uefi, cpus=4, adapters=2):
+    return {
+        "adapter_type": "virtio-net-pci",
+        "adapters": adapters,
+        "bios_image": "",
+        "bios_image_md5sum": None,
+        "boot_priority": "c",
+        "builtin": False,
+        "cdrom2_image": "",
+        "cdrom2_image_md5sum": None,
+        "cdrom2_interface": "ide",
+        "cdrom_image": "",
+        "cdrom_image_md5sum": None,
+        "cdrom_interface": "ide",
+        "compute_id": "local",
+        "cpu_throttling": 0,
+        "cpus": cpus,
+        "create_config_disk": False,
+        "hda_disk_image": backing_file,
+        "hda_disk_image_backing_file": None,
+        "hda_disk_image_md5sum": None,
+        "hda_disk_interface": "virtio",
+        "hdb_disk_image": "",
+        "hdb_disk_image_backing_file": None,
+        "hdb_disk_image_md5sum": None,
+        "hdb_disk_interface": "none",
+        "hdc_disk_image": "",
+        "hdc_disk_image_backing_file": None,
+        "hdc_disk_image_md5sum": None,
+        "hdc_disk_interface": "none",
+        "hdd_disk_image": "",
+        "hdd_disk_image_backing_file": None,
+        "hdd_disk_image_md5sum": None,
+        "hdd_disk_interface": "none",
+        "initrd": "",
+        "initrd_md5sum": None,
+        "kernel_command_line": "",
+        "kernel_image": "",
+        "kernel_image_md5sum": None,
+        "linked_clone": True,
+        "mac_address": mac_address,
+        "maxcpus": 4,
+        "on_close": "power_off",
+        "options": options,
+        "platform": "x86_64",
+        "process_priority": "normal",
+        "qemu_path": "/usr/bin/qemu-system-x86_64",
+        "ram": ram,
+        "replicate_network_connection_state": True,
+        "tpm": tpm,
+        "uefi": uefi,
+        "usage": "",
+    }
+
+
+def build_node_specs():
+    """Return the ordered node specification list resolved against the environment."""
+    alpine_template = env_value("ALPINE_TEMPLATE_ID", ALPINE_TEMPLATE_ID)
+    ubuntu_template = env_value("UBUNTU_TEMPLATE_ID", UBUNTU_TEMPLATE_ID)
+    ubuntu_backing = env_value("UBUNTU_BACKING_IMAGE", UBUNTU_BACKING_IMAGE)
+    win11_template = env_value("WIN11_TEMPLATE_ID", WIN11_TEMPLATE_ID)
+    win11_backing = env_value("WIN11_BACKING_IMAGE", WIN11_BACKING_IMAGE)
+    win10_template = env_value("WIN10_TEMPLATE_ID", WIN10_TEMPLATE_ID)
+    win10_backing = env_value("WIN10_BACKING_IMAGE", WIN10_BACKING_IMAGE)
+    chromium_template = env_value("CHROMIUM_TEMPLATE_ID", CHROMIUM_TEMPLATE_ID)
+    nginx_template = env_value("NGINX_TEMPLATE_ID", NGINX_TEMPLATE_ID)
+
+    server_ram = parse_int_env("NETBIRD_SERVER_RAM_MB", 6144)
+    routing_ram = parse_int_env("ROUTING_PEER_RAM_MB", 2048)
+    win_ram = parse_int_env("WIN_CLIENT_RAM_MB", 4096)
+
+    return [
+        {
+            "name": "NAT1",
+            "node_type": "nat",
+            "template_id": NAT_TEMPLATE_ID,
+            "console_type": None,
+            "x": -180,
+            "y": -300,
+            "symbol": ":/symbols/affinity/square/blue/nat.svg",
+            "properties": nat_properties(),
+            "ram": None,
+            "cpus_min": None,
+            "adapters_min": None,
+            "image": None,
+        },
+        {
+            "name": "WAN-Core-GW",
+            "node_type": "docker",
+            "template_id": alpine_template,
+            "console_type": "telnet",
+            "x": -20,
+            "y": -300,
+            "symbol": "custom_alpine_toolbox.svg",
+            "properties": docker_properties("alpine:3.20", 4, "02:42:6f:ee:cc:00"),
+            "ram": None,
+            "cpus_min": None,
+            "adapters_min": 4,
+            "image": "alpine:3.20",
+        },
+        {
+            "name": "Cloud-Switch",
+            "node_type": "ethernet_switch",
+            "template_id": SWITCH_TEMPLATE_ID,
+            "console_type": None,
+            "x": -420,
+            "y": -80,
+            "symbol": ":/symbols/affinity/square/blue/switch.svg",
+            "properties": switch_properties(),
+            "ram": None,
+            "cpus_min": None,
+            "adapters_min": None,
+            "image": None,
+        },
+        {
+            "name": "Mango-Server",
+            "node_type": "qemu",
+            "template_id": ubuntu_template,
+            "console_type": "telnet",
+            "x": -420,
+            "y": 80,
+            "symbol": "custom_ubuntu_2404.svg",
+            "properties": qemu_properties(
+                ubuntu_backing, server_ram, "0c:93:80:69:00:00", "-nographic", False, False, cpus=2, adapters=2
+            ),
+            "ram": server_ram,
+            "cpus_min": 2,
+            "adapters_min": 2,
+            "image": None,
+        },
+        {
+            "name": "Remote-NAT-GW",
+            "node_type": "docker",
+            "template_id": alpine_template,
+            "console_type": "telnet",
+            "x": -20,
+            "y": -90,
+            "symbol": "custom_alpine_toolbox.svg",
+            "properties": docker_properties("alpine:3.20", 2, "02:42:46:0b:86:00"),
+            "ram": None,
+            "cpus_min": None,
+            "adapters_min": 2,
+            "image": "alpine:3.20",
+        },
+        {
+            "name": "Remote-Switch",
+            "node_type": "ethernet_switch",
+            "template_id": SWITCH_TEMPLATE_ID,
+            "console_type": None,
+            "x": -20,
+            "y": 30,
+            "symbol": ":/symbols/affinity/square/blue/switch.svg",
+            "properties": switch_properties(),
+            "ram": None,
+            "cpus_min": None,
+            "adapters_min": None,
+            "image": None,
+        },
+        {
+            "name": "Win11-Client",
+            "node_type": "qemu",
+            "template_id": win11_template,
+            "console_type": "spice+agent",
+            "x": -150,
+            "y": 170,
+            "symbol": "custom_win11_tiny.svg",
+            "properties": qemu_properties(
+                win11_backing, win_ram, "0c:4a:94:01:00:00", WIN_OPTIONS, True, True, cpus=4, adapters=2
+            ),
+            "ram": win_ram,
+            "cpus_min": 4,
+            "adapters_min": 2,
+            "image": None,
+        },
+        {
+            "name": "Win10-Client",
+            "node_type": "qemu",
+            "template_id": win10_template,
+            "console_type": "spice+agent",
+            "x": -20,
+            "y": 170,
+            "symbol": "microsoft.svg",
+            "properties": qemu_properties(
+                win10_backing, win_ram, "0c:be:8e:1f:00:00", WIN_OPTIONS, True, True, cpus=4, adapters=2
+            ),
+            "ram": win_ram,
+            "cpus_min": 4,
+            "adapters_min": 2,
+            "image": None,
+        },
+        {
+            "name": "Admin-Browser",
+            "node_type": "docker",
+            "template_id": chromium_template,
+            "console_type": "vnc",
+            "x": 110,
+            "y": 170,
+            "symbol": ":/symbols/classic/docker_guest.svg",
+            "properties": docker_properties("gns3/chromium:latest", 1, "02:42:e3:f6:92:00"),
+            "ram": None,
+            "cpus_min": None,
+            "adapters_min": 1,
+            "image": "gns3/chromium:latest",
+        },
+        {
+            "name": "Routing-Peer",
+            "node_type": "qemu",
+            "template_id": ubuntu_template,
+            "console_type": "telnet",
+            "x": 300,
+            "y": -80,
+            "symbol": "custom_ubuntu_2404.svg",
+            "properties": qemu_properties(
+                ubuntu_backing, routing_ram, "0c:8a:6e:a6:00:00", "-nographic", False, False, cpus=2, adapters=2
+            ),
+            "ram": routing_ram,
+            "cpus_min": 2,
+            "adapters_min": 2,
+            "image": None,
+        },
+        {
+            "name": "Corp-LAN-Switch",
+            "node_type": "ethernet_switch",
+            "template_id": SWITCH_TEMPLATE_ID,
+            "console_type": None,
+            "x": 450,
+            "y": -80,
+            "symbol": ":/symbols/affinity/square/blue/switch.svg",
+            "properties": switch_properties(),
+            "ram": None,
+            "cpus_min": None,
+            "adapters_min": None,
+            "image": None,
+        },
+        {
+            "name": "Private-Target",
+            "node_type": "docker",
+            "template_id": nginx_template,
+            "console_type": "telnet",
+            "x": 560,
+            "y": -100,
+            "symbol": "custom_nginx.svg",
+            "properties": docker_properties("nginx:1.27-alpine", 2, "02:42:ef:22:04:00"),
+            "ram": None,
+            "cpus_min": None,
+            "adapters_min": 2,
+            "image": "nginx:1.27-alpine",
+        },
+        {
+            "name": "Corp-Target",
+            "node_type": "docker",
+            "template_id": nginx_template,
+            "console_type": "telnet",
+            "x": 560,
+            "y": 60,
+            "symbol": "custom_nginx.svg",
+            "properties": docker_properties("nginx:1.27-alpine", 2, "02:42:68:75:80:00"),
+            "ram": None,
+            "cpus_min": None,
+            "adapters_min": 2,
+            "image": "nginx:1.27-alpine",
+        },
+    ]
 
 
 def make_node(name, node_type, node_id, console, console_type, symbol, x, y, template_id, properties):
@@ -87,80 +490,15 @@ def make_node(name, node_type, node_id, console, console_type, symbol, x, y, tem
     }
 
 
-def qemu_properties(name, backing_file, ram, mac_address, options, tpm, uefi):
+def link_endpoint(node_id, adapter_number, port_number, label_text):
     return {
-        "adapter_type": "virtio-net-pci",
-        "adapters": 2,
-        "bios_image": "",
-        "bios_image_md5sum": None,
-        "boot_priority": "c",
-        "builtin": False,
-        "cdrom2_image": "",
-        "cdrom2_image_md5sum": None,
-        "cdrom2_interface": "ide",
-        "cdrom_image": "",
-        "cdrom_image_md5sum": None,
-        "cdrom_interface": "ide",
-        "compute_id": "local",
-        "cpu_throttling": 0,
-        "cpus": 4,
-        "create_config_disk": False,
-        "hda_disk_image": "hda_disk.qcow2",
-        "hda_disk_image_backing_file": backing_file,
-        "hda_disk_image_md5sum": None,
-        "hda_disk_interface": "virtio",
-        "hdb_disk_image": "",
-        "hdb_disk_image_backing_file": None,
-        "hdb_disk_image_md5sum": None,
-        "hdb_disk_interface": "none",
-        "hdc_disk_image": "",
-        "hdc_disk_image_backing_file": None,
-        "hdc_disk_image_md5sum": None,
-        "hdc_disk_interface": "none",
-        "hdd_disk_image": "",
-        "hdd_disk_image_backing_file": None,
-        "hdd_disk_image_md5sum": None,
-        "hdd_disk_interface": "none",
-        "initrd": "",
-        "initrd_md5sum": None,
-        "kernel_command_line": "",
-        "kernel_image": "",
-        "kernel_image_md5sum": None,
-        "linked_clone": True,
-        "mac_address": mac_address,
-        "maxcpus": 4,
-        "on_close": "power_off",
-        "options": options,
-        "platform": "x86_64",
-        "process_priority": "normal",
-        "qemu_path": "/usr/bin/qemu-system-x86_64",
-        "ram": int(ram),
-        "replicate_network_connection_state": True,
-        "tpm": tpm,
-        "uefi": uefi,
-        "usage": "",
-    }
-
-
-def corp_properties():
-    return {
-        "adapters": 2,
-        "builtin": False,
-        "compute_id": "local",
-        "console_http_path": "/",
-        "console_http_port": 80,
-        "console_resolution": "1024x768",
-        "container_id": "",
-        "cpus": 0.0,
-        "environment": None,
-        "extra_configs": [],
-        "extra_hosts": None,
-        "extra_volumes": [],
-        "image": "nginx:1.27-alpine",
-        "mac_address": "02:42:0a:0a:0a:10",
-        "memory": 0,
-        "start_command": None,
-        "usage": "",
+        "adapter_number": adapter_number,
+        "label": {
+            "style": "font-family: TypeWriter;font-size: 10.0;font-weight: bold;fill: #000000;fill-opacity: 1.0;",
+            "text": label_text,
+        },
+        "node_id": node_id,
+        "port_number": port_number,
     }
 
 
@@ -168,17 +506,6 @@ def set_value(mapping, key, value, description, changes):
     if mapping.get(key) != value:
         mapping[key] = value
         changes.append(description)
-
-
-def parse_int_env(name, default):
-    raw = os.environ.get(name, str(default))
-    try:
-        number = int(raw)
-    except ValueError as exc:
-        raise ValueError(f"{name} must be an integer, got {raw!r}") from exc
-    if number <= 0:
-        raise ValueError(f"{name} must be greater than zero")
-    return number
 
 
 def used_console_ports(nodes):
@@ -193,93 +520,118 @@ def next_console_port(used):
     return port
 
 
-def link_endpoint(node_id, adapter_number, port_number, label_text):
-    return {
-        "adapter_number": adapter_number,
-        "label": {
-            "style": "font-family: TypeWriter;font-size: 10.0;font-weight: bold;fill: #000000;fill-opacity: 1.0;",
-            "text": label_text,
-        },
-        "node_id": node_id,
-        "port_number": port_number,
-    }
+def normalize_existing_node(node, spec, changes):
+    """Normalize only key properties, preserving all GNS3-created identity and runtime state."""
+    name = node["name"]
+    if spec.get("template_id"):
+        set_value(node, "template_id", spec["template_id"], f"set {name} template_id", changes)
+    if spec.get("console_type"):
+        set_value(node, "console_type", spec["console_type"], f"set {name} console_type", changes)
+    node.setdefault("properties", {})
+    properties = node["properties"]
+    if spec.get("ram") is not None:
+        set_value(properties, "ram", spec["ram"], f"set {name} RAM", changes)
+    if spec.get("cpus_min") is not None:
+        set_value(
+            properties,
+            "cpus",
+            max(spec["cpus_min"], int(properties.get("cpus", 0) or 0)),
+            f"set {name} CPUs to at least {spec['cpus_min']}",
+            changes,
+        )
+    if spec.get("adapters_min") is not None:
+        set_value(
+            properties,
+            "adapters",
+            max(spec["adapters_min"], int(properties.get("adapters", 0) or 0)),
+            f"set {name} adapters to at least {spec['adapters_min']}",
+            changes,
+        )
+    if spec.get("image"):
+        set_value(properties, "image", spec["image"], f"set {name} image", changes)
 
 
-def endpoint_for(link, node_id):
-    for endpoint in link.get("nodes", []):
-        if endpoint.get("node_id") == node_id:
-            return endpoint
-    return None
-
-
-def ensure_node(nodes, name, expected_type, node_id, make_new, changes):
+def ensure_node(nodes, spec, project_id, used_ports, changes):
+    name = spec["name"]
     matches = [node for node in nodes if node.get("name") == name]
     if len(matches) > 1:
         raise ValueError(f"project contains multiple nodes named {name}")
     if matches:
         node = matches[0]
-        if node.get("node_type") != expected_type:
-            raise ValueError(f"{name} exists with node_type {node.get('node_type')!r}, expected {expected_type!r}")
+        if node.get("node_type") != spec["node_type"]:
+            raise ValueError(
+                f"{name} exists with node_type {node.get('node_type')!r}, expected {spec['node_type']!r}"
+            )
+        normalize_existing_node(node, spec, changes)
         return node
-    node = make_new()
-    node["node_id"] = node_id
+
+    console_type = spec.get("console_type")
+    console = next_console_port(used_ports) if console_type else None
+    node = make_node(
+        name,
+        spec["node_type"],
+        deterministic_id(name, project_id),
+        console,
+        console_type,
+        spec["symbol"],
+        spec["x"],
+        spec["y"],
+        spec["template_id"],
+        spec["properties"],
+    )
     nodes.append(node)
     changes.append(f"add {name}")
     return node
 
 
-def ensure_link(links, nodes, switch, target, minimum_port, link_id, changes):
-    switch_id = switch["node_id"]
-    target_id = target["node_id"]
-    existing = [link for link in links if endpoint_for(link, target_id) is not None]
-    occupied = set()
+def find_link(links, endpoint_a, endpoint_b):
+    expected = {endpoint_a, endpoint_b}
     for link in links:
-        if link in existing:
+        endpoints = link.get("nodes")
+        if not isinstance(endpoints, list) or len(endpoints) != 2:
             continue
-        endpoint = endpoint_for(link, switch_id)
-        if endpoint is not None:
-            occupied.add(endpoint.get("port_number"))
-    expected_port = minimum_port
-    while expected_port in occupied:
-        expected_port += 1
-    correct = any(
-        endpoint_for(link, switch_id) is not None
-        and endpoint_for(link, switch_id).get("port_number") == expected_port
-        and endpoint_for(link, target_id).get("adapter_number") == 0
-        and endpoint_for(link, target_id).get("port_number") == 0
-        for link in existing
-    )
-    if correct:
-        return
-    if existing:
-        for link in existing:
-            links.remove(link)
-        changes.append(f"replace incorrect link for {target['name']}")
+        actual = {
+            (endpoint.get("node_id"), endpoint.get("adapter_number"), endpoint.get("port_number"))
+            for endpoint in endpoints
+        }
+        if actual == expected:
+            return link
+    return None
 
-    occupied = set()
-    for link in links:
-        endpoint = endpoint_for(link, switch_id)
-        if endpoint is not None:
-            occupied.add(endpoint.get("port_number"))
-    port = minimum_port
-    while port in occupied:
-        port += 1
-    links.append({
-        "filters": {},
-        "link_id": link_id,
-        "link_style": {},
-        "markers": {},
-        "nodes": [
-            link_endpoint(switch_id, 0, port, f"0/{port}"),
-            link_endpoint(target_id, 0, 0, "0/0"),
-        ],
-        "show_filters_icon": True,
-        "suspend": False,
-    })
-    changes.append(f"link {target['name']} to {switch['name']} port {port}")
+
+def ensure_link(links, node_by_name, connection, project_id, changes):
+    (name_a, adapter_a, port_a), (name_b, adapter_b, port_b) = connection
+    node_a = node_by_name[name_a]
+    node_b = node_by_name[name_b]
+    endpoint_a = (node_a["node_id"], adapter_a, port_a)
+    endpoint_b = (node_b["node_id"], adapter_b, port_b)
+    if find_link(links, endpoint_a, endpoint_b) is not None:
+        return
+    link_id = str(
+        uuid.uuid5(
+            uuid.NAMESPACE_URL,
+            f"mango-vpn:gns3:{project_id}:{name_a}:{adapter_a}:{port_a}-{name_b}:{adapter_b}:{port_b}",
+        )
+    )
+    links.append(
+        {
+            "filters": {},
+            "link_id": link_id,
+            "link_style": {},
+            "markers": {},
+            "nodes": [
+                link_endpoint(node_a["node_id"], adapter_a, port_a, f"{adapter_a}/{port_a}"),
+                link_endpoint(node_b["node_id"], adapter_b, port_b, f"{adapter_b}/{port_b}"),
+            ],
+            "show_filters_icon": True,
+            "suspend": False,
+        }
+    )
+    changes.append(f"link {name_a}({adapter_a}/{port_a}) to {name_b}({adapter_b}/{port_b})")
 
 
 def synchronize(document):
+    """Ensure the topology matches the specification, returning human-readable changes."""
     topology = document.get("topology")
     if not isinstance(topology, dict):
         raise ValueError("project JSON is missing the topology object")
@@ -289,83 +641,13 @@ def synchronize(document):
         raise ValueError("project topology must contain nodes and links arrays")
 
     changes = []
-    node_by_name = {}
-    for name in ("NetBird-Server", "Routing-Peer", "Switch1", "Switch2"):
-        matches = [node for node in nodes if node.get("name") == name]
-        if len(matches) != 1:
-            raise ValueError(f"expected exactly one existing {name} node")
-        node_by_name[name] = matches[0]
-
-    server = node_by_name["NetBird-Server"]
-    router = node_by_name["Routing-Peer"]
-    for node in (server, router):
-        if node.get("node_type") != "qemu":
-            raise ValueError(f"{node['name']} must be a QEMU node")
-        node.setdefault("properties", {})
-    set_value(server["properties"], "ram", parse_int_env("NETBIRD_SERVER_RAM_MB", 6144), "set NetBird-Server RAM", changes)
-    set_value(server["properties"], "cpus", max(2, int(server["properties"].get("cpus", 0))), "set NetBird-Server CPUs to at least 2", changes)
-    set_value(router["properties"], "ram", parse_int_env("ROUTING_PEER_RAM_MB", 2048), "set Routing-Peer RAM", changes)
-    set_value(router["properties"], "adapters", max(2, int(router["properties"].get("adapters", 0))), "set Routing-Peer adapters to at least 2", changes)
-
-    used_ports = used_console_ports(nodes)
     project_id = str(document.get("project_id", ""))
-
-    def new_corp():
-        node_id = deterministic_id("Corp-Target", project_id)
-        return make_node(
-            "Corp-Target", "docker", node_id, next_console_port(used_ports), "telnet",
-            "custom_nginx.svg", 560, -40, CORP_TEMPLATE_ID, corp_properties(),
-        )
-
-    corp = ensure_node(nodes, "Corp-Target", "docker", deterministic_id("Corp-Target", project_id), new_corp, changes)
-    for key, value in {
-        "symbol": "custom_nginx.svg",
-        "template_id": CORP_TEMPLATE_ID,
-        "console_type": "telnet",
-        "port_name_format": "Ethernet{0}",
-        "x": 560,
-        "y": -40,
-    }.items():
-        set_value(corp, key, value, f"set Corp-Target {key}", changes)
-    corp.setdefault("properties", {})
-    for key in ("adapters", "image", "mac_address"):
-        set_value(corp["properties"], key, corp_properties()[key], f"set Corp-Target properties.{key}", changes)
-
-    win_ram = parse_int_env("WIN_CLIENT_RAM_MB", 4096)
-    win_backing = os.environ.get("WIN10_BACKING_IMAGE", "golden-win10-edu.qcow2")
-    win_template = os.environ.get("WIN10_TEMPLATE_ID", "cd79be11-d3b3-4a3f-94fd-b21fdd456f50")
-    win_options = "-machine q35 -cpu host,hv_relaxed,hv_vapic,hv_spinlocks=0x1fff,hv_vpindex,hv_runtime,hv_synic,hv_stimer,hv_time -vga virtio"
-
-    def new_win():
-        return make_node(
-            "Win10-Client", "qemu", deterministic_id("Win10-Client", project_id),
-            next_console_port(used_ports), "spice+agent", "microsoft.svg", 50, 200,
-            win_template,
-            qemu_properties("Win10-Client", win_backing, win_ram, "0c:10:ed:10:00:00", win_options, True, True),
-        )
-
-    win = ensure_node(nodes, "Win10-Client", "qemu", deterministic_id("Win10-Client", project_id), new_win, changes)
-    for key, value in {
-        "symbol": "microsoft.svg",
-        "template_id": win_template,
-        "console_type": "spice+agent",
-        "port_name_format": "Ethernet{0}",
-        "x": 50,
-        "y": 200,
-    }.items():
-        set_value(win, key, value, f"set Win10-Client {key}", changes)
-    win.setdefault("properties", {})
-    win_properties = qemu_properties(
-        "Win10-Client", win_backing, win_ram, "0c:10:ed:10:00:00", win_options, True, True,
-    )
-    for key, value in win_properties.items():
-        set_value(win["properties"], key, value, f"set Win10-Client properties.{key}", changes)
-
-    # Existing node IDs are retained; only new nodes use deterministic IDs.
-    corp_link_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"mango-vpn:gns3:{project_id}:Switch2-Corp-Target"))
-    win_link_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"mango-vpn:gns3:{project_id}:Switch1-Win10-Client"))
-    ensure_link(links, nodes, node_by_name["Switch2"], corp, 2, corp_link_id, changes)
-    ensure_link(links, nodes, node_by_name["Switch1"], win, 4, win_link_id, changes)
+    used_ports = used_console_ports(nodes)
+    node_by_name = {}
+    for spec in build_node_specs():
+        node_by_name[spec["name"]] = ensure_node(nodes, spec, project_id, used_ports, changes)
+    for connection in LINK_CONNECTIONS:
+        ensure_link(links, node_by_name, connection, project_id, changes)
     return changes
 
 
@@ -394,26 +676,48 @@ def project_open_status(server_url, project_id, project_name):
     return False, None
 
 
-def ensure_corp_network_config(project_dir, corp_node_id):
-    """Pre-seed GNS3 persistent /etc/network/interfaces for Corp-Target (matching Private-Target)."""
-    normalized_id = str(uuid.UUID(str(corp_node_id)))
-    corp_ip = os.environ.get("CORP_TARGET_IP", "10.10.10.10")
-    corp_gw = os.environ.get("CORP_SUBNET_GW", "10.10.10.1/24").split("/", 1)[0]
-    root_resolved = project_dir.resolve()
-    interfaces_path = (root_resolved / "project-files" / "docker" / normalized_id / "etc" / "network" / "interfaces").resolve()
-    interfaces_path.relative_to(root_resolved)
-    expected = (
+def docker_interfaces_content(ip_address, gateway):
+    return (
         "auto eth0\n"
         "iface eth0 inet static\n"
-        f"    address {corp_ip}\n"
+        f"    address {ip_address}\n"
         "    netmask 255.255.255.0\n"
-        f"    gateway {corp_gw}\n"
+        f"    gateway {gateway}\n"
     )
+
+
+def write_docker_interfaces(project_dir, node_id, ip_address, gateway):
+    """Write a GNS3 persistent /etc/network/interfaces file; return True when changed."""
+    normalized_id = str(uuid.UUID(str(node_id)))
+    root = project_dir.resolve()
+    interfaces_path = (
+        root / "project-files" / "docker" / normalized_id / "etc" / "network" / "interfaces"
+    ).resolve()
+    interfaces_path.relative_to(root)
+    expected = docker_interfaces_content(ip_address, gateway)
     if interfaces_path.is_file() and interfaces_path.read_text(encoding="utf-8") == expected:
         return False
     interfaces_path.parent.mkdir(parents=True, exist_ok=True)
     interfaces_path.write_text(expected, encoding="utf-8")
     return True
+
+
+def seed_target_network_configs(project_dir, document):
+    """Pre-seed persistent Docker /etc/network/interfaces for both private target containers."""
+    targets = (
+        ("Private-Target", env_value("WEB_TARGET_IP", "10.10.20.10"), env_value("WEB_SUBNET_GW", "10.10.20.1/24")),
+        ("Corp-Target", env_value("CORP_TARGET_IP", "10.10.10.10"), env_value("CORP_SUBNET_GW", "10.10.10.1/24")),
+    )
+    nodes = document.get("topology", {}).get("nodes", [])
+    seeded = []
+    for name, ip_address, gateway in targets:
+        node = next((item for item in nodes if item.get("name") == name), None)
+        if node is None:
+            continue
+        normalized_gateway = gateway.split("/", 1)[0]
+        if write_docker_interfaces(project_dir, node["node_id"], ip_address, normalized_gateway):
+            seeded.append(name)
+    return seeded
 
 
 def write_project(path, document):
@@ -442,7 +746,7 @@ def main():
         if not raw_project_dir:
             raise ValueError("set GNS3_PROJECT_DIR or pass --project-dir")
         project_dir = Path(raw_project_dir).expanduser()
-        project_file = args.project_file or os.environ.get("GNS3_PROJECT_FILE", "NetBird-Lab.gns3")
+        project_file = args.project_file or os.environ.get("GNS3_PROJECT_FILE", DEFAULT_PROJECT_FILE)
         project_path = project_dir / project_file
         if not project_path.is_file():
             raise ValueError(f"GNS3 project file does not exist: {project_path}")
@@ -457,7 +761,9 @@ def main():
         changes = synchronize(document)
         modified = original != json.dumps(document, sort_keys=True, separators=(",", ":"))
         server_url = os.environ.get("GNS3_SERVER_URL", DEFAULT_SERVER_URL)
-        project_open, warning = project_open_status(server_url, document.get("project_id"), document.get("name", project_path.stem))
+        project_open, warning = project_open_status(
+            server_url, document.get("project_id"), document.get("name", project_path.stem)
+        )
 
         if args.apply and project_open is not False and not args.force_while_open:
             reason = (
@@ -473,29 +779,28 @@ def main():
         elif project_open is False:
             print("GNS3 project status: closed")
 
-        if not modified:
+        if modified:
+            action = "Changes needed" if not args.apply else "Applied changes"
+            print(f"{action} ({len(changes)}):")
+            for change in changes:
+                print(f"  - {change}")
             if args.apply:
-                corp_id = next((n["node_id"] for n in document["topology"]["nodes"] if n.get("name") == "Corp-Target"), None)
-                if corp_id and ensure_corp_network_config(project_dir, corp_id):
-                    print("Seeded Corp-Target GNS3 persistent /etc/network/interfaces")
-            print(f"No changes needed: {project_path}")
-            return 0
-        action = "Changes needed" if not args.apply else "Applied changes"
-        print(f"{action} ({len(changes)}):")
-        for change in changes:
-            print(f"  - {change}")
+                backup_dir = LAB_DIR / ".local" / "backups"
+                backup_dir.mkdir(parents=True, exist_ok=True)
+                timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+                backup_path = backup_dir / f"{project_path.stem}-{timestamp}.gns3.bak"
+                backup_path.write_bytes(project_path.read_bytes())
+                write_project(project_path, document)
+                print(f"Backup: {backup_path}")
+                print(f"Updated: {project_path}")
+
         if args.apply:
-            backup_dir = LAB_DIR / ".local" / "backups"
-            backup_dir.mkdir(parents=True, exist_ok=True)
-            timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-            backup_path = backup_dir / f"{project_path.stem}-{timestamp}.gns3.bak"
-            backup_path.write_bytes(project_path.read_bytes())
-            write_project(project_path, document)
-            corp_id = next((n["node_id"] for n in document["topology"]["nodes"] if n.get("name") == "Corp-Target"), None)
-            if corp_id:
-                ensure_corp_network_config(project_dir, corp_id)
-            print(f"Backup: {backup_path}")
-            print(f"Updated: {project_path}")
+            seeded = seed_target_network_configs(project_dir, document)
+            if seeded:
+                print(f"Seeded GNS3 persistent /etc/network/interfaces for: {', '.join(seeded)}")
+
+        if not modified:
+            print(f"No changes needed: {project_path}")
         return 0
     except (OSError, ValueError, KeyError, TypeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
