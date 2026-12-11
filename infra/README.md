@@ -4,9 +4,58 @@ Runs the unmodified **NetBird Self-Hosted** control plane (`netbirdio/netbird-se
 
 > **AGPLv3 Guardrail**: Both NetBird containers run completely unmodified upstream images. Company branding is applied strictly via Nginx `sub_filter` serving `/mango-theme/theme.css` (`MANGO_THEME_DIR=../theme`).
 
-`infra/` supports **two composable modes**:
+`infra/` supports **three composable modes**:
 1. **Mode A — Phase 1 Local HTTP (`*.mango.localhost:8080`)**: Zero-certificate local dev & CI stack (`docker-compose.yml`).
 2. **Mode B — Phase 2 GNS3 Lab / Phase 3 HTTPS (`https://*.mango.local`)**: Adds `docker-compose.tls.yml` + `nginx.tls.conf.template` + `netbird/config.tls.yaml` for TLS `:443` (`http2 on;` gRPC + `rels://` Relay), `NODE_EXTRA_CA_CERTS` trust in `companion`, and offline `/downloads/` hosting.
+3. **Mode C — Phase 3 AWS production**: Adds `docker-compose.prod.yml` and the Let's Encrypt `nginx.prod.conf.template` for public `portal.<domain>` and `admin.<domain>` over TCP `:443`, ACME HTTP-01 on `:80`, `rels://` Relay, and UDP `:3478` STUN. It keeps NetBird and Dashboard as unmodified upstream images.
+
+---
+
+## 3. Mode C — AWS production HTTPS and STUN
+
+The Terraform stack in [`aws/README.md`](aws/README.md) provisions a public
+Control-Plane EC2 with persistent EBS mounted at `/var/lib/mango-vpn`. Create
+DNS A records for `admin.<domain>` and `portal.<domain>` first, then copy the
+reviewed Compose files and this repository's `infra/.env.example` to that host.
+Set the Phase 3 values in `infra/.env` (especially `MANGO_PUBLIC_DOMAIN`,
+`ACME_EMAIL`, `ACME_CERT_DIR`, and `ACME_WEBROOT_DIR`). The certificate and
+webroot directories should be on the persistent EBS mount.
+
+Provision the certificate without installing packages on the host:
+
+```bash
+./infra/scripts/provision-acme-tls.sh --staging
+docker compose -f infra/docker-compose.yml -f infra/docker-compose.prod.yml \
+  --profile companion up -d --build
+./infra/scripts/provision-acme-tls.sh --renew
+```
+
+Remove `--staging` only after DNS and HTTP-01 validation have been verified.
+The overlay publishes TCP `80` and `443` and UDP `3478`; AWS security-group
+rules must allow exactly those public ports. `NETBIRD_TLS_CONFIG` should point
+to a generated NetBird TLS config whose exposed address and OIDC issuer use
+the production admin hostname.
+
+### PostgreSQL and NetBird state backups
+
+`backup-data.sh` creates a timestamped `.tar.gz` under
+`MANGO_BACKUP_DIR` (default `infra/backups/`, which is not committed). Each
+bundle includes a gzipped `mango_companion` PostgreSQL dump, the NetBird
+volume containing `store.db` and `idp.db`, and a `SHA256SUMS` manifest:
+
+```bash
+./infra/scripts/backup-data.sh --keep 14
+./infra/scripts/backup-data.sh --dry-run
+./infra/scripts/restore-data.sh --dry-run infra/backups/mango-vpn-<timestamp>.tar.gz
+./infra/scripts/restore-data.sh --yes infra/backups/mango-vpn-<timestamp>.tar.gz
+```
+
+The scripts use the local Compose `postgres` service by default. For Amazon
+RDS, set `DATABASE_URL` and `MANGO_DATABASE_EXTERNAL=1`; the URL is passed
+directly to the short-lived official PostgreSQL image and is never printed.
+Stop application writers before a restore. Afterward verify with:
+`docker compose -f infra/docker-compose.yml ps` and
+`docker compose -f infra/docker-compose.yml logs --tail=50 netbird-server postgres`.
 
 ---
 
@@ -61,7 +110,7 @@ docker compose -f infra/docker-compose.yml --profile companion up -d --build
 
 ---
 
-## 3. One-Time Initial Admin Account & Service PAT
+## 4. One-Time Initial Admin Account & Service PAT
 
 1. Open **Admin Dashboard** (`http://admin.mango.localhost:8080/` in Mode A, or `https://admin.mango.local/` in Mode B), complete the one-time local Admin user setup form, and **sign in once** so NetBird initializes the account record in `store.db`.
 2. In **Admin Dashboard**, go to **Team → Users → Service Users** (or **Personal Access Tokens**), create a service token, and set it in `infra/.env`:
@@ -71,7 +120,7 @@ docker compose -f infra/docker-compose.yml --profile companion up -d --build
 
 ---
 
-## 4. Bootstrap TOTP MFA, `mango-companion` OIDC Client & 8-Hour Peer Session Expiration
+## 5. Bootstrap TOTP MFA, `mango-companion` OIDC Client & 8-Hour Peer Session Expiration
 
 Run the idempotent bootstrap script (auto-detects Mode A HTTP vs Mode B HTTPS + `infra/.certs/ca.crt`):
 
@@ -87,7 +136,7 @@ To reset a user's lost TOTP authenticator device:
 
 ---
 
-## 5. Seed & Verify `VPN Policy`, `MANGO-Routers` (`Routing Peer`), and `nb_version_check`
+## 6. Seed & Verify `VPN Policy`, `MANGO-Routers` (`Routing Peer`), and `nb_version_check`
 
 Seed the baseline groups (`Admin`, `User`, `MANGO-Corp-Network`, `MANGO-Internal-Web`, `MANGO-Routers`), private CIDR resources (`10.10.0.0/16`, `10.10.20.0/24`), `MANGO-Private-Network` Network Router (`peer_groups: [MANGO-Routers]`, `masquerade: true`, `metric: 100`), `nb_version_check` (`>= 0.35.0`), and `VPN Policy` rules:
 
@@ -104,7 +153,7 @@ Seed the baseline groups (`Admin`, `User`, `MANGO-Corp-Network`, `MANGO-Internal
 
 ---
 
-## 6. Cross-OS Verification on Windows Docker Desktop & Linux (`infra-tools`)
+## 7. Cross-OS Verification on Windows Docker Desktop & Linux (`infra-tools`)
 
 If you are reviewing or testing `infra/` from **Windows** (PowerShell / Command Prompt with Docker Desktop) without native Linux Bash 4, `python3`, or `openssl`, run any `infra/scripts/*.sh` script through the containerized `infra-tools` runner:
 

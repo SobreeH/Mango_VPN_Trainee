@@ -1,0 +1,59 @@
+# MANGO VPN - Phase 3 production AWS HTTPS overlay
+#
+# Usage:
+#   docker compose -f infra/docker-compose.yml -f infra/docker-compose.prod.yml \
+#     --profile companion up -d --build
+
+services:
+  netbird-server:
+    volumes:
+      - ${NETBIRD_TLS_CONFIG:-./netbird/config.tls.yaml}:/etc/netbird/config.yaml:ro
+
+  dashboard:
+    environment:
+      NETBIRD_MGMT_API_ENDPOINT: ${ADMIN_PUBLIC_URL:-https://admin.${MANGO_PUBLIC_DOMAIN:-mango.example.com}}
+      NETBIRD_MGMT_GRPC_API_ENDPOINT: ${ADMIN_PUBLIC_URL:-https://admin.${MANGO_PUBLIC_DOMAIN:-mango.example.com}}
+      AUTH_AUTHORITY: ${ADMIN_PUBLIC_URL:-https://admin.${MANGO_PUBLIC_DOMAIN:-mango.example}}/oauth2
+
+  companion:
+    environment:
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-https://portal.${MANGO_PUBLIC_DOMAIN:-mango.example.com}}
+      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-https://admin.${MANGO_PUBLIC_DOMAIN:-mango.example.com}/oauth2}
+
+  companion-poller:
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://mango:mango@postgres:5432/mango_companion}
+
+  nginx:
+    ports:
+      - "${NGINX_HTTP_REDIRECT_PORT:-80}:80"
+      - "${NGINX_HTTPS_PORT:-443}:443"
+    environment:
+      MANGO_PUBLIC_DOMAIN: ${MANGO_PUBLIC_DOMAIN:-mango.example.com}
+      MANGO_ADMIN_HOST: ${MANGO_ADMIN_HOST:-admin.${MANGO_PUBLIC_DOMAIN:-mango.example.com}}
+      MANGO_PORTAL_HOST: ${MANGO_PORTAL_HOST:-portal.${MANGO_PUBLIC_DOMAIN:-mango.example.com}}
+      ACME_CERT_NAME: ${ACME_CERT_NAME:-mango-vpn}
+      NGINX_ENVSUBST_FILTER: "^(MANGO_PUBLIC_DOMAIN|MANGO_ADMIN_HOST|MANGO_PORTAL_HOST|ACME_CERT_NAME)$"
+    volumes:
+      - ./nginx/nginx.prod.conf.template:/etc/nginx/templates/mango-prod.conf.template:ro
+      - ${ACME_CERT_DIR:-./.letsencrypt}:/etc/letsencrypt:ro
+      - ${ACME_WEBROOT_DIR:-./.acme-webroot}:/var/www/certbot:ro
+      - ${MANGO_THEME_DIR:-../theme}:/usr/share/nginx/html/mango-theme:ro
+      - ${MANGO_DOWNLOADS_DIR:-./downloads}:/usr/share/nginx/html/downloads:ro
+
+volumes:
+  netbird_data:
+    name: ${NETBIRD_VOLUME_NAME:-mango-vpn-netbird_data}
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${MANGO_DATA_ROOT:-/var/lib/mango-vpn}/netbird_data
+  postgres_data:
+    name: ${POSTGRES_VOLUME_NAME:-mango-vpn-postgres_data}
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${MANGO_DATA_ROOT:-/var/lib/mango-vpn}/postgres_data
+
