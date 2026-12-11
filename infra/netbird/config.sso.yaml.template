@@ -1,0 +1,27 @@
+# NetBird external OIDC profile (Microsoft Entra ID or another OIDC provider).
+# configure-sso-cutover.sh substitutes the external OIDC values into
+# an ignored runtime config. Never commit the rendered file.
+server:
+  listenAddress: ":80"
+  exposedAddress: "${NB_EXTERNAL_OIDC_EXPOSED_ADDRESS}"
+  stunPorts:
+    - 3478
+  metricsPort: 9090
+  healthcheckAddress: ":9000"
+  logLevel: "info"
+  logFile: "console"
+  dataDir: "/var/lib/netbird"
+  store:
+    engine: "sqlite"
+  auth:
+    issuer: "${NB_EXTERNAL_OIDC_ISSUER}"
+    clientId: "${NB_EXTERNAL_OIDC_CLIENT_ID}"
+    clientSecret: "${NB_EXTERNAL_OIDC_CLIENT_SECRET}"
+    localAuthDisabled: true
+    signKeyRefreshEnabled: true
+    dashboardRedirectURIs:
+      - "${NB_EXTERNAL_OIDC_ADMIN_REDIRECT_URI}"
+      - "${NB_EXTERNAL_OIDC_ADMIN_SILENT_REDIRECT_URI}"
+      - "${NB_EXTERNAL_OIDC_PORTAL_REDIRECT_URI}"
+    cliRedirectURIs:
+      - "http://localhost:53000/"

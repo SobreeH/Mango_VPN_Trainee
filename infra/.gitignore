@@ -1,0 +1,3 @@
+# Runtime configuration rendered by configure-sso-cutover.sh. It may contain
+# OIDC client credentials and must never be committed.
+netbird/config.generated.yaml
