@@ -59,6 +59,93 @@ Stop application writers before a restore. Afterward verify with:
 
 ---
 
+## Dex + TOTP -> Microsoft Entra ID SSO Cutover & Rollback Runbook
+
+The default profile is embedded Dex with TOTP MFA. It remains the Phase 1/2
+and integration-smoke-ci path. The cutover is configuration-only and uses the
+unmodified upstream NetBird images. The helper writes only the ignored,
+mode-0600 `infra/netbird/config.generated.yaml` and updates untracked
+`infra/.env`.
+
+### 1. Register the external OIDC application
+
+In Microsoft Entra ID, create an App Registration for the tenant and configure
+the OIDC issuer as `https://login.microsoftonline.com/<tenant-id>/v2.0`.
+Create a confidential client secret and record it only in `infra/.env`. Add
+these HTTPS redirect URIs to the Web platform:
+
+```text
+https://portal.<domain>/api/auth/callback
+https://admin.<domain>/nb-auth
+https://admin.<domain>/nb-silent-auth
+```
+
+Grant the required `openid`, `profile`, `email`, and `groups` claims/scopes.
+Map Entra groups to NetBird Admin/User membership and verify that the NetBird
+`VPN Policy` assignments remain least-privilege.
+
+### 2. Pre-cutover verification
+
+Keep embedded Dex running while checking the corporate issuer. Add these
+values to the untracked `infra/.env`:
+
+```dotenv
+OIDC_ISSUER_URL=https://login.microsoftonline.com/<tenant-id>/v2.0
+OIDC_CLIENT_ID=<entra-application-client-id>
+OIDC_CLIENT_SECRET=<entra-client-secret>
+AUTH_PROVIDER_LABEL=Microsoft Entra ID
+```
+
+Render and validate without changing files or restarting containers:
+
+```bash
+./infra/scripts/configure-sso-cutover.sh --mode external-oidc --dry-run
+./infra/scripts/configure-sso-cutover.sh --mode external-oidc --verify --dry-run
+docker compose --env-file infra/.env -f infra/docker-compose.yml \
+  --profile companion config -q
+```
+
+The helper validates all four external variables and never prints
+`OIDC_CLIENT_SECRET`, `NB_AUTH_SECRET`, session secrets, or PATs.
+
+### 3. Cut over and verify access
+
+Run during a maintenance window after a normal state backup:
+
+```bash
+./infra/scripts/backup-data.sh --keep 14
+./infra/scripts/configure-sso-cutover.sh --mode external-oidc --verify
+```
+
+Open both `https://portal.<domain>` and `https://admin.<domain>` in private
+browser sessions. Verify that an Entra member in the Admin group reaches the
+Admin Dashboard and that an ordinary User reaches only the Companion Portal
+user experience. Confirm:
+
+- Admin vs User RBAC is correct; unknown users default to least privilege.
+- The assigned `VPN Policy` allows only its intended private CIDRs.
+- The required `Posture Check` blocks a non-compliant Device and permits a
+  compliant Device.
+- A representative `Audit Event` is visible to Admin only, while `VPN Session`
+  status remains correct for the User.
+
+### 4. Emergency rollback
+
+If the corporate IdP is unavailable, restore embedded Dex + TOTP without
+changing the database or deleting Entra configuration:
+
+```bash
+./infra/scripts/configure-sso-cutover.sh --mode dex --dry-run
+./infra/scripts/configure-sso-cutover.sh --mode dex
+```
+
+The rollback renders the embedded-Dex profile, recreates authentication
+services, and keeps the same NetBird state volume. Sign in with the local Dex
+account and TOTP authenticator, then repeat the RBAC, `VPN Policy`, `Posture
+Check`, and `Audit Event` checks above.
+
+---
+
 ## 1. Initial Setup (Mode A — Local HTTP Default)
 
 ```bash

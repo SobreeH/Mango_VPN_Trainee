@@ -14,7 +14,9 @@ services:
     ports:
       - "3478:3478/udp"
     volumes:
-      - ./netbird/config.yaml:/etc/netbird/config.yaml:ro
+      # config.yaml.template is the embedded Dex default. The cutover helper
+      # selects an ignored rendered file through NETBIRD_CONFIG_FILE.
+      - ${NETBIRD_CONFIG_FILE:-${NETBIRD_CONFIG_TEMPLATE:-./netbird/config.yaml.template}}:/etc/netbird/config.yaml:ro
       - netbird_data:/var/lib/netbird
     networks:
       - mango-net
@@ -98,6 +100,7 @@ services:
       OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-${ADMIN_PUBLIC_URL:-http://admin.mango.localhost:8080}/oauth2}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-mango-companion}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      AUTH_PROVIDER_LABEL: ${AUTH_PROVIDER_LABEL:-}
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://portal.mango.localhost:8080}
       SESSION_SECRET: ${SESSION_SECRET:-}
       WINDOWS_CLIENT_DOWNLOAD_URL: ${WINDOWS_CLIENT_DOWNLOAD_URL:-https://pkgs.netbird.io/windows/x64}
