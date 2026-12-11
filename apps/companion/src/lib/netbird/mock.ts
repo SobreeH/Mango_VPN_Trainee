@@ -60,4 +60,16 @@ export const MOCK_NETBIRD_PEERS: readonly NetBirdPeer[] = [
     login_expired: false,
     groups: [{ id: "grp-admin", name: "Admin" }],
   },
+  {
+    id: "peer-router-001",
+    name: "mango-routing-peer-01",
+    ip: "100.64.0.1",
+    connected: true,
+    last_seen: "2026-12-08T09:15:00Z",
+    os: "linux",
+    version: "0.35.0",
+    user_id: "",
+    login_expired: false,
+    groups: [{ id: "grp-routers", name: "MANGO-Routers" }],
+  },
 ];
