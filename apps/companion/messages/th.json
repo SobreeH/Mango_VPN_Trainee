@@ -29,7 +29,9 @@
     "darkMode": "โหมดมืด",
     "lightMode": "โหมดสว่าง",
     "skipToContent": "ข้ามไปยังเนื้อหาหลัก",
-    "lastUpdated": "อัปเดตล่าสุด"
+    "lastUpdated": "อัปเดตล่าสุด",
+    "languageSwitcher": "สลับภาษา",
+    "colorTheme": "ธีมสี"
   },
   "auth": {
     "companyName": "Mango Consultant Co., Ltd.",
@@ -115,6 +117,12 @@
     "bannerBody": "ระบบยังไม่พบประวัติ Device หรือบัญชีของคุณใน NetBird กรุณาติดตั้งและล็อกอินผ่านแอป NetBird Windows Client ครั้งแรก หรือติดต่อฝ่ายไอทีเพื่อเปิดสิทธิ์การใช้งาน VPN Policy",
     "setupCta": "ดูคู่มือติดตั้งโปรแกรม"
   },
+  "degraded": {
+    "badge": "การเชื่อมต่อไม่สมบูรณ์",
+    "bannerTitle": "ไม่สามารถเชื่อมต่อ NetBird API ได้ชั่วคราว",
+    "bannerBody": "ไม่สามารถอัปเดตสถานะ Device และข้อมูลผู้ใช้แบบเรียลไทม์จาก NetBird ได้ในขณะนี้ แต่คุณยังสามารถดูประวัติ VPN Session จากฐานข้อมูล PostgreSQL ด้านล่างได้ตามปกติ",
+    "retryCta": "ลองเชื่อมต่อใหม่"
+  },
   "onboarding": {
     "title": "ติดตั้งและเชื่อมต่อ Windows VPN Client",
     "subtitle": "คู่มือเริ่มต้นใช้งานสำหรับเครื่อง Windows 10 / 11 ของบริษัท",
@@ -140,6 +148,7 @@
     "filterActive": "กำลังเชื่อมต่อ",
     "filterDisconnected": "ตัดการเชื่อมต่อ",
     "filterExpired": "หมดอายุ",
+    "filterStatusLabel": "กรองสถานะ VPN Session",
     "searchPlaceholder": "ค้นหา Device, VPN IP, อีเมล...",
     "exportCsv": "ส่งออก CSV",
     "csvExported": "ส่งออกไฟล์ CSV เรียบร้อยแล้ว",

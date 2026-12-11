@@ -12,6 +12,7 @@ export interface ListSessionsParams {
   page: number;
   pageSize: number;
   userId?: string;
+  userEmail?: string;
   deviceId?: string;
   status?: VpnSessionStatus;
   search?: string;
@@ -74,6 +75,11 @@ export class DrizzleVpnSessionRepository implements VpnSessionRepository {
     const conditions: SQL[] = [];
     if (params.userId) {
       conditions.push(eq(vpnSessions.userId, params.userId));
+    }
+    if (params.userEmail) {
+      conditions.push(
+        sql`LOWER(${vpnSessions.userEmail}) = LOWER(${params.userEmail})`
+      );
     }
     if (params.deviceId) {
       conditions.push(eq(vpnSessions.deviceId, params.deviceId));
@@ -176,6 +182,12 @@ export class InMemoryVpnSessionRepository implements VpnSessionRepository {
     const filtered = this.rows
       .filter((row) => {
         if (params.userId && row.userId !== params.userId) return false;
+        if (
+          params.userEmail &&
+          row.userEmail.toLowerCase() !== params.userEmail.toLowerCase()
+        ) {
+          return false;
+        }
         if (params.deviceId && row.deviceId !== params.deviceId) return false;
         if (params.status && row.status !== params.status) return false;
         if (params.search) {

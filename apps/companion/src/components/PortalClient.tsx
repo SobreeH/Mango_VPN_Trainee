@@ -63,6 +63,7 @@ export interface PortalClientProps {
   initialAuditEvents?: NetBirdAuditEvent[];
   initialTab?: ActiveTab;
   minClientVersion?: string;
+  netbirdDegraded?: boolean;
   authProviderLabel?: string;
   windowsDownloadUrl: string;
   adminDashboardUrl: string;
@@ -158,6 +159,7 @@ export function PortalClient({
   initialAuditEvents = [],
   initialTab = "overview",
   minClientVersion = DEFAULT_MIN_WINDOWS_CLIENT_VERSION,
+  netbirdDegraded = false,
   authProviderLabel = "",
   windowsDownloadUrl,
   adminDashboardUrl,
@@ -541,12 +543,13 @@ export function PortalClient({
         <div
           className="pill-toggle"
           role="group"
-          aria-label="Language switcher"
+          aria-label={t.nav.languageSwitcher}
         >
           <button
             type="button"
             className={`pill-toggle-btn ${locale === "th" ? "active" : ""}`}
             aria-pressed={locale === "th"}
+            aria-label="ภาษาไทย"
             onClick={() => void handleLocaleChange("th")}
           >
             TH
@@ -555,13 +558,14 @@ export function PortalClient({
             type="button"
             className={`pill-toggle-btn ${locale === "en" ? "active" : ""}`}
             aria-pressed={locale === "en"}
+            aria-label="English"
             onClick={() => void handleLocaleChange("en")}
           >
             EN
           </button>
         </div>
 
-        <div className="pill-toggle" role="group" aria-label="Color theme">
+        <div className="pill-toggle" role="group" aria-label={t.nav.colorTheme}>
           <button
             type="button"
             className={`pill-toggle-btn ${theme === "light" ? "active" : ""}`}
@@ -610,19 +614,19 @@ export function PortalClient({
             <p>{t.auth.heroSubtitle}</p>
             <ul className="auth-specs">
               <li>
-                <span className="status-dot" style={{ color: "#68bb45" }} />
+                <span className="status-dot" aria-hidden="true" style={{ color: "#68bb45" }} />
                 <span>{t.auth.specTunnel}</span>
               </li>
               <li>
-                <span className="status-dot" style={{ color: "#68bb45" }} />
+                <span className="status-dot" aria-hidden="true" style={{ color: "#68bb45" }} />
                 <span>{t.auth.specMfa}</span>
               </li>
               <li>
-                <span className="status-dot" style={{ color: "#27bfa9" }} />
+                <span className="status-dot" aria-hidden="true" style={{ color: "#27bfa9" }} />
                 <span>{t.auth.specExpiry}</span>
               </li>
               <li>
-                <span className="status-dot" style={{ color: "#27bfa9" }} />
+                <span className="status-dot" aria-hidden="true" style={{ color: "#27bfa9" }} />
                 <span>{t.auth.specPolicy}</span>
               </li>
             </ul>
@@ -705,12 +709,13 @@ export function PortalClient({
     return (
       <div className="table-wrap">
         <table className="data-table">
+          <caption className="sr-only">{t.devices.title}</caption>
           <thead>
             <tr>
-              <th>{t.devices.columnDevice}</th>
-              <th>{t.devices.columnVpnIp}</th>
-              <th>{t.devices.columnStatus}</th>
-              <th>{t.devices.columnLastSeen}</th>
+              <th scope="col">{t.devices.columnDevice}</th>
+              <th scope="col">{t.devices.columnVpnIp}</th>
+              <th scope="col">{t.devices.columnStatus}</th>
+              <th scope="col">{t.devices.columnLastSeen}</th>
             </tr>
           </thead>
           <tbody>
@@ -786,7 +791,7 @@ export function PortalClient({
                   </td>
                   <td>
                     <span className={`status-pill ${pillClass}`}>
-                      <span className="status-dot" />
+                      <span className="status-dot" aria-hidden="true" />
                       {statusLabel}
                     </span>
                   </td>
@@ -827,14 +832,15 @@ export function PortalClient({
       <>
         <div className="table-wrap">
           <table className="data-table">
+            <caption className="sr-only">{t.sessions.title}</caption>
             <thead>
               <tr>
-                {isAdmin && <th>{t.sessions.columnUser}</th>}
-                <th>{t.sessions.columnDevice}</th>
-                <th>{t.sessions.columnVpnIp}</th>
-                <th>{t.sessions.columnConnectedAt}</th>
-                <th>{t.sessions.columnDuration}</th>
-                <th>{t.sessions.columnStatus}</th>
+                {isAdmin && <th scope="col">{t.sessions.columnUser}</th>}
+                <th scope="col">{t.sessions.columnDevice}</th>
+                <th scope="col">{t.sessions.columnVpnIp}</th>
+                <th scope="col">{t.sessions.columnConnectedAt}</th>
+                <th scope="col">{t.sessions.columnDuration}</th>
+                <th scope="col">{t.sessions.columnStatus}</th>
               </tr>
             </thead>
             <tbody>
@@ -874,7 +880,7 @@ export function PortalClient({
                     </td>
                     <td>
                       <span className={`status-pill ${pillClass}`}>
-                        <span className="status-dot" />
+                        <span className="status-dot" aria-hidden="true" />
                         {label}
                       </span>
                     </td>
@@ -960,7 +966,11 @@ export function PortalClient({
                 <CloseIcon />
               </button>
             </div>
-            <span className="role-badge-pill">
+            <span
+              className="role-badge-pill"
+              role="status"
+              aria-label={`${t.users.columnRole}: ${isAdmin ? t.nav.roleAdmin : t.nav.roleUser}`}
+            >
               {isAdmin ? t.nav.roleAdmin : t.nav.roleUser}
             </span>
           </div>
@@ -1082,6 +1092,7 @@ export function PortalClient({
                 className="btn btn-secondary btn-icon mobile-only"
                 onClick={() => setSidebarOpen(true)}
                 aria-label="Open navigation"
+                aria-expanded={sidebarOpen}
               >
                 <MenuIcon />
               </button>
@@ -1089,9 +1100,13 @@ export function PortalClient({
             </div>
 
             <div className="header-right">
-              <span className="status-pill pill-connected">
-                <span className="status-dot" />
-                {t.nav.portalOnline}
+              <span
+                className={`status-pill ${netbirdDegraded ? "pill-warning" : "pill-connected"}`}
+                role="status"
+                aria-live="polite"
+              >
+                <span className="status-dot" aria-hidden="true" />
+                {netbirdDegraded ? t.degraded.badge : t.nav.portalOnline}
               </span>
               {apiMode === "mock" && (
                 <select
@@ -1125,6 +1140,36 @@ export function PortalClient({
               </button>
             </div>
           </header>
+
+          {netbirdDegraded && (
+            <section
+              className="degraded-banner"
+              role="status"
+              aria-live="polite"
+              aria-label={t.degraded.bannerTitle}
+            >
+              <div className="posture-banner-copy">
+                <div className="banner-title-row">
+                  <span className="status-pill pill-warning">
+                    <span className="status-dot" aria-hidden="true" />
+                    {t.degraded.badge}
+                  </span>
+                  <span className="posture-banner-title">
+                    {t.degraded.bannerTitle}
+                  </span>
+                </div>
+                <p className="posture-banner-body">{t.degraded.bannerBody}</p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleRefresh}
+              >
+                <RefreshIcon size={14} />
+                <span>{t.degraded.retryCta}</span>
+              </button>
+            </section>
+          )}
 
           {isUnprovisioned && (
             <section
@@ -1436,13 +1481,14 @@ export function PortalClient({
               ) : (
                 <div className="table-wrap">
                   <table className="data-table">
+                    <caption className="sr-only">{t.users.title}</caption>
                     <thead>
                       <tr>
-                        <th>{t.users.columnName}</th>
-                        <th>{t.users.columnEmail}</th>
-                        <th>{t.users.columnRole}</th>
-                        <th>{t.users.columnDevices}</th>
-                        <th>{t.users.columnStatus}</th>
+                        <th scope="col">{t.users.columnName}</th>
+                        <th scope="col">{t.users.columnEmail}</th>
+                        <th scope="col">{t.users.columnRole}</th>
+                        <th scope="col">{t.users.columnDevices}</th>
+                        <th scope="col">{t.users.columnStatus}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1462,7 +1508,7 @@ export function PortalClient({
                             <span
                               className={`status-pill ${u.is_blocked ? "pill-disconnected" : "pill-connected"}`}
                             >
-                              <span className="status-dot" />
+                              <span className="status-dot" aria-hidden="true" />
                               {u.is_blocked
                                 ? t.users.statusBlocked
                                 : t.users.statusActive}
@@ -1514,7 +1560,7 @@ export function PortalClient({
                   <div
                     className="segmented-filter"
                     role="group"
-                    aria-label="Filter VPN Session status"
+                    aria-label={t.sessions.filterStatusLabel}
                   >
                     {(
                       [
@@ -1654,12 +1700,13 @@ export function PortalClient({
               ) : (
                 <div className="table-wrap">
                   <table className="data-table">
+                    <caption className="sr-only">{t.audit.title}</caption>
                     <thead>
                       <tr>
-                        <th>{t.audit.columnTimestamp}</th>
-                        <th>{t.audit.columnActor}</th>
-                        <th>{t.audit.columnActivity}</th>
-                        <th>{t.audit.columnTarget}</th>
+                        <th scope="col">{t.audit.columnTimestamp}</th>
+                        <th scope="col">{t.audit.columnActor}</th>
+                        <th scope="col">{t.audit.columnActivity}</th>
+                        <th scope="col">{t.audit.columnTarget}</th>
                       </tr>
                     </thead>
                     <tbody>
