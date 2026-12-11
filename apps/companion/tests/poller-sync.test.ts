@@ -261,4 +261,128 @@ describe("VPN Session poller state transitions", () => {
     expect(rows[0].status).toBe("disconnected");
     expect(rows[1].status).toBe("active");
   });
+
+  it("excludes Setup-Key peers (user_id: '') and MANGO-Routers peers from vpn_sessions", async () => {
+    const repo = new InMemoryVpnSessionRepository();
+    const tNow = new Date("2026-12-10T10:00:00Z");
+
+    const summary = await reconcilePeerSnapshot({
+      peers: [
+        makePeer({
+          id: "peer-router-setup",
+          name: "mango-routing-peer-01",
+          ip: "100.64.0.1",
+          os: "linux",
+          user_id: "",
+          connected: true,
+          login_expired: false,
+          groups: [{ id: "grp-routers", name: "MANGO-Routers" }],
+        }),
+        makePeer({
+          id: "peer-router-group-only",
+          name: "mango-routing-peer-02",
+          ip: "100.64.0.3",
+          os: "linux",
+          user_id: "user-1",
+          connected: true,
+          login_expired: false,
+          groups: [{ id: "grp-routers", name: "MANGO-Routers" }],
+        }),
+        makePeer({
+          id: "peer-win-1",
+          name: "DESKTOP-WIN11-01",
+          ip: "100.64.0.12",
+          os: "windows 11",
+          user_id: "user-1",
+          connected: true,
+          login_expired: false,
+          groups: [{ id: "grp-eng", name: "Engineering" }],
+        }),
+      ],
+      users: USERS,
+      repository: repo,
+      now: tNow,
+    });
+
+    expect(summary).toEqual({
+      opened: 1,
+      closed: 0,
+      expired: 0,
+      recovered: 0,
+      unchanged: 0,
+    });
+
+    const rows = repo.getAll();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      deviceId: "peer-win-1",
+      userId: "user-1",
+      userEmail: "alice@company.local",
+      status: "active",
+    });
+  });
+
+  it("closes any legacy active row for a Routing Peer as disconnected and never re-opens it", async () => {
+    const tOld = new Date("2026-12-10T08:00:00Z");
+    const tTick1 = new Date("2026-12-10T09:00:00Z");
+    const tTick2 = new Date("2026-12-10T09:00:30Z");
+
+    const repo = new InMemoryVpnSessionRepository([
+      {
+        id: "legacy-router-session",
+        userId: "",
+        userEmail: "@unknown.local",
+        deviceId: "peer-router-001",
+        deviceName: "mango-routing-peer-01",
+        vpnIp: "100.64.0.1",
+        connectedAt: tOld,
+        disconnectedAt: null,
+        status: "active",
+      },
+    ]);
+
+    const routingPeer = makePeer({
+      id: "peer-router-001",
+      name: "mango-routing-peer-01",
+      ip: "100.64.0.1",
+      os: "linux",
+      user_id: "",
+      connected: true,
+      login_expired: false,
+      groups: [{ id: "grp-routers", name: "MANGO-Routers" }],
+    });
+
+    const first = await reconcilePeerSnapshot({
+      peers: [routingPeer],
+      users: USERS,
+      repository: repo,
+      now: tTick1,
+    });
+
+    expect(first).toEqual({
+      opened: 0,
+      closed: 1,
+      expired: 0,
+      recovered: 0,
+      unchanged: 0,
+    });
+    expect(repo.getAll()[0].status).toBe("disconnected");
+    expect(repo.getAll()[0].disconnectedAt).toEqual(tTick1);
+
+    const second = await reconcilePeerSnapshot({
+      peers: [routingPeer],
+      users: USERS,
+      repository: repo,
+      now: tTick2,
+    });
+
+    expect(second).toEqual({
+      opened: 0,
+      closed: 0,
+      expired: 0,
+      recovered: 0,
+      unchanged: 0,
+    });
+    expect(repo.getAll()).toHaveLength(1);
+  });
 });

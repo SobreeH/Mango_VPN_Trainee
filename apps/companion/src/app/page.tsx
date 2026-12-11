@@ -11,6 +11,7 @@ import {
 import { resolveUserFromCookieHeader } from "@/lib/auth/request-user";
 import { LOCALE_COOKIE_NAME, resolveLocale } from "@/lib/i18n";
 import { createNetBirdClient, getNetBirdApiMode } from "@/lib/netbird/client";
+import { filterUserDevicePeers } from "@/lib/netbird/peer-filter";
 import type { NetBirdPeer, NetBirdUser } from "@/lib/netbird/types";
 
 export const dynamic = "force-dynamic";
@@ -57,10 +58,11 @@ export default async function HomePage() {
       netbirdClient.listUsers(),
     ]);
 
+    const userDevicePeers = filterUserDevicePeers(allPeers);
     devices =
       user.role === "admin"
-        ? allPeers
-        : allPeers.filter((peer) => peer.user_id === user.id);
+        ? userDevicePeers
+        : userDevicePeers.filter((peer) => peer.user_id === user.id);
 
     // Filter out NetBird service accounts with empty emails for directory views
     users =

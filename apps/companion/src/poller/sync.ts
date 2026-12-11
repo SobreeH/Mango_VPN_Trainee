@@ -1,4 +1,5 @@
 import type { VpnSessionRepository } from "@/db/sessions-repository";
+import { isUserDevicePeer } from "@/lib/netbird/peer-filter";
 import type { NetBirdPeer, NetBirdUser } from "@/lib/netbird/types";
 
 export interface ReconcileInput {
@@ -61,10 +62,12 @@ export async function reconcilePeerSnapshot(
   for (const session of activeSessions) {
     const peer = peerByDeviceId.get(session.deviceId);
 
-    // Peer disappeared from NetBird or is currently disconnected / expired
-    if (!peer || !peer.connected || peer.login_expired) {
+    // Peer disappeared from NetBird, is a non-user Routing Peer, or is disconnected / expired
+    if (!peer || !isUserDevicePeer(peer) || !peer.connected || peer.login_expired) {
       const nextStatus =
-        peer?.login_expired === true ? "expired" : "disconnected";
+        peer && isUserDevicePeer(peer) && peer.login_expired === true
+          ? "expired"
+          : "disconnected";
       await input.repository.closeSession(session.id, now, nextStatus);
 
       if (isStartup) {
@@ -82,9 +85,9 @@ export async function reconcilePeerSnapshot(
     summary.unchanged += 1;
   }
 
-  // Step B: Rule 1 — Open new 'active' rows for newly connected peers
+  // Step B: Rule 1 — Open new 'active' rows for newly connected user Device peers
   for (const peer of input.peers) {
-    if (!peer.connected || peer.login_expired) {
+    if (!isUserDevicePeer(peer) || !peer.connected || peer.login_expired) {
       continue;
     }
     if (activeByDeviceId.has(peer.id)) {
