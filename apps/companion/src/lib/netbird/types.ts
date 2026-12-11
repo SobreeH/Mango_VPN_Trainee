@@ -33,7 +33,7 @@ export const netBirdUserSchema = z.object({
 export const netBirdUsersResponseSchema = z.array(netBirdUserSchema);
 
 export const netBirdVersionCheckSchema = z.object({
-  min_version: z.string(),
+  min_version: z.string().nullish(),
 });
 
 export const netBirdPostureCheckSchema = z.object({
@@ -42,11 +42,10 @@ export const netBirdPostureCheckSchema = z.object({
   description: z.string().nullish(),
   checks: z
     .object({
-      nb_version_check: netBirdVersionCheckSchema.nullable().optional(),
+      nb_version_check: netBirdVersionCheckSchema.nullish(),
     })
     .passthrough()
-    .nullable()
-    .optional(),
+    .nullish(),
 });
 
 export const netBirdPostureChecksResponseSchema = z.array(

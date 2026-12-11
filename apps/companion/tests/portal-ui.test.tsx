@@ -151,4 +151,67 @@ describe("Companion Portal UI rendering (Deep Forest Sidebar Console, th / en & 
 
     expect(html).not.toContain("posture-banner");
   });
+
+  it("does not show Windows Posture Check warning banner for outdated Linux or macOS Devices", () => {
+    const html = renderToStaticMarkup(
+      <PortalClient
+        {...BASE_PROPS}
+        initialLocale="en"
+        user={{
+          id: "user-uuid-001",
+          email: "alice@company.local",
+          name: "Alice",
+          role: "user",
+        }}
+        users={[MOCK_NETBIRD_USERS[0]]}
+        devices={[
+          {
+            ...MOCK_NETBIRD_PEERS[0],
+            id: "peer-linux-1",
+            name: "DEV-UBUNTU-01",
+            os: "linux",
+            version: "0.1.0",
+          },
+          {
+            ...MOCK_NETBIRD_PEERS[0],
+            id: "peer-mac-1",
+            name: "MACBOOK-PRO-01",
+            os: "darwin 14.5",
+            version: "0.1.0",
+          },
+        ]}
+        minClientVersion="0.35.0"
+      />
+    );
+
+    expect(html).not.toContain("posture-banner");
+  });
+
+  it("renders posture-banner with role=status and aria-live=polite for outdated Windows Devices", () => {
+    const html = renderToStaticMarkup(
+      <PortalClient
+        {...BASE_PROPS}
+        initialLocale="en"
+        user={{
+          id: "user-uuid-001",
+          email: "alice@company.local",
+          name: "Alice",
+          role: "user",
+        }}
+        users={[MOCK_NETBIRD_USERS[0]]}
+        devices={[
+          {
+            ...MOCK_NETBIRD_PEERS[1],
+            version: "0.35.0-rc1",
+          },
+        ]}
+        minClientVersion="0.35.0"
+      />
+    );
+
+    expect(html).toContain('class="posture-banner"');
+    expect(html).toContain('role="status"');
+    expect(html).toContain('aria-live="polite"');
+    expect(html).toContain("v0.35.0-rc1");
+  });
 });

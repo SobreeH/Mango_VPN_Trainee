@@ -11,7 +11,9 @@ import type {
 } from "@/lib/netbird/types";
 import {
   DEFAULT_MIN_WINDOWS_CLIENT_VERSION,
+  getDeviceVersionStatus,
   isDeviceVersionOutdated,
+  isWindowsDevice,
 } from "@/lib/netbird/version";
 import {
   CheckIcon,
@@ -186,8 +188,10 @@ export function PortalClient({
     (d) => d.connected && !d.login_expired
   );
   const expiredDevices = devices.filter((d) => d.login_expired);
-  const outdatedDevices = devices.filter((d) =>
-    isDeviceVersionOutdated(d.version, minClientVersion)
+  const outdatedDevices = devices.filter(
+    (d) =>
+      isWindowsDevice(d.os) &&
+      isDeviceVersionOutdated(d.version, minClientVersion)
   );
   const primaryDevice = connectedDevices[0] ?? null;
 
@@ -562,10 +566,11 @@ export function PortalClient({
                   ? t.devices.statusConnected
                   : t.devices.statusDisconnected;
               const isCopied = copiedIp === device.ip;
-              const isOutdated = isDeviceVersionOutdated(
-                device.version,
-                minClientVersion
-              );
+              const isWindows = isWindowsDevice(device.os);
+              const versionStatus = isWindows
+                ? getDeviceVersionStatus(device.version, minClientVersion)
+                : "unknown";
+              const isOutdated = versionStatus === "outdated";
 
               return (
                 <tr key={device.id}>
@@ -582,11 +587,12 @@ export function PortalClient({
                             ? ` · ${userEmailById.get(device.user_id)}`
                             : ""}
                         </span>
-                        {isOutdated ? (
+                        {versionStatus === "outdated" && (
                           <span className="version-badge version-badge-outdated">
                             {t.posture.badgeOutdated} ({minVersionDisplay}+)
                           </span>
-                        ) : (
+                        )}
+                        {versionStatus === "compliant" && (
                           <span className="version-badge version-badge-ok">
                             {t.posture.badgeCompliant}
                           </span>
@@ -1012,7 +1018,8 @@ export function PortalClient({
           {outdatedDevices.length > 0 && (
             <section
               className="posture-banner"
-              role="alert"
+              role="status"
+              aria-live="polite"
               aria-label={t.posture.bannerTitle}
             >
               <div className="posture-banner-copy">

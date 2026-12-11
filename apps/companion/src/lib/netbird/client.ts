@@ -5,7 +5,7 @@ import {
 } from "./mock";
 import {
   netBirdPeersResponseSchema,
-  netBirdPostureChecksResponseSchema,
+  netBirdPostureCheckSchema,
   netBirdUsersResponseSchema,
   type NetBirdApiMode,
   type NetBirdClient,
@@ -135,7 +135,24 @@ class LiveNetBirdClient implements NetBirdClient {
 
   async listPostureChecks(): Promise<NetBirdPostureCheck[]> {
     const payload = await this.requestJson("/posture-checks");
-    return netBirdPostureChecksResponseSchema.parse(payload);
+    if (!Array.isArray(payload)) {
+      throw new Error(
+        "NetBird API /posture-checks returned a non-array payload."
+      );
+    }
+
+    const valid: NetBirdPostureCheck[] = [];
+    for (let i = 0; i < payload.length; i += 1) {
+      const parsed = netBirdPostureCheckSchema.safeParse(payload[i]);
+      if (parsed.success) {
+        valid.push(parsed.data);
+      } else {
+        console.warn(
+          `[netbird-client] Skipping malformed posture-check entry at index ${i}.`
+        );
+      }
+    }
+    return valid;
   }
 }
 
