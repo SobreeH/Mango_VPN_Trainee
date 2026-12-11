@@ -170,6 +170,21 @@ Canonical terms are defined in [GLOSSARY.md](../GLOSSARY.md): **`Device`**, **`V
 
 ---
 
+### Phase 4 — Capstone Hardening, Demo/Cost Automation & Handover Package *(Map `#127`)*
+**Goal**: Complete all capstone submission, demonstration, resilience, and cloud cost-hygiene deliverables in parallel across both tracks via `/mango-autopilot`.
+
+- **Track B (`infra/**`, `lab/**`)**:
+  - Reproducible capstone demo-seeding (`infra/scripts/demo-seed.sh`) and automated full-stack HTTP/HTTPS verification (`infra/scripts/smoke-e2e.sh`).
+  - Pre-destroy backup verification, Terraform teardown, and `$0` orphaned-resource AWS cost-guard automation (`infra/scripts/teardown-aws.sh`).
+- **Track A (`apps/companion/**`, `theme/**`)**:
+  - `Companion Portal` upstream-outage degraded state resilience, accessibility (`ARIA`/keyboard focus), and `apps/companion/README.md`.
+  - Comprehensive 6-scenario capstone regression test suite covering multi-`Device` persistence, `Routing Peer` exclusion, `Posture Check` UX, `login_expired`, SSO fallback, and `Admin`-only `Audit Event` RBAC.
+- **Shared Handover & Final Sign-Off**:
+  - Root `README.md`, bilingual (`th` + `en`) User & IT Admin Operations Guide (`docs/capstone/OPERATIONS-GUIDE.md`), and 8-table + 4-diagram Traceability Matrix (`docs/capstone/TRACEABILITY-MATRIX.md`).
+  - Final Capstone Demo Dry-Run, AWS Cost-Clean Teardown & Project Completion Sign-Off (`#134`).
+
+---
+
 ## 5. Active 2-Developer Work Split (Post-ADR-0003)
 
 Stack locked by [ADR-0003](../docs/adr/0003-open-source-vpn-foundation.md): **Next.js App Router (TypeScript) + PostgreSQL** for `apps/companion/`, **NetBird Self-Hosted (`netbird-server` + unmodified `netbirdio/dashboard`) + Nginx** for `infra/`.

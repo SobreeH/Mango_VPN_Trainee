@@ -8,10 +8,13 @@
 /lab/             @SobreeH
 
 # Shared Contracts & Repo Guardrails (requires review from both developers)
+/README.md        @SobreeH @Muhammadfarid09
 /contracts/       @SobreeH @Muhammadfarid09
 /GLOSSARY.md      @SobreeH @Muhammadfarid09
 /AGENTS.md        @SobreeH @Muhammadfarid09
 /docs/adr/        @SobreeH @Muhammadfarid09
 /docs/agents/     @SobreeH @Muhammadfarid09
+/docs/capstone/   @SobreeH @Muhammadfarid09
+/.agents/         @SobreeH @Muhammadfarid09
 /.github/         @SobreeH @Muhammadfarid09
 /.githooks/       @SobreeH @Muhammadfarid09

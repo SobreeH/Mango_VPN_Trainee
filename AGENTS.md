@@ -1,7 +1,7 @@
 # MANGO VPN — Agent Guardrails
 
-**Active Rolling Phase Window**: `Phase 2 Verification (GNS3 Lab) + Phase 3 Implementation (AWS Cloud & Enterprise SSO)`  
-[ADR-0003](docs/adr/0003-open-source-vpn-foundation.md), [ADR-0004](docs/adr/0004-phase2-gns3-lab-architecture.md), and [ADR-0005](docs/adr/0005-phase3-aws-and-sso-architecture.md) are **Accepted**. Under the **Rolling Phase Window**, Track A and Track B advance across phases independently once a phase's `shared-contract` specification merges; joint E2E verification tickets (`#110`, `#124`) gate closing their phase map only and never block next-phase coding.
+**Active Rolling Phase Window**: `Phase 2 Verification (#105) + Phase 3 AWS & SSO (#116) + Phase 4 Capstone Handover (#127)`  
+[ADR-0003](docs/adr/0003-open-source-vpn-foundation.md), [ADR-0004](docs/adr/0004-phase2-gns3-lab-architecture.md), and [ADR-0005](docs/adr/0005-phase3-aws-and-sso-architecture.md) are **Accepted**. Under the **Rolling Phase Window**, Track A and Track B advance across phases independently once a phase's `shared-contract` specification merges; human verification milestones (`#110`, `#126`, `#124`, `#134`) gate closing their phase map only and never block `ready-for-agent` coding.
 
 ## Context Pointers
 
@@ -18,7 +18,7 @@ Two developers work in parallel using agentic coding. **Hard-stop rule**: before
 | :--- | :--- | :--- | :--- |
 | **Track A (`track:a`)** | **Rain** (`@Muhammadfarid09`) | `apps/companion/**`, `theme/**` | `infra/**`, `lab/**`, `contracts/**`, `GLOSSARY.md`, `docs/adr/**`, `.github/**`, `.githooks/**` |
 | **Track B (`track:b`)** | **Sobree** (`@SobreeH`) | `infra/**`, `lab/**` | `apps/companion/**`, `theme/**`, `contracts/**`, `GLOSSARY.md`, `docs/adr/**`, `.github/**`, `.githooks/**` |
-| **Shared (`shared-contract`)** | **Rain + Sobree** | `contracts/**`, `GLOSSARY.md`, `docs/adr/**`, `docs/agents/**`, `.github/**` | Requires `shared-contract` PR label and explicit review from both developers |
+| **Shared (`shared-contract`)** | **Rain + Sobree** | `contracts/**`, `GLOSSARY.md`, `docs/adr/**`, `docs/agents/**`, `docs/capstone/**`, `README.md`, `AGENTS.md`, `.agents/**`, `.github/**` | Requires `shared-contract` PR label and explicit review from both developers |
 
 > **CI enforces boundaries & review policy**:
 > - `.github/workflows/ci.yml` fails any PR that edits both Track A (`apps/companion/`, `theme/`) and Track B (`infra/`, `lab/`) paths unless the PR carries the `shared-contract` label.
@@ -51,8 +51,10 @@ Two developers work in parallel using agentic coding. **Hard-stop rule**: before
   6. เช็ก merge conflict กับ `origin/main` ก่อนเปิด PR แล้วเปิด PR เข้า `main` พร้อมระบุ `Closes #<เลข>`, กรอกวิธีตรวจสอบข้ามเครื่องในส่วน **Peer Verification**, และติด label `track:a`
      - **Merge & Cross-Check**: PR ที่แก้เฉพาะ `track:a` (`apps/companion/**`, `theme/**`) สามารถกด Merge ได้ทันทีเมื่อ CI ผ่านทั้งหมดโดยไม่ต้องรออีกฝั่ง โดยระบบจะติดป้าย `needs-peer-check` เพื่อให้อีกคนมาตรวจย้อนหลัง (ส่วน PR ที่แตะ `shared-contract` ต้องรอ `APPROVED` จากทั้งสองคนเสมอ)
      - **การตรวจงานฝั่ง `infra/` บน Windows**: ใช้ Docker Desktop รัน `docker compose -f infra/docker-compose.yml --profile tools run --rm infra-tools ./scripts/<ชื่อสคริปต์>` ได้ทันทีโดยไม่ต้องลง Linux Bash/Python บน Windows
-- **ตัวอย่างคำสั่ง (Prompt) ที่ Rain ใช้สั่ง AI ได้ทันที**:
-  > `อ่าน AGENTS.md และ contracts/netbird-integration.md แล้วช่วยทำ GitHub issue #79 ตามกฎ Track A ให้ครบทุกขั้นตอน`
+- **โหมดอัตโนมัติ (`/mango-autopilot`) และตัวอย่างคำสั่ง (Prompt) ที่ Rain ใช้สั่ง AI ได้ทันที**:
+  - รองรับทั้ง **Gemini Antigravity**, **Zed**, **Claude Code**, และ **OpenCode** บน Windows & Linux (ดูขั้นตอนเต็มใน [`.agents/skills/mango-autopilot/SKILL.md`](.agents/skills/mango-autopilot/SKILL.md))
+  - AI จะตรวจ PR ที่ติด `needs-peer-check` ก่อน → รับงาน `ready-for-agent` ถัดไปใน `track:a` → คอมเมนต์แผนและผลทดสอบลงใน Issue + อัปเดต Phase Map (`Decisions so far`) → เปิด/Reopen Issue ได้อัตโนมัติเมื่อเจอบั๊กหรือความต้องการที่ขาด (ห้ามแก้โฟลเดอร์ข้ามสาย ให้เปิด Issue ฝากอีกฝั่งแทน)
+  > `/mango-autopilot` หรือ `อ่าน AGENTS.md แล้วรัน /mango-autopilot เพื่อตรวจ PR ของเพื่อนและทำตั๋ว Track A ถัดไปจนถึงจุดพักตรวจของคน`
 
 ## Zero-Skill Agentic Workflow (Mandatory for Every Task)
 
@@ -77,6 +79,16 @@ Follow these steps in order even if no slash-command skill was invoked:
 7. **Open a Pull Request** targeting `main`, include `Closes #<number>`, fill out every checkbox and the **Peer Verification (Linux & Windows)** reproduction commands in [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md), and apply your track label (`track:a`, `track:b`, or `shared-contract`):
    - **Track-local PRs**: May merge immediately once required CI checks are green; check open/merged partner PRs tagged `needs-peer-check` asynchronously and submit a review (`APPROVE` pre-merge or `COMMENT` post-merge) to clear `needs-peer-check`.
    - **`shared-contract` PRs**: Must wait for an explicit `APPROVED` review from the partner developer.
+8. **Update the Issue & Parent Phase Map**: Post a start/plan comment upon claiming, post a resolution & verification summary upon merge, and append a 1-line entry + link under `## Decisions so far` on the parent Phase Map (`#105`, `#116`, `#127`).
+
+## Semi-Autonomous Autopilot (`/mango-autopilot`) & Dynamic Issue Lifecycle
+
+Invoke [`/mango-autopilot`](.agents/skills/mango-autopilot/SKILL.md) in **Gemini Antigravity**, **Zed**, **Claude Code**, or **OpenCode** (or run `python3 .agents/skills/mango-autopilot/scripts/frontier.py`) to drain unblocked `ready-for-agent` tickets continuously (using a fresh subagent / `run_workflow` step per ticket):
+
+1. **Peer-Check First**: Audit any partner PR tagged `needs-peer-check` using its **Peer Verification** commands before claiming new feature tickets.
+2. **Bounded Issue Creation (`gh issue create`)**: Agents may create child issues under the active Phase Map + wire native `blocked_by` edges **only** for discovered bugs/regressions, missing acceptance prerequisites, cross-track requests (filing a ticket for the partner instead of touching forbidden directories), or splitting >1-session tickets — **never** for unrequested scope outside Phases 2–4.
+3. **Reopening Closed Issues (`gh issue reopen`)**: If peer verification, CI, or E2E testing reveals that a closed issue regressed or failed its acceptance criteria, reopen that issue (and reopen its parent Phase Map if already closed) with exact reproduction evidence, reset `ready-for-agent`, and cap automatic reopens at **2 per issue** before escalating to `ready-for-human` + `needs-info`.
+4. **Four Human Checkpoints (Pause Gates)**: Pause and emit a concise **Checkpoint Brief** at: (a) `shared-contract` partner approvals, (b) live AWS spend / real DNS / corporate SSO credentials (`#126`), (c) multi-VM / physical E2E & capstone sign-offs (`#110`, `#124`, `#134`), and (d) a **3-strike CI/test failure breaker** (`ready-for-agent` → `needs-info`).
 
 ## VPN, Legal & Security Invariants
 
