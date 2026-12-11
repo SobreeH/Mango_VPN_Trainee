@@ -10,13 +10,20 @@ import {
 } from "@/db/sessions-repository";
 import { resolveUserFromCookieHeader } from "@/lib/auth/request-user";
 import { LOCALE_COOKIE_NAME, resolveLocale } from "@/lib/i18n";
+import { createLogger } from "@/lib/logger";
 import { createNetBirdClient, getNetBirdApiMode } from "@/lib/netbird/client";
 import { filterUserDevicePeers } from "@/lib/netbird/peer-filter";
-import type { NetBirdPeer, NetBirdUser } from "@/lib/netbird/types";
+import type {
+  NetBirdAuditEvent,
+  NetBirdPeer,
+  NetBirdUser,
+} from "@/lib/netbird/types";
 import {
   DEFAULT_MIN_WINDOWS_CLIENT_VERSION,
   resolveMinWindowsClientVersion,
 } from "@/lib/netbird/version";
+
+const logger = createLogger("companion-page");
 
 export const dynamic = "force-dynamic";
 
@@ -33,8 +40,8 @@ function resolveWindowsDownloadUrl(raw: string | undefined): string {
   } catch {
     // fall through to safe default
   }
-  console.warn(
-    "[companion] Ignoring invalid or non-HTTPS WINDOWS_CLIENT_DOWNLOAD_URL; using default."
+  logger.warn(
+    "Ignoring invalid or non-HTTPS WINDOWS_CLIENT_DOWNLOAD_URL; using default."
   );
   return DEFAULT_WINDOWS_DOWNLOAD_URL;
 }
@@ -72,23 +79,31 @@ export default async function HomePage() {
 
   let devices: NetBirdPeer[] = [];
   let users: NetBirdUser[] = [];
+  let initialAuditEvents: NetBirdAuditEvent[] = [];
   let minClientVersion = resolveMinWindowsClientVersion([]);
   let initialSessions: SerializedSession[] = [];
   let initialPagination = { page: 1, pageSize: 10, total: 0, totalPages: 1 };
 
   if (user && user.provisioned !== false) {
-    const [allPeers, allUsers, postureChecks] = await Promise.all([
+    const [allPeers, allUsers, postureChecks, auditEvents] = await Promise.all([
       netbirdClient.listPeers(),
       netbirdClient.listUsers(),
       netbirdClient.listPostureChecks().catch((error: unknown) => {
-        const reason =
-          error instanceof Error ? error.name : "UnknownError";
-        console.warn(
-          `[companion] Failed to load NetBird posture checks (${reason}); falling back to MIN_WINDOWS_CLIENT_VERSION.`
+        logger.warn(
+          "Failed to load NetBird posture checks; falling back to MIN_WINDOWS_CLIENT_VERSION.",
+          { error }
         );
         return [];
       }),
+      user.role === "admin"
+        ? netbirdClient.listAuditEvents().catch((error: unknown) => {
+            logger.warn("Failed to preload NetBird Audit Events.", { error });
+            return [];
+          })
+        : Promise.resolve<NetBirdAuditEvent[]>([]),
     ]);
+
+    initialAuditEvents = auditEvents;
 
     minClientVersion = resolveMinWindowsClientVersion(postureChecks);
 
@@ -151,6 +166,7 @@ export default async function HomePage() {
       devices={devices}
       initialSessions={initialSessions}
       initialPagination={initialPagination}
+      initialAuditEvents={initialAuditEvents}
       minClientVersion={minClientVersion || DEFAULT_MIN_WINDOWS_CLIENT_VERSION}
       authProviderLabel={authProviderLabel}
       windowsDownloadUrl={windowsDownloadUrl}

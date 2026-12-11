@@ -1,18 +1,24 @@
+import { createLogger } from "@/lib/logger";
 import {
+  MOCK_NETBIRD_AUDIT_EVENTS,
   MOCK_NETBIRD_PEERS,
   MOCK_NETBIRD_POSTURE_CHECKS,
   MOCK_NETBIRD_USERS,
 } from "./mock";
 import {
+  netBirdAuditEventSchema,
   netBirdPeersResponseSchema,
   netBirdPostureCheckSchema,
   netBirdUsersResponseSchema,
   type NetBirdApiMode,
+  type NetBirdAuditEvent,
   type NetBirdClient,
   type NetBirdPeer,
   type NetBirdPostureCheck,
   type NetBirdUser,
 } from "./types";
+
+const logger = createLogger("netbird-client");
 
 export const DEFAULT_NETBIRD_TIMEOUT_MS = 10_000;
 
@@ -63,6 +69,13 @@ class MockNetBirdClient implements NetBirdClient {
               : check.checks.nb_version_check,
           }
         : check.checks,
+    }));
+  }
+
+  async listAuditEvents(): Promise<NetBirdAuditEvent[]> {
+    return MOCK_NETBIRD_AUDIT_EVENTS.map((event) => ({
+      ...event,
+      meta: { ...event.meta },
     }));
   }
 }
@@ -147,9 +160,27 @@ class LiveNetBirdClient implements NetBirdClient {
       if (parsed.success) {
         valid.push(parsed.data);
       } else {
-        console.warn(
-          `[netbird-client] Skipping malformed posture-check entry at index ${i}.`
-        );
+        logger.warn("Skipping malformed posture-check entry.", { index: i });
+      }
+    }
+    return valid;
+  }
+
+  async listAuditEvents(): Promise<NetBirdAuditEvent[]> {
+    const payload = await this.requestJson("/events/audit");
+    if (!Array.isArray(payload)) {
+      throw new Error(
+        "NetBird API /events/audit returned a non-array payload."
+      );
+    }
+
+    const valid: NetBirdAuditEvent[] = [];
+    for (let i = 0; i < payload.length; i += 1) {
+      const parsed = netBirdAuditEventSchema.safeParse(payload[i]);
+      if (parsed.success) {
+        valid.push(parsed.data);
+      } else {
+        logger.warn("Skipping malformed audit-event entry.", { index: i });
       }
     }
     return valid;

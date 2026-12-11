@@ -1,18 +1,8 @@
-import { NextResponse } from "next/server";
-import { getNetBirdApiMode } from "@/lib/netbird/client";
+import type { NextResponse } from "next/server";
+import { handleGetHealth } from "@/lib/health/handler";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(): Promise<NextResponse> {
-  const netbirdApiMode = getNetBirdApiMode();
-
-  return NextResponse.json(
-    {
-      status: "ok",
-      service: "mango-companion",
-      netbirdApiMode,
-      timestamp: new Date().toISOString(),
-    },
-    { status: 200 }
-  );
+  return handleGetHealth();
 }
