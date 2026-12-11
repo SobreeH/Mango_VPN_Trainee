@@ -21,20 +21,33 @@ Set the Phase 3 values in `infra/.env` (especially `MANGO_PUBLIC_DOMAIN`,
 `ACME_EMAIL`, `ACME_CERT_DIR`, and `ACME_WEBROOT_DIR`). The certificate and
 webroot directories should be on the persistent EBS mount.
 
-Provision the certificate without installing packages on the host:
+Provision the certificate without installing packages on the host. The helper
+auto-detects the first issuance: with no existing certificate it uses the
+HTTP-01 `--standalone` challenge, which binds host TCP `:80`, so run it
+**before** the stack is up. Once the certificate exists it uses the HTTP-01
+`--webroot` challenge through Nginx and reloads Nginx.
 
 ```bash
+# 1. First issuance: standalone HTTP-01 on :80 (production stack must be down)
 ./infra/scripts/provision-acme-tls.sh --staging
+# 2. Start the production stack (Nginx now serves :80 and :443)
 docker compose -f infra/docker-compose.yml -f infra/docker-compose.prod.yml \
   --profile companion up -d --build
+# 3. Renewals: webroot HTTP-01 through the running Nginx + reload
 ./infra/scripts/provision-acme-tls.sh --renew
 ```
 
 Remove `--staging` only after DNS and HTTP-01 validation have been verified.
-The overlay publishes TCP `80` and `443` and UDP `3478`; AWS security-group
-rules must allow exactly those public ports. `NETBIRD_TLS_CONFIG` should point
-to a generated NetBird TLS config whose exposed address and OIDC issuer use
-the production admin hostname.
+The overlay publishes exactly TCP `80` and `443` (`ports: !override` drops the
+Phase 1 host `8080` binding) plus UDP `3478`; AWS security-group rules must
+allow exactly those public ports. `NETBIRD_TLS_CONFIG` should point to a
+generated NetBird TLS config whose exposed address and OIDC issuer use the
+production admin hostname.
+
+> **Host-mount scripts**: `provision-acme-tls.sh`, `backup-data.sh`, and
+> `restore-data.sh` use `docker run -v` host mounts and `docker compose exec`,
+> so they must run on the Docker host (or the containerized `infra-tools`
+> runner with the host Docker socket mounted).
 
 ### PostgreSQL and NetBird state backups
 
@@ -53,8 +66,18 @@ volume containing `store.db` and `idp.db`, and a `SHA256SUMS` manifest:
 The scripts use the local Compose `postgres` service by default. For Amazon
 RDS, set `DATABASE_URL` and `MANGO_DATABASE_EXTERNAL=1`; the URL is passed
 directly to the short-lived official PostgreSQL image and is never printed.
-Stop application writers before a restore. Afterward verify with:
-`docker compose -f infra/docker-compose.yml ps` and
+
+Both scripts auto-detect the NetBird data volume: with the production overlay or
+env (`docker-compose.prod.yml`, `MANGO_PUBLIC_DOMAIN`, `NETBIRD_VOLUME_NAME`,
+`MANGO_DATA_ROOT`) they target `mango-vpn-netbird_data`, otherwise the
+project-scoped `${COMPOSE_PROJECT_NAME:-mango-vpn-local}_netbird_data`;
+`backup-data.sh` fails if the resolved volume does not exist. `backup-data.sh`
+briefly stops `netbird-server` around the SQLite volume tar for a consistent
+snapshot (opt out with `--no-quiesce`) and guarantees the restart with an `EXIT`
+trap. `restore-data.sh` stops the `netbird-server`, `companion`, and
+`companion-poller` writers and restarts them from an `EXIT` trap, applies the
+PostgreSQL dump with `psql -v ON_ERROR_STOP=1 -1`, and requires `--yes`.
+Afterward verify with: `docker compose -f infra/docker-compose.yml ps` and
 `docker compose -f infra/docker-compose.yml logs --tail=50 netbird-server postgres`.
 
 ### AWS Cost-Guard & Post-Demo Teardown Runbook
@@ -98,7 +121,10 @@ The default profile is embedded Dex with TOTP MFA. It remains the Phase 1/2
 and integration-smoke-ci path. The cutover is configuration-only and uses the
 unmodified upstream NetBird images. The helper writes only the ignored,
 mode-0600 `infra/netbird/config.generated.yaml` and updates untracked
-`infra/.env`.
+`infra/.env`. It auto-detects the active Compose files (honoring `COMPOSE_FILE`
+or adding `-f docker-compose.prod.yml` for the production overlay/env) and pins
+`NETBIRD_CONFIG_FILE`/`NETBIRD_TLS_CONFIG` to the generated config so the
+production NetBird data volume is never swapped for the empty local volume.
 
 ### 1. Register the external OIDC application
 
@@ -141,13 +167,23 @@ docker compose --env-file infra/.env -f infra/docker-compose.yml \
 The helper validates all four external variables and never prints
 `OIDC_CLIENT_SECRET`, `NB_AUTH_SECRET`, session secrets, or PATs.
 
+In NetBird v0.84.1 the external provider is a **Management API** resource, not a
+config-file block. The rendered `config.sso.yaml.template` keeps the embedded
+`issuer: <ADMIN_PUBLIC_URL>/oauth2` and only sets `localAuthDisabled: true`; the
+Entra connector is registered via `POST /api/identity-providers`. When
+`NETBIRD_API_TOKEN` is set, the helper verifies at least one connector exists
+with `GET /api/identity-providers` and refuses to disable local auth (lockout
+guard) unless you pass `--register-idp` or `--allow-unverified-idp`.
+
 ### 3. Cut over and verify access
 
 Run during a maintenance window after a normal state backup:
 
 ```bash
 ./infra/scripts/backup-data.sh --keep 14
-./infra/scripts/configure-sso-cutover.sh --mode external-oidc --verify
+# --register-idp creates the Entra connector via POST /api/identity-providers
+# before local auth is disabled (omit it if the connector already exists)
+./infra/scripts/configure-sso-cutover.sh --mode external --verify --register-idp
 ```
 
 Open both `https://portal.<domain>` and `https://admin.<domain>` in private

@@ -20,11 +20,31 @@ admin_ssh_cidr_blocks = []
 # ssh_key_name = "existing-ec2-key-pair"
 enable_ssm = true
 
+# IAM is split for least privilege. The Control-Plane and the private
+# verification targets attach the SSM-only "<project>-<env>-ec2-base" instance
+# profile. Only the private Routing Peer attaches the "<project>-<env>-
+# routing-peer" profile, which additionally reads the Setup Key SSM parameter.
+# With enable_ssm = false neither instance profile is created or attached.
+
+# The Control-Plane Elastic IP owns the public IPv4 address (the instance does
+# not associate a second one). A public IPv4 address, including an allocated
+# Elastic IP, bills an hourly charge whether or not it is attached to a running
+# instance, so release it by destroying the stack when the demo ends.
+
 # NAT is required for private package installation and automatic NetBird
 # enrollment. Set false only when another private egress path is provided.
 # NAT Gateway incurs hourly and data-processing charges.
 enable_nat_gateway     = true
 enable_private_targets = true
+
+# Scheduled daily EBS snapshots of the Control-Plane data volume via Data
+# Lifecycle Manager (ADR-0005). Snapshots copy the source volume tags so the
+# cost-guard audit in infra/scripts/teardown-aws.sh can still find them by
+# Project/ManagedBy/Environment and by the dedicated Backup tag. Each retained
+# snapshot bills for the GB it stores, so keep the retention window small and
+# destroy the stack when the demo ends.
+enable_ebs_snapshots        = true
+ebs_snapshot_retention_days = 7
 
 # Create this SecureString separately, then provide only its name here.
 # The Setup Key value is fetched by the Routing Peer at boot and is never

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-DATA_DEVICE="${data_device}"
+DATA_DEVICE_FALLBACK="${data_device}"
+DATA_VOLUME_ID="${data_volume_id}"
 MOUNT_POINT="/var/lib/mango-vpn"
 
 export DEBIAN_FRONTEND=noninteractive
@@ -15,12 +16,54 @@ apt-get update -y
 apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 systemctl enable --now docker
 
+# Nitro instances (t3.small) do not expose stable /dev/xvdf device names. Resolve
+# the 30GB EBS data volume by its NVMe by-id path, then fall back to /dev/xvdf,
+# then to a dynamic lsblk scan for the single unmounted non-root disk.
+root_disk_name() {
+  local root_src
+  root_src="$(findmnt -n -o SOURCE / 2>/dev/null || true)"
+  if [ -n "$${root_src}" ]; then
+    lsblk -no PKNAME "$${root_src}" 2>/dev/null | head -n1 || true
+  fi
+}
+
+resolve_data_device() {
+  local by_id candidate root_disk
+  if [ -n "$${DATA_VOLUME_ID}" ]; then
+    by_id="/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_$${DATA_VOLUME_ID//-/}"
+    for attempt in $(seq 1 30); do
+      if [ -e "$${by_id}" ]; then
+        readlink -f "$${by_id}"
+        return 0
+      fi
+      sleep 2
+    done
+  fi
+  if [ -b "$${DATA_DEVICE_FALLBACK}" ]; then
+    echo "$${DATA_DEVICE_FALLBACK}"
+    return 0
+  fi
+  root_disk="$(root_disk_name)"
+  for candidate in $(lsblk -dnpo NAME); do
+    [ "$${candidate}" = "$${root_disk}" ] && continue
+    if [ -z "$(lsblk -no MOUNTPOINT "$${candidate}" 2>/dev/null | tr -d '[:space:]' || true)" ]; then
+      echo "$${candidate}"
+      return 0
+    fi
+  done
+  return 1
+}
+
+DATA_DEVICE=""
 for attempt in $(seq 1 30); do
-  if [ -b "$${DATA_DEVICE}" ]; then break; fi
+  if DATA_DEVICE="$(resolve_data_device)"; then
+    break
+  fi
+  DATA_DEVICE=""
   sleep 2
 done
-if [ ! -b "$${DATA_DEVICE}" ]; then
-  echo "Persistent data device $${DATA_DEVICE} was not available" >&2
+if [ -z "$${DATA_DEVICE}" ] || [ ! -b "$${DATA_DEVICE}" ]; then
+  echo "Persistent data device for volume $${DATA_VOLUME_ID:-<unknown>} was not available" >&2
   exit 1
 fi
 
@@ -28,7 +71,7 @@ if ! blkid "$${DATA_DEVICE}" >/dev/null 2>&1; then
   mkfs.ext4 -F "$${DATA_DEVICE}"
 fi
 mkdir -p "$${MOUNT_POINT}"
-UUID="$$(blkid -s UUID -o value "$${DATA_DEVICE}")"
+UUID="$(blkid -s UUID -o value "$${DATA_DEVICE}")"
 grep -q "UUID=$${UUID} $${MOUNT_POINT} ext4" /etc/fstab || echo "UUID=$${UUID} $${MOUNT_POINT} ext4 defaults,nofail 0 2" >> /etc/fstab
 mount "$${MOUNT_POINT}"
 mkdir -p "$${MOUNT_POINT}"/{netbird_data,postgres_data}

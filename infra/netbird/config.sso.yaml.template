@@ -1,6 +1,10 @@
 # NetBird external OIDC profile (Microsoft Entra ID or another OIDC provider).
-# configure-sso-cutover.sh substitutes the external OIDC values into
-# an ignored runtime config. Never commit the rendered file.
+# In NetBird v0.84.1 the external IdP connector is registered through the
+# Management API (POST /api/identity-providers). The combined server therefore
+# keeps the embedded issuer below and only disables local (Dex) authentication;
+# it does NOT take an external issuer/clientId/clientSecret in this file.
+# configure-sso-cutover.sh substitutes the runtime values into an ignored
+# config. Never commit the rendered file.
 server:
   listenAddress: ":80"
   exposedAddress: "${NB_EXTERNAL_OIDC_EXPOSED_ADDRESS}"
@@ -14,14 +18,11 @@ server:
   store:
     engine: "sqlite"
   auth:
-    issuer: "${NB_EXTERNAL_OIDC_ISSUER}"
-    clientId: "${NB_EXTERNAL_OIDC_CLIENT_ID}"
-    clientSecret: "${NB_EXTERNAL_OIDC_CLIENT_SECRET}"
+    issuer: "${ADMIN_PUBLIC_URL}/oauth2"
     localAuthDisabled: true
     signKeyRefreshEnabled: true
     dashboardRedirectURIs:
       - "${NB_EXTERNAL_OIDC_ADMIN_REDIRECT_URI}"
       - "${NB_EXTERNAL_OIDC_ADMIN_SILENT_REDIRECT_URI}"
-      - "${NB_EXTERNAL_OIDC_PORTAL_REDIRECT_URI}"
     cliRedirectURIs:
       - "http://localhost:53000/"

@@ -13,7 +13,7 @@ services:
     environment:
       NETBIRD_MGMT_API_ENDPOINT: ${ADMIN_PUBLIC_URL:-https://admin.${MANGO_PUBLIC_DOMAIN:-mango.example.com}}
       NETBIRD_MGMT_GRPC_API_ENDPOINT: ${ADMIN_PUBLIC_URL:-https://admin.${MANGO_PUBLIC_DOMAIN:-mango.example.com}}
-      AUTH_AUTHORITY: ${ADMIN_PUBLIC_URL:-https://admin.${MANGO_PUBLIC_DOMAIN:-mango.example}}/oauth2
+      AUTH_AUTHORITY: ${ADMIN_PUBLIC_URL:-https://admin.${MANGO_PUBLIC_DOMAIN:-mango.example.com}}/oauth2
 
   companion:
     environment:
@@ -25,7 +25,9 @@ services:
       DATABASE_URL: ${DATABASE_URL:-postgresql://mango:mango@postgres:5432/mango_companion}
 
   nginx:
-    ports:
+    # !override replaces the base Compose port list so only 80/443 are published
+    # (the base `8080:8080` plaintext binding must never reach production).
+    ports: !override
       - "${NGINX_HTTP_REDIRECT_PORT:-80}:80"
       - "${NGINX_HTTPS_PORT:-443}:443"
     environment:

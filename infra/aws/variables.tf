@@ -75,6 +75,13 @@ variable "admin_ssh_cidr_blocks" {
   description = "Optional administrator CIDRs for Control-Plane SSH. Empty means no public SSH ingress."
   type        = list(string)
   default     = []
+
+  validation {
+    condition = alltrue([
+      for cidr in var.admin_ssh_cidr_blocks : !contains(["0.0.0.0/0", "::/0"], trimspace(cidr))
+    ])
+    error_message = "admin_ssh_cidr_blocks must not contain 0.0.0.0/0 or ::/0. Restrict SSH to specific administrator CIDRs or use Session Manager instead."
+  }
 }
 
 variable "ssh_key_name" {
@@ -106,4 +113,16 @@ variable "routing_peer_setup_key_ssm_parameter_name" {
   description = "Existing SecureString SSM parameter name containing the MANGO-Routers Setup Key. It is read at boot, never stored in Terraform configuration."
   type        = string
   default     = ""
+}
+
+variable "enable_ebs_snapshots" {
+  description = "Create a Data Lifecycle Manager policy that snapshots the Control-Plane data volume on a daily schedule."
+  type        = bool
+  default     = true
+}
+
+variable "ebs_snapshot_retention_days" {
+  description = "Number of daily Control-Plane data-volume snapshots retained before the oldest is deleted."
+  type        = number
+  default     = 7
 }
