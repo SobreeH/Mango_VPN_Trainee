@@ -88,6 +88,15 @@
     "statusDisconnected": "ไม่ได้เชื่อมต่อ",
     "statusExpired": "ต้องยืนยัน MFA ใหม่"
   },
+  "posture": {
+    "bannerTitle": "ตรวจพบ Windows VPN Client เวอร์ชันเก่ากว่าเกณฑ์ (Posture Check)",
+    "bannerBody": "กรุณาอัปเดตโปรแกรม NetBird Windows Client เพื่อให้เชื่อมต่อเครือข่ายภายในบริษัทได้อย่างต่อเนื่อง",
+    "minVersionLabel": "เวอร์ชันขั้นต่ำ",
+    "affectedDevicesLabel": "Device ที่ต้องอัปเดต",
+    "upgradeCta": "ดาวน์โหลดเวอร์ชันล่าสุด",
+    "badgeOutdated": "ต้องอัปเดต",
+    "badgeCompliant": "เวอร์ชันผ่านเกณฑ์"
+  },
   "onboarding": {
     "title": "ติดตั้งและเชื่อมต่อ Windows VPN Client",
     "subtitle": "คู่มือเริ่มต้นใช้งานสำหรับเครื่อง Windows 10 / 11 ของบริษัท",

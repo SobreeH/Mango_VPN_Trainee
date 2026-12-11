@@ -101,4 +101,54 @@ describe("Companion Portal UI rendering (Deep Forest Sidebar Console, th / en & 
     expect(html).toContain("เปิด Admin Dashboard");
     expect(html).toContain("http://admin.mango.localhost:8080");
   });
+
+  it("renders Posture Check update warning banner and download CTA in th and en when a Device is outdated", () => {
+    const outdatedProps: PortalClientProps = {
+      ...BASE_PROPS,
+      user: {
+        id: "user-uuid-001",
+        email: "alice@company.local",
+        name: "Alice",
+        role: "user",
+      },
+      users: [MOCK_NETBIRD_USERS[0]],
+      devices: [MOCK_NETBIRD_PEERS[0], MOCK_NETBIRD_PEERS[1]],
+      minClientVersion: "0.35.0",
+    };
+
+    const thHtml = renderToStaticMarkup(
+      <PortalClient {...outdatedProps} initialLocale="th" />
+    );
+    expect(thHtml).toContain("posture-banner");
+    expect(thHtml).toContain("ตรวจพบ Windows VPN Client เวอร์ชันเก่ากว่าเกณฑ์");
+    expect(thHtml).toContain("LAPTOP-WIN11-02 (v0.32.1)");
+    expect(thHtml).toContain("ดาวน์โหลดเวอร์ชันล่าสุด");
+
+    const enHtml = renderToStaticMarkup(
+      <PortalClient {...outdatedProps} initialLocale="en" />
+    );
+    expect(enHtml).toContain("posture-banner");
+    expect(enHtml).toContain("Windows VPN Client Update Required");
+    expect(enHtml).toContain("Download latest client");
+  });
+
+  it("omits Posture Check warning banner when all user Devices meet minClientVersion", () => {
+    const html = renderToStaticMarkup(
+      <PortalClient
+        {...BASE_PROPS}
+        initialLocale="en"
+        user={{
+          id: "user-uuid-001",
+          email: "alice@company.local",
+          name: "Alice",
+          role: "user",
+        }}
+        users={[MOCK_NETBIRD_USERS[0]]}
+        devices={[MOCK_NETBIRD_PEERS[0]]}
+        minClientVersion="0.35.0"
+      />
+    );
+
+    expect(html).not.toContain("posture-banner");
+  });
 });
