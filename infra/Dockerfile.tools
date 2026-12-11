@@ -1,0 +1,15 @@
+# MANGO VPN — Cross-OS Infra CLI Runner (Windows Docker Desktop & Linux)
+# Allows running infra/scripts/*.sh identically on Windows and Linux without
+# requiring host Bash 4, python3, or openssl installations.
+FROM docker:27-cli
+
+RUN apk add --no-cache \
+      bash \
+      ca-certificates \
+      coreutils \
+      curl \
+      openssl \
+      python3
+
+WORKDIR /workspace/infra
+ENTRYPOINT ["bash"]

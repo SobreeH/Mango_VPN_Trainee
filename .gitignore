@@ -83,3 +83,10 @@ bin/
 # Python bytecode
 __pycache__/
 *.py[cod]
+
+# Terraform (Phase 3 AWS)
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example

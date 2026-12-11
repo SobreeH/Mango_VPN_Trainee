@@ -28,8 +28,14 @@ Two developers work in parallel on this repo. Keep work isolated and visible thr
   - `shared-contract` — add alongside the track label whenever an issue touches `contracts/`, `GLOSSARY.md`, `docs/adr/`, or `.github/`.
 - **Filter your queue**: `gh issue list --state open --label track:a` (Rain) or `--label track:b` (Sobree).
 - **Claim before coding**: check that the issue has no existing assignee, then run `gh issue edit <number> --add-assignee @me` as the first write before starting implementation so the other developer (and their agent) never picks up the same ticket.
-- **Cross-track dependencies**: whenever a `track:a` ticket depends on a `track:b` schema/API/contract (or vice versa), link it with `--blocked-by <n>` so neither developer starts unready work.
-- **Branch & PR hygiene**: work on a dedicated feature branch (`feat/...`, `fix/...`, `chore/...`, `docs/...`), link the PR with `Closes #<number>`, and request review from the other developer on any `shared-contract` PR.
+- **Cross-track dependencies & Rolling Phase Window**:
+  - Whenever a `track:a` ticket depends on a `track:b` schema/API/contract (or vice versa), link it with `--blocked-by <n>` so neither developer starts unready work.
+  - **Rolling Phase Window**: Phase `N+1` tickets depend on Phase `N+1`'s upfront `shared-contract` foundation ticket — **never** on the other track's Phase `N` coding tickets or on Phase `N`'s joint E2E milestone (`#110`, `#124`). Joint E2E tickets gate closing the Phase `N` Map only.
+- **Branch, Merge & Async Peer Cross-Check (Option A)**:
+  - Work on a dedicated feature branch (`feat/...`, `fix/...`, `chore/...`, `docs/...`) and link the PR with `Closes #<number>`.
+  - **Track-local PRs** (`track:a` only or `track:b` only) merge as soon as all required CI checks pass without waiting on human turnaround. `.github/workflows/peer-review.yml` automatically requests review from the partner and adds `needs-peer-check` so the partner audits the PR asynchronously (submitting `APPROVED` pre-merge or a `COMMENT` review post-merge clears `needs-peer-check`).
+  - **`shared-contract` PRs** (touching `contracts/`, `GLOSSARY.md`, `docs/adr/`, `docs/agents/`, `AGENTS.md`, `.github/`, `.githooks/`, or both tracks) fail the `Partner Review & Async Audit Gate` CI check until the partner submits an `APPROVED` review.
+  - Every PR must fill out the **Peer Verification** commands/evidence block so Sobree (Linux) and Rain (Windows) can verify each other's changes cleanly (using `docker compose --profile tools run --rm infra-tools ...` for `infra/scripts/*` on Windows Docker Desktop).
 
 ## Pull requests as a triage surface
 

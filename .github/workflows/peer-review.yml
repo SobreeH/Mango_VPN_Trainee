@@ -1,0 +1,200 @@
+name: Partner Review & Async Audit
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: peer-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  partner-review-gate:
+    name: Partner Review & Async Audit Gate
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Evaluate track scope, async peer-check label, and shared-contract approval
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+
+          repo = os.environ["REPO"]
+          pr_number = os.environ["PR_NUMBER"]
+
+          def gh_api(endpoint: str, method: str = "GET", payload=None, paginate: bool = False):
+              cmd = ["gh", "api", "-X", method]
+              if paginate:
+                  cmd.append("--paginate")
+              cmd.append(endpoint)
+              input_bytes = None
+              if payload is not None:
+                  cmd.extend(["--input", "-"])
+                  input_bytes = json.dumps(payload).encode("utf-8")
+              proc = subprocess.run(cmd, input=input_bytes, capture_output=True)
+              if proc.returncode != 0:
+                  err = proc.stderr.decode("utf-8", errors="replace").strip()
+                  raise RuntimeError(f"gh api {method} {endpoint} failed: {err}")
+              out = proc.stdout.decode("utf-8", errors="replace").strip()
+              return json.loads(out) if out else None
+
+          pr = gh_api(f"repos/{repo}/pulls/{pr_number}")
+          author = pr["user"]["login"]
+          state = pr["state"]
+          merged = bool(pr.get("merged"))
+          draft = bool(pr.get("draft"))
+          current_labels = {lbl["name"] for lbl in pr.get("labels", [])}
+          requested_reviewers = {u["login"] for u in pr.get("requested_reviewers", [])}
+
+          # Fetch all changed files across pages
+          raw_files_proc = subprocess.run(
+              ["gh", "api", "--paginate", f"repos/{repo}/pulls/{pr_number}/files", "--jq", ".[].filename"],
+              capture_output=True,
+              check=True,
+          )
+          changed_files = [
+              line.strip()
+              for line in raw_files_proc.stdout.decode("utf-8").splitlines()
+              if line.strip()
+          ]
+
+          TRACK_A_PREFIXES = ("apps/companion/", "theme/")
+          TRACK_B_PREFIXES = ("infra/", "lab/")
+
+          if author == "Muhammadfarid09":
+              partner = "SobreeH"
+              own_prefixes = TRACK_A_PREFIXES
+              own_label = "track:a"
+          elif author == "SobreeH":
+              partner = "Muhammadfarid09"
+              own_prefixes = TRACK_B_PREFIXES
+              own_label = "track:b"
+          else:
+              partner = None
+              own_prefixes = ()
+              own_label = None
+
+          outside_own_track = [
+              f for f in changed_files if not f.startswith(own_prefixes)
+          ]
+          is_shared_or_cross_track = (
+              partner is None
+              or len(outside_own_track) > 0
+              or "shared-contract" in current_labels
+          )
+
+          # Fetch PR reviews
+          reviews_proc = subprocess.run(
+              ["gh", "api", "--paginate", f"repos/{repo}/pulls/{pr_number}/reviews"],
+              capture_output=True,
+              check=True,
+          )
+          # --paginate on JSON arrays can concatenate ][ across pages; decode safely
+          raw_reviews_text = reviews_proc.stdout.decode("utf-8").strip()
+          decoder = json.JSONDecoder()
+          reviews = []
+          idx = 0
+          while idx < len(raw_reviews_text):
+              while idx < len(raw_reviews_text) and raw_reviews_text[idx].isspace():
+                  idx += 1
+              if idx >= len(raw_reviews_text):
+                  break
+              page_items, idx = decoder.raw_decode(raw_reviews_text, idx)
+              if isinstance(page_items, list):
+                  reviews.extend(page_items)
+
+          partner_set = {partner} if partner else {"SobreeH", "Muhammadfarid09"} - {author}
+          latest_decisive_state = {}
+          has_post_merge_check = False
+
+          for rev in reviews:
+              user_obj = rev.get("user") or {}
+              reviewer = user_obj.get("login", "")
+              if reviewer not in partner_set:
+                  continue
+              rstate = rev.get("state", "")
+              if rstate in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
+                  latest_decisive_state[reviewer] = rstate
+              if merged and rstate in ("APPROVED", "COMMENTED"):
+                  has_post_merge_check = True
+
+          def add_labels(names):
+              missing = [n for n in names if n and n not in current_labels]
+              if missing:
+                  gh_api(f"repos/{repo}/issues/{pr_number}/labels", method="POST", payload={"labels": missing})
+                  current_labels.update(missing)
+
+          def remove_label(name):
+              if name in current_labels:
+                  try:
+                      gh_api(f"repos/{repo}/issues/{pr_number}/labels/{name}", method="DELETE")
+                      current_labels.discard(name)
+                  except RuntimeError as exc:
+                      print(f"WARN: Could not remove label {name}: {exc}")
+
+          def ensure_partner_review_requested():
+              if state != "open" or draft or not partner:
+                  return
+              if partner not in requested_reviewers and latest_decisive_state.get(partner) != "APPROVED":
+                  try:
+                      gh_api(
+                          f"repos/{repo}/pulls/{pr_number}/requested_reviewers",
+                          method="POST",
+                          payload={"reviewers": [partner]},
+                      )
+                      print(f"Requested review from @{partner}.")
+                  except RuntimeError as exc:
+                      print(f"WARN: Could not request reviewer @{partner}: {exc}")
+
+          if own_label and any(f.startswith(own_prefixes) for f in changed_files):
+              add_labels([own_label])
+
+          if is_shared_or_cross_track:
+              add_labels(["shared-contract"])
+              approved = any(latest_decisive_state.get(p) == "APPROVED" for p in partner_set)
+              if approved:
+                  remove_label("needs-peer-check")
+                  print(f"PASS: Shared-contract / cross-track PR approved by partner ({latest_decisive_state}).")
+                  sys.exit(0)
+              add_labels(["needs-peer-check"])
+              ensure_partner_review_requested()
+              print("BLOCKED: This PR modifies shared-contract or cross-track paths:")
+              for path in outside_own_track[:20]:
+                  print(f"  - {path}")
+              target_str = f"@{partner}" if partner else "a repository maintainer"
+              print(f"Waiting for an APPROVED GitHub review from {target_str}.")
+              sys.exit(1)
+
+          # Track-local PR (Option A: unblocked merge once technical CI passes + async peer check)
+          partner_state = latest_decisive_state.get(partner, "")
+          if partner_state == "CHANGES_REQUESTED" and state == "open":
+              add_labels(["needs-peer-check"])
+              print(f"BLOCKED: Partner @{partner} requested changes on this PR.")
+              sys.exit(1)
+
+          if partner_state == "APPROVED" or has_post_merge_check:
+              remove_label("needs-peer-check")
+              print(f"PASS: Track-local PR checked by @{partner}; 'needs-peer-check' cleared.")
+              sys.exit(0)
+
+          add_labels(["needs-peer-check"])
+          ensure_partner_review_requested()
+          print(
+              f"PASS (Track-Local Optimistic Merge): Only {own_label} files changed. "
+              f"Tagged 'needs-peer-check' for async cross-check by @{partner}."
+          )
+          sys.exit(0)
+          PY

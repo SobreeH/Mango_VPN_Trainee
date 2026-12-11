@@ -24,6 +24,14 @@ _Avoid_: Connection, login session, lease
 A named set of allowed private network CIDRs (and optional port or protocol rules) assigned to a role or user to control which internal resources they can reach over the VPN.
 _Avoid_: ACL, firewall rule, network permission
 
+**Posture Check**:
+A security condition evaluated against a Device (such as minimum installed VPN Client version) that must pass before VPN Policy traffic is allowed.
+_Avoid_: Agent version check, client agent policy, device health check
+
+**Audit Event**:
+An immutable record of an authentication, MFA, Device, or VPN Policy action performed by a user or administrator, distinct from a VPN Session connection lifecycle.
+_Avoid_: Activity log, system log, session log
+
 **Companion Portal**:
 The company-branded end-user web application for onboarding, checking VPN connection status and assigned VPN IP, downloading the Windows VPN Client, and viewing VPN Session history.
 _Avoid_: Main portal, user dashboard, frontend

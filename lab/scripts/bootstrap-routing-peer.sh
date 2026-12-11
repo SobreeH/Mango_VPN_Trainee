@@ -224,7 +224,7 @@ fi
 
 ip link set "${LAN_IF}" up
 ip addr replace 10.10.20.1/24 dev "${LAN_IF}"
-if ! ip -o addr show dev "${LAN_IF}" | grep -q '10\.10\.10\.1/24'; then
+if ! grep -q '10\.10\.10\.1/24' < <(ip -o addr show dev "${LAN_IF}"); then
   ip addr add 10.10.10.1/24 dev "${LAN_IF}"
 fi
 

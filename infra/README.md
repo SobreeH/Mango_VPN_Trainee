@@ -101,3 +101,21 @@ Seed the baseline groups (`Admin`, `User`, `MANGO-Corp-Network`, `MANGO-Internal
 # Verify groups, network resources, MANGO-Routers router binding, posture check, and VPN Policies
 ./infra/scripts/verify-policies.sh
 ```
+
+---
+
+## 6. Cross-OS Verification on Windows Docker Desktop & Linux (`infra-tools`)
+
+If you are reviewing or testing `infra/` from **Windows** (PowerShell / Command Prompt with Docker Desktop) without native Linux Bash 4, `python3`, or `openssl`, run any `infra/scripts/*.sh` script through the containerized `infra-tools` runner:
+
+```powershell
+# Generate Phase 2 internal PKI certificates
+docker compose -f infra/docker-compose.yml --profile tools run --rm infra-tools ./scripts/generate-lab-pki.sh
+
+# Bootstrap TOTP MFA, mango-companion OIDC client & 8-hour Peer Session Expiration
+docker compose -f infra/docker-compose.yml --profile tools run --rm infra-tools ./scripts/bootstrap-auth.sh
+
+# Seed and verify VPN Policies, MANGO-Routers & Posture Check
+docker compose -f infra/docker-compose.yml --profile tools run --rm infra-tools ./scripts/seed-policies.sh
+docker compose -f infra/docker-compose.yml --profile tools run --rm infra-tools ./scripts/verify-policies.sh
+```

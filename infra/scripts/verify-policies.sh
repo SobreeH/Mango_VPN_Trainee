@@ -85,7 +85,7 @@ elif SCHEME == "https":
 else:
     CONNECT_PORT = int(os.environ.get("NGINX_HTTP_PORT", "8080"))
 
-CONNECT_HOST = parsed_admin.hostname if EXPLICIT_API_URL else "127.0.0.1"
+CONNECT_HOST = parsed_admin.hostname if EXPLICIT_API_URL else os.environ.get("MANGO_PROXY_CONNECT_HOST", "127.0.0.1")
 
 
 def build_ssl_context() -> ssl.SSLContext:
