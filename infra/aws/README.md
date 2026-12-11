@@ -75,6 +75,49 @@ source-only change. CI repeats `fmt -check`, `init -backend=false`, and
 `validate`. Terraform state, provider caches, `.tfvars`, Setup Keys, passwords,
 tokens, and private keys must never be committed.
 
+## AWS Cost-Guard & Post-Demo Teardown Runbook
+
+Use `infra/scripts/teardown-aws.sh` to remove this stack after a capstone or
+demo and prove a **$0** billable footprint. It (1) creates a pre-destroy
+PostgreSQL/NetBird state backup with `backup-data.sh`, (2) runs
+`terraform -chdir=infra/aws destroy`, then (3) audits AWS for leftover EC2
+instances (non-terminated), EBS volumes (non-deleted), Elastic IPs (allocated),
+and NAT gateways (non-deleted) tagged `Project=<project-name>`,
+`ManagedBy=terraform`, and `Environment=<environment>`.
+
+Plan-only preview (CI-safe, no AWS credentials and no `terraform`/`aws`
+binaries required; changes nothing):
+
+```bash
+./infra/scripts/teardown-aws.sh --help
+./infra/scripts/teardown-aws.sh --dry-run
+./infra/scripts/teardown-aws.sh --dry-run --skip-backup
+```
+
+Real teardown. `--confirm-destroy` is required — the script refuses to act
+without `--dry-run` or `--confirm-destroy`. Unless `--skip-backup` is passed it
+verifies a fresh, non-empty `mango-vpn-*.tar.gz` archive before destroying:
+
+```bash
+./infra/scripts/teardown-aws.sh --confirm-destroy
+./infra/scripts/teardown-aws.sh --confirm-destroy --auto-approve
+```
+
+Tune with `--region`, `--project-name` (default `mango-vpn`), `--environment`
+(default `phase3`), `--backup-dir DIR`, `--skip-backup`, and `--auto-approve`.
+The audit prints `COST-GUARD OK: $0 billable leftovers` when clean and exits
+non-zero if any billable leftover remains (or if a query could not be
+confirmed). Keep these values aligned with `terraform.tfvars` so the destroy and
+audit target the same tags.
+
+On Windows, the `infra-tools` container (`docker compose -f
+infra/docker-compose.yml --profile tools run --rm infra-tools ...`) runs
+`teardown-aws.sh --help` / `--dry-run` identically, but it does **not** ship the
+`terraform` or `aws` binaries. Run the real `--confirm-destroy` teardown and the
+cost-guard audit from a shell where Terraform 1.6+ and the AWS CLI are
+installed and authenticated (or via the Docker Terraform image commands above
+plus a host/`aws`-capable shell for the audit).
+
 ## Peer Verification (Linux and Windows)
 
 ```bash
