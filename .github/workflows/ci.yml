@@ -38,6 +38,15 @@ jobs:
             exit 1
           fi
 
+      - name: Verify AGENTS.md stays within 24 KB inline rule budget
+        run: |
+          agents_bytes="$(wc -c < AGENTS.md)"
+          if [[ "$agents_bytes" -ge 24000 ]]; then
+            echo "ERROR: AGENTS.md is ${agents_bytes} bytes (>= 24000 byte Antigravity inline cap). Move detailed procedures into .agents/skills/."
+            exit 1
+          fi
+          echo "OK: AGENTS.md size is ${agents_bytes} bytes (< 24000)."
+
       - name: Check for forbidden tracked secret, key, or Terraform state files
         run: |
           forbidden="$(git ls-files | grep -E '(^|/)\.env(\.[^/]+)?$|\.(key|pem|crt|csr|p12|pfx|tfstate)$|\.tfstate\.|(^|/).*\.tfvars$|(^|/)(privatekey|presharedkey)$' | grep -vE '(^|/)\.env\.(example|sample)$|(^|/)terraform\.tfvars\.example$' || true)"
@@ -141,10 +150,15 @@ jobs:
           done
           shellcheck -S warning .githooks/* infra/scripts/*.sh lab/scripts/*.sh
 
-      - name: Python syntax & CLI check (lab topology sync)
+      - name: Python syntax & CLI check (lab topology sync & autopilot frontier)
         run: |
-          python3 -m py_compile lab/scripts/sync-gns3-topology.py
+          if [[ ! -x .agents/skills/mango-autopilot/scripts/frontier.py ]]; then
+            echo "ERROR: .agents/skills/mango-autopilot/scripts/frontier.py is not executable in git"
+            exit 1
+          fi
+          python3 -m py_compile lab/scripts/sync-gns3-topology.py .agents/skills/mango-autopilot/scripts/frontier.py
           python3 lab/scripts/sync-gns3-topology.py --help >/dev/null
+          python3 .agents/skills/mango-autopilot/scripts/frontier.py --help >/dev/null
 
       - name: PowerShell syntax check (Windows lab scripts)
         shell: pwsh
