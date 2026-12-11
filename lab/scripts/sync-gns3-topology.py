@@ -835,10 +835,37 @@ def write_project(path, document):
     os.replace(temp_path, path)
 
 
+def detect_project_file(project_dir):
+    """Auto-detect the GNS3 project file inside ``project_dir``.
+
+    Prefers ``Mango-VPN-Lab.gns3`` (``DEFAULT_PROJECT_FILE``) when present so the
+    canonical lab project always wins, even alongside backups or export copies.
+    Otherwise the directory must contain exactly one ``*.gns3`` file; zero or
+    multiple candidates raise a descriptive ``ValueError`` instructing the
+    operator to pass ``--project-file`` or set ``GNS3_PROJECT_FILE``.
+    """
+    preferred = project_dir / DEFAULT_PROJECT_FILE
+    if preferred.is_file():
+        return preferred
+    candidates = sorted(project_dir.glob("*.gns3"))
+    if not candidates:
+        raise ValueError(
+            f"no *.gns3 project file found in {project_dir}; "
+            "pass --project-file or set GNS3_PROJECT_FILE"
+        )
+    if len(candidates) > 1:
+        names = ", ".join(path.name for path in candidates)
+        raise ValueError(
+            f"multiple *.gns3 project files found in {project_dir} ({names}); "
+            "pass --project-file or set GNS3_PROJECT_FILE"
+        )
+    return candidates[0]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project-dir", help="GNS3 project directory (overrides GNS3_PROJECT_DIR)")
-    parser.add_argument("--project-file", help="GNS3 project filename (overrides GNS3_PROJECT_FILE)")
+    parser.add_argument("--project-file", help="GNS3 project filename (overrides GNS3_PROJECT_FILE and auto-detection)")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="validate and report changes without writing (default)")
     mode.add_argument("--apply", action="store_true", help="back up and write topology changes")
@@ -851,10 +878,13 @@ def main():
         if not raw_project_dir:
             raise ValueError("set GNS3_PROJECT_DIR or pass --project-dir")
         project_dir = Path(raw_project_dir).expanduser()
-        project_file = args.project_file or os.environ.get("GNS3_PROJECT_FILE", DEFAULT_PROJECT_FILE)
-        project_path = project_dir / project_file
-        if not project_path.is_file():
-            raise ValueError(f"GNS3 project file does not exist: {project_path}")
+        project_file = args.project_file or os.environ.get("GNS3_PROJECT_FILE", "")
+        if project_file:
+            project_path = project_dir / project_file
+            if not project_path.is_file():
+                raise ValueError(f"GNS3 project file does not exist: {project_path}")
+        else:
+            project_path = detect_project_file(project_dir)
         try:
             document = json.loads(project_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
