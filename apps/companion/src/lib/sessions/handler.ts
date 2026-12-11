@@ -92,8 +92,17 @@ export async function handleGetSessions(
   const { page, pageSize, status, deviceId, userId, search } = parsed.data;
 
   // Enforce strict RBAC: non-admin users can only view their own VPN Sessions
+  const isDegradedEmailScope =
+    currentUser.role !== "admin" &&
+    currentUser.degraded === true &&
+    currentUser.id.startsWith("degraded:");
   const scopedUserId =
-    currentUser.role === "admin" ? userId : currentUser.id;
+    currentUser.role === "admin"
+      ? userId
+      : isDegradedEmailScope
+        ? undefined
+        : currentUser.id;
+  const scopedUserEmail = isDegradedEmailScope ? currentUser.email : undefined;
 
   const repository = deps.repository ?? getDefaultRepository();
   const result = await repository.listSessions({
@@ -102,6 +111,7 @@ export async function handleGetSessions(
     status: status as VpnSessionStatus | undefined,
     deviceId,
     userId: scopedUserId,
+    userEmail: scopedUserEmail,
     search: search || undefined,
   });
 
@@ -164,8 +174,17 @@ export async function handleExportSessionsCsv(
   }
 
   const { status, deviceId, userId, search } = parsed.data;
+  const isDegradedEmailScope =
+    currentUser.role !== "admin" &&
+    currentUser.degraded === true &&
+    currentUser.id.startsWith("degraded:");
   const scopedUserId =
-    currentUser.role === "admin" ? userId : currentUser.id;
+    currentUser.role === "admin"
+      ? userId
+      : isDegradedEmailScope
+        ? undefined
+        : currentUser.id;
+  const scopedUserEmail = isDegradedEmailScope ? currentUser.email : undefined;
 
   const repository = deps.repository ?? getDefaultRepository();
   const result = await repository.listSessions({
@@ -174,6 +193,7 @@ export async function handleExportSessionsCsv(
     status: status as VpnSessionStatus | undefined,
     deviceId,
     userId: scopedUserId,
+    userEmail: scopedUserEmail,
     search: search || undefined,
   });
 

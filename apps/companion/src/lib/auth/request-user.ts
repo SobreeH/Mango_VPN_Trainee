@@ -1,9 +1,12 @@
 import crypto from "node:crypto";
+import { createLogger } from "@/lib/logger";
 import {
   createNetBirdClient,
   getNetBirdApiMode,
 } from "@/lib/netbird/client";
 import type { NetBirdClient, NetBirdUser } from "@/lib/netbird/types";
+
+const logger = createLogger("request-user");
 
 export type CompanionRole = "admin" | "user";
 
@@ -14,6 +17,8 @@ export interface AuthenticatedUser {
   role: CompanionRole;
   /** False when OIDC login succeeded but user email is not yet in NetBird GET /api/users */
   provisioned?: boolean;
+  /** True when NetBird GET /api/users was unreachable and least-privilege fallback was used */
+  degraded?: boolean;
 }
 
 export const SESSION_COOKIE_NAME = "mango_session";
@@ -97,6 +102,18 @@ function toUnprovisionedUser(email: string): AuthenticatedUser {
   };
 }
 
+function toDegradedUser(email: string): AuthenticatedUser {
+  const localPart = email.split("@")[0]?.trim();
+  return {
+    id: `degraded:${email.toLowerCase()}`,
+    email,
+    name: localPart || email,
+    role: "user",
+    provisioned: true,
+    degraded: true,
+  };
+}
+
 /**
  * Verifies an HMAC-SHA256 signed session cookie payload (`base64url(json).base64url(sig)`).
  */
@@ -163,19 +180,40 @@ export async function resolveUserFromCookieHeader(
   if (rawSession && sessionSecret) {
     const verified = verifySignedSessionCookie(rawSession, sessionSecret);
     if (verified) {
-      const users = await listUsersCached(client);
-      const matched = users.find(
-        (u) =>
-          !u.is_service_user &&
-          u.email.length > 0 &&
-          u.email.toLowerCase() === verified.email.toLowerCase()
-      );
-      if (matched) {
-        return matched.is_blocked ? null : toAuthenticatedUser(matched);
+      try {
+        const users = await listUsersCached(client);
+        const matched = users.find(
+          (u) =>
+            !u.is_service_user &&
+            u.email.length > 0 &&
+            u.email.toLowerCase() === verified.email.toLowerCase()
+        );
+        if (matched) {
+          return matched.is_blocked ? null : toAuthenticatedUser(matched);
+        }
+        // Valid OIDC session not yet synced/provisioned in NetBird GET /api/users:
+        // default safely to least-privilege "user" role with provisioned: false.
+        return toUnprovisionedUser(verified.email);
+      } catch (error: unknown) {
+        logger.warn(
+          "Failed to resolve user via NetBird /api/users; falling back to degraded session.",
+          { error }
+        );
+        if (cachedUsers && cachedUsers.mode === client.mode) {
+          const staleMatched = cachedUsers.users.find(
+            (u) =>
+              !u.is_service_user &&
+              u.email.length > 0 &&
+              u.email.toLowerCase() === verified.email.toLowerCase()
+          );
+          if (staleMatched) {
+            return staleMatched.is_blocked
+              ? null
+              : { ...toAuthenticatedUser(staleMatched), degraded: true };
+          }
+        }
+        return toDegradedUser(verified.email);
       }
-      // Valid OIDC session not yet synced/provisioned in NetBird GET /api/users:
-      // default safely to least-privilege "user" role with provisioned: false.
-      return toUnprovisionedUser(verified.email);
     }
   }
 
@@ -190,14 +228,21 @@ export async function resolveUserFromCookieHeader(
       return null;
     }
 
-    const users = await listUsersCached(client);
-    const matched = users.find(
-      (u) =>
-        u.email.toLowerCase() === mockSelector.toLowerCase() ||
-        u.id === mockSelector ||
-        normalizeRole(u.role) === mockSelector.toLowerCase()
-    );
-    return matched ? toAuthenticatedUser(matched) : null;
+    try {
+      const users = await listUsersCached(client);
+      const matched = users.find(
+        (u) =>
+          u.email.toLowerCase() === mockSelector.toLowerCase() ||
+          u.id === mockSelector ||
+          normalizeRole(u.role) === mockSelector.toLowerCase()
+      );
+      return matched ? toAuthenticatedUser(matched) : null;
+    } catch (error: unknown) {
+      logger.warn("Failed to resolve mock user from NetBird client.", {
+        error,
+      });
+      return null;
+    }
   }
 
   // 3. In live mode, missing/invalid session cookie is strictly unauthenticated

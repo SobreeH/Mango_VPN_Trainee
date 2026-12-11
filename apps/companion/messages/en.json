@@ -29,7 +29,9 @@
     "darkMode": "Dark mode",
     "lightMode": "Light mode",
     "skipToContent": "Skip to main content",
-    "lastUpdated": "Updated"
+    "lastUpdated": "Updated",
+    "languageSwitcher": "Language switcher",
+    "colorTheme": "Color theme"
   },
   "auth": {
     "companyName": "Mango Consultant Co., Ltd.",
@@ -115,6 +117,12 @@
     "bannerBody": "Your corporate SSO sign-in succeeded, but no NetBird user record or Devices are linked yet. Sign in once from the NetBird Windows VPN Client or contact IT Admin to assign your VPN Policy.",
     "setupCta": "Open Windows Setup Guide"
   },
+  "degraded": {
+    "badge": "Degraded Connectivity",
+    "bannerTitle": "NetBird API Temporarily Unavailable",
+    "bannerBody": "Live Device status and directory data could not be refreshed from NetBird right now. Cached PostgreSQL VPN Session history remains available below.",
+    "retryCta": "Retry connection"
+  },
   "onboarding": {
     "title": "Install & Connect Windows VPN Client",
     "subtitle": "Setup guide for company Windows 10 / 11 workstations",
@@ -140,6 +148,7 @@
     "filterActive": "Active",
     "filterDisconnected": "Disconnected",
     "filterExpired": "Expired",
+    "filterStatusLabel": "Filter VPN Session status",
     "searchPlaceholder": "Search Device, VPN IP, email...",
     "exportCsv": "Export CSV",
     "csvExported": "CSV exported successfully",
