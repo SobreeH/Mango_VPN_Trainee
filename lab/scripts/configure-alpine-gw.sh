@@ -1,52 +1,98 @@
 #!/usr/bin/env bash
-# Configure the Alpine-GW DNS/NAT router for the MANGO Phase 2 GNS3 lab.
+# Configure an Alpine router for the MANGO Phase 2 3-zone WAN 'Mango-VPN-Lab'.
 #
-# Covers (see docs/adr/0004-phase2-gns3-lab-architecture.md):
-#   * ${LAN_IF:-eth1} assigned ${ALPINE_GW_IP:-192.168.50.1}/24
-#   * persistent net.ipv4.ip_forward=1
-#   * idempotent NAT MASQUERADE on ${WAN_IF:-eth0}
-#   * dnsmasq + iptables installed on demand (WAN must be reachable)
-#   * /etc/dnsmasq.d/mango-lab.conf (DHCP reservations + *.mango.local DNS)
-#   * clean dnsmasq (re)start
+# Roles (--role):
+#   wan-core    WAN-Core-GW: 4-NIC WAN/Cloud/Corp/ISP router (default)
+#   remote-nat  Remote-NAT-GW: 2-NIC remote-user NAT gateway
+#
+# See docs/adr/0004-phase2-gns3-lab-architecture.md and lab/README.md.
+#
+# wan-core (default) covers:
+#   * eth0 WAN DHCP toward NAT1
+#   * eth1 CLOUD_GW_IP/24          (default 192.168.50.1)  -> Cloud-Switch / Mango-Server
+#   * eth2 CORP_TRANSIT_GW_IP/24   (default 192.168.60.1)  -> Routing-Peer (corp branch)
+#   * eth3 ISP_TRANSIT_GW_IP/24    (default 198.51.100.1)  -> Remote-NAT-GW
+#   * persistent net.ipv4.ip_forward=1 + NAT MASQUERADE on eth0
+#   * dnsmasq on eth1/eth2/eth3 resolving MANGO_ADMIN_HOST & MANGO_PORTAL_HOST to
+#     NETBIRD_SERVER_IP, with NO route to 10.10.0.0/16 (Routing-Peer owns those)
+#
+# remote-nat covers:
+#   * eth0 REMOTE_NAT_WAN_IP/24    (default 198.51.100.2) via ISP_TRANSIT_GW_IP
+#   * eth1 REMOTE_LAN_GW_IP/24     (default 172.16.10.1)
+#   * persistent net.ipv4.ip_forward=1 + NAT MASQUERADE on eth0
+#   * dnsmasq serving DHCP 172.16.10.100-200 on eth1 and forwarding DNS to
+#     ISP_TRANSIT_GW_IP
 #
 # Usage:
-#   lab/scripts/configure-alpine-gw.sh [--container <docker_container_id_or_name>]
+#   lab/scripts/configure-alpine-gw.sh [--role wan-core|remote-nat] \
+#     [--container <docker_container_id_or_name>]
 #
-# Run it directly inside Alpine-GW, or from the Linux host against a Docker
+# Run it directly inside the Alpine node, or from the Linux host against a Docker
 # container with --container <id|name> (equivalent to 'docker exec -i <id> sh -s').
 #
-# Environment overrides:
-#   ALPINE_GW_IP   LAN gateway address   (default 192.168.50.1)
-#   WAN_IF         WAN/uplink interface  (default eth0)
-#   LAN_IF         LAN interface         (default eth1)
+# Environment overrides (wan-core):
+#   CLOUD_GW_IP         Cloud gateway address         (default 192.168.50.1)
+#   CORP_TRANSIT_GW_IP  Corp transit gateway address  (default 192.168.60.1)
+#   ISP_TRANSIT_GW_IP   ISP transit gateway address   (default 198.51.100.1)
+#   NETBIRD_SERVER_IP   Mango-Server address          (default 192.168.50.10)
+#   MANGO_ADMIN_HOST    Admin Dashboard hostname      (default admin.mango.local)
+#   MANGO_PORTAL_HOST   Companion Portal hostname     (default portal.mango.local)
+#   WAN_IF / CLOUD_IF / CORP_TRANSIT_IF / ISP_TRANSIT_IF  (default eth0/eth1/eth2/eth3)
+#
+# Environment overrides (remote-nat):
+#   REMOTE_NAT_WAN_IP   Remote-NAT WAN address        (default 198.51.100.2)
+#   ISP_TRANSIT_GW_IP   Upstream gateway / DNS server (default 198.51.100.1)
+#   REMOTE_LAN_GW_IP    Remote LAN gateway address    (default 172.16.10.1)
+#   WAN_IF / LAN_IF                                   (default eth0 / eth1)
 #
 # Security: purely local lab networking; never writes secrets.
 set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: configure-alpine-gw.sh [--container <docker_container_id_or_name>]
+Usage: configure-alpine-gw.sh [--role wan-core|remote-nat] [--container <docker_container_id_or_name>]
 
-Configures the Alpine-GW DNS/NAT router for the MANGO Phase 2 GNS3 lab:
-  * assigns ${ALPINE_GW_IP:-192.168.50.1}/24 to ${LAN_IF:-eth1}
-  * enables net.ipv4.ip_forward=1 (runtime + /etc/sysctl.d)
-  * ensures a POSTROUTING MASQUERADE rule on ${WAN_IF:-eth0}
-  * installs dnsmasq + iptables (requires WAN) when missing
-  * writes /etc/dnsmasq.d/mango-lab.conf and cleanly (re)starts dnsmasq
+Configures an Alpine router for the MANGO Phase 2 3-zone WAN Mango-VPN-Lab.
 
-Run directly inside Alpine-GW, or on the Linux host with
+Roles:
+  --role wan-core    (default) WAN-Core-GW:
+                       * eth0 WAN DHCP toward NAT1
+                       * eth1 CLOUD_GW_IP/24 (192.168.50.1) -> Cloud-Switch / Mango-Server
+                       * eth2 CORP_TRANSIT_GW_IP/24 (192.168.60.1) -> Routing-Peer
+                       * eth3 ISP_TRANSIT_GW_IP/24 (198.51.100.1) -> Remote-NAT-GW
+                       * net.ipv4.ip_forward=1 + MASQUERADE on eth0
+                       * dnsmasq on eth1/eth2/eth3 resolving *.mango.local to
+                         NETBIRD_SERVER_IP, with NO route to 10.10.0.0/16
+  --role remote-nat  Remote-NAT-GW:
+                       * eth0 REMOTE_NAT_WAN_IP/24 (198.51.100.2) via ISP_TRANSIT_GW_IP
+                       * eth1 REMOTE_LAN_GW_IP/24 (172.16.10.1)
+                       * net.ipv4.ip_forward=1 + MASQUERADE on eth0
+                       * dnsmasq DHCP 172.16.10.100-200 on eth1, DNS -> ISP_TRANSIT_GW_IP
+
+Run directly inside the Alpine node, or on the Linux host with
 --container <docker_container_id_or_name> to drive a Docker container.
 
-Environment overrides:
-  ALPINE_GW_IP   LAN gateway address   (default 192.168.50.1)
-  WAN_IF         WAN/uplink interface  (default eth0)
-  LAN_IF         LAN interface         (default eth1)
+Environment overrides (wan-core):
+  CLOUD_GW_IP         Cloud gateway address         (default 192.168.50.1)
+  CORP_TRANSIT_GW_IP  Corp transit gateway address  (default 192.168.60.1)
+  ISP_TRANSIT_GW_IP   ISP transit gateway address   (default 198.51.100.1)
+  NETBIRD_SERVER_IP   Mango-Server address          (default 192.168.50.10)
+  MANGO_ADMIN_HOST    Admin Dashboard hostname      (default admin.mango.local)
+  MANGO_PORTAL_HOST   Companion Portal hostname     (default portal.mango.local)
+  WAN_IF / CLOUD_IF / CORP_TRANSIT_IF / ISP_TRANSIT_IF  (default eth0/eth1/eth2/eth3)
+
+Environment overrides (remote-nat):
+  REMOTE_NAT_WAN_IP   Remote-NAT WAN address        (default 198.51.100.2)
+  ISP_TRANSIT_GW_IP   Upstream gateway / DNS server (default 198.51.100.1)
+  REMOTE_LAN_GW_IP    Remote LAN gateway address    (default 172.16.10.1)
+  WAN_IF / LAN_IF                                   (default eth0 / eth1)
 
 Options:
   -h, --help     Show this help and exit.
 EOF
 }
 
+ROLE="wan-core"
 CONTAINER=""
 IN_GUEST=0
 while [[ $# -gt 0 ]]; do
@@ -54,6 +100,14 @@ while [[ $# -gt 0 ]]; do
     -h|--help)
       usage
       exit 0
+      ;;
+    --role)
+      if [[ -z "${2:-}" ]]; then
+        echo "ERROR: --role requires 'wan-core' or 'remote-nat'." >&2
+        exit 1
+      fi
+      ROLE="$2"
+      shift 2
       ;;
     --in-guest)
       IN_GUEST=1
@@ -75,33 +129,54 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ -z "${CONTAINER}" && "${IN_GUEST}" -ne 1 && ! -f /.dockerenv ]]; then
-  echo "ERROR: refusing to modify host network interfaces; pass --container <alpine-gw-container> from the host (or --in-guest inside Alpine-GW)." >&2
+if [[ "${ROLE}" != "wan-core" && "${ROLE}" != "remote-nat" ]]; then
+  echo "ERROR: --role must be 'wan-core' or 'remote-nat' (got '${ROLE}')." >&2
+  usage >&2
   exit 1
 fi
 
-ALPINE_GW_IP="${ALPINE_GW_IP:-192.168.50.1}"
-NETBIRD_SERVER_IP="${NETBIRD_SERVER_IP:-192.168.50.10}"
-ROUTING_PEER_LAN_IP="${ROUTING_PEER_LAN_IP:-192.168.50.20}"
+if [[ -z "${CONTAINER}" && "${IN_GUEST}" -ne 1 && ! -f /.dockerenv ]]; then
+  echo "ERROR: refusing to modify host network interfaces; pass --container <alpine-container> from the host (or --in-guest inside the node)." >&2
+  exit 1
+fi
+
+# Resolve every override (role-relevant ones are consumed by the in-guest script;
+# the rest are harmless defaults). ALPINE_GW_IP is honoured as a legacy alias.
 WAN_IF="${WAN_IF:-eth0}"
+CLOUD_GW_IP="${CLOUD_GW_IP:-${ALPINE_GW_IP:-192.168.50.1}}"
+CORP_TRANSIT_GW_IP="${CORP_TRANSIT_GW_IP:-192.168.60.1}"
+ISP_TRANSIT_GW_IP="${ISP_TRANSIT_GW_IP:-198.51.100.1}"
+NETBIRD_SERVER_IP="${NETBIRD_SERVER_IP:-192.168.50.10}"
+MANGO_ADMIN_HOST="${MANGO_ADMIN_HOST:-admin.mango.local}"
+MANGO_PORTAL_HOST="${MANGO_PORTAL_HOST:-portal.mango.local}"
+CLOUD_IF="${CLOUD_IF:-eth1}"
+CORP_TRANSIT_IF="${CORP_TRANSIT_IF:-eth2}"
+ISP_TRANSIT_IF="${ISP_TRANSIT_IF:-eth3}"
+REMOTE_NAT_WAN_IP="${REMOTE_NAT_WAN_IP:-198.51.100.2}"
+REMOTE_LAN_GW_IP="${REMOTE_LAN_GW_IP:-172.16.10.1}"
 LAN_IF="${LAN_IF:-eth1}"
 
+ENV_KEYS=(
+  ROLE WAN_IF
+  CLOUD_GW_IP CORP_TRANSIT_GW_IP ISP_TRANSIT_GW_IP NETBIRD_SERVER_IP
+  MANGO_ADMIN_HOST MANGO_PORTAL_HOST
+  CLOUD_IF CORP_TRANSIT_IF ISP_TRANSIT_IF
+  REMOTE_NAT_WAN_IP REMOTE_LAN_GW_IP LAN_IF
+)
+
 run_in_target() {
+  local key
   if [[ -n "${CONTAINER}" ]]; then
     command -v docker >/dev/null 2>&1 || { echo "ERROR: docker not found on PATH." >&2; exit 1; }
-    docker exec -i \
-      -e "ALPINE_GW_IP=${ALPINE_GW_IP}" \
-      -e "NETBIRD_SERVER_IP=${NETBIRD_SERVER_IP}" \
-      -e "ROUTING_PEER_LAN_IP=${ROUTING_PEER_LAN_IP}" \
-      -e "WAN_IF=${WAN_IF}" \
-      -e "LAN_IF=${LAN_IF}" \
-      "${CONTAINER}" sh -s
+    local args=()
+    for key in "${ENV_KEYS[@]}"; do
+      args+=(-e "${key}=${!key:-}")
+    done
+    docker exec -i "${args[@]}" "${CONTAINER}" sh -s
   else
-    ALPINE_GW_IP="${ALPINE_GW_IP}" \
-    NETBIRD_SERVER_IP="${NETBIRD_SERVER_IP}" \
-    ROUTING_PEER_LAN_IP="${ROUTING_PEER_LAN_IP}" \
-    WAN_IF="${WAN_IF}" \
-    LAN_IF="${LAN_IF}" \
+    for key in "${ENV_KEYS[@]}"; do
+      export "${key}=${!key}"
+    done
     sh -s
   fi
 }
@@ -109,75 +184,159 @@ run_in_target() {
 run_in_target <<'INNER_SCRIPT'
 set -eu
 
-ALPINE_GW_IP="${ALPINE_GW_IP:-192.168.50.1}"
-SUBNET_PREFIX="${ALPINE_GW_IP%.*}"
-NETBIRD_SERVER_IP="${NETBIRD_SERVER_IP:-${SUBNET_PREFIX}.10}"
-ROUTING_PEER_LAN_IP="${ROUTING_PEER_LAN_IP:-${SUBNET_PREFIX}.20}"
+ROLE="${ROLE:?ROLE is required}"
 WAN_IF="${WAN_IF:-eth0}"
-LAN_IF="${LAN_IF:-eth1}"
 
 if ! command -v ip >/dev/null 2>&1; then
   echo "ERROR: 'ip' (iproute2/busybox) is required but not available." >&2
   exit 1
 fi
 
-echo "==> [Alpine-GW] LAN ${LAN_IF}=${ALPINE_GW_IP}/24  WAN ${WAN_IF}"
-ip link set "${LAN_IF}" up
-ip addr replace "${ALPINE_GW_IP}/24" dev "${LAN_IF}"
+enable_forwarding() {
+  echo "==> Enabling IPv4 forwarding"
+  if ! sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1; then
+    echo 1 > /proc/sys/net/ipv4/ip_forward 2>/dev/null || true
+  fi
+  if [ "$(cat /proc/sys/net/ipv4/ip_forward 2>/dev/null || echo 1)" != "1" ]; then
+    echo "WARN: net.ipv4.ip_forward is not enabled; enable it via the VM/hypervisor or a privileged container." >&2
+  fi
+  mkdir -p /etc/sysctl.d
+  printf 'net.ipv4.ip_forward=1\n' > /etc/sysctl.d/99-mango-gw.conf
+}
 
-echo "==> Enabling IPv4 forwarding"
-if ! sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1; then
-  echo 1 > /proc/sys/net/ipv4/ip_forward 2>/dev/null || true
-fi
-if [ "$(cat /proc/sys/net/ipv4/ip_forward 2>/dev/null || echo 1)" != "1" ]; then
-  echo "WARN: net.ipv4.ip_forward is not enabled; enable it via the VM/hypervisor or a privileged container." >&2
-fi
-mkdir -p /etc/sysctl.d
-printf 'net.ipv4.ip_forward=1\n' > /etc/sysctl.d/99-mango-gw.conf
+ensure_dnsmasq_iptables() {
+  if ! command -v dnsmasq >/dev/null 2>&1 || ! command -v iptables >/dev/null 2>&1; then
+    echo "==> Installing dnsmasq + iptables (WAN must be reachable)"
+    apk add --no-cache dnsmasq iptables
+  fi
+}
 
-if ! command -v dnsmasq >/dev/null 2>&1 || ! command -v iptables >/dev/null 2>&1; then
-  echo "==> Installing dnsmasq + iptables (WAN must be reachable)"
-  apk add --no-cache dnsmasq iptables
-fi
+ensure_masquerade() {
+  echo "==> Ensuring NAT MASQUERADE on ${WAN_IF}"
+  iptables -t nat -C POSTROUTING -o "${WAN_IF}" -j MASQUERADE 2>/dev/null \
+    || iptables -t nat -A POSTROUTING -o "${WAN_IF}" -j MASQUERADE
+}
 
-echo "==> Ensuring NAT MASQUERADE on ${WAN_IF}"
-iptables -t nat -C POSTROUTING -o "${WAN_IF}" -j MASQUERADE 2>/dev/null \
-  || iptables -t nat -A POSTROUTING -o "${WAN_IF}" -j MASQUERADE
+ensure_dnsmasq_confdir() {
+  # Alpine's dnsmasq package ships /etc/dnsmasq.conf without a conf-dir include;
+  # make sure our drop-in directory is loaded.
+  if [ ! -f /etc/dnsmasq.conf ] || ! grep -q '^conf-dir=/etc/dnsmasq.d' /etc/dnsmasq.conf; then
+    printf 'conf-dir=/etc/dnsmasq.d/,*.conf\n' >> /etc/dnsmasq.conf
+  fi
+}
 
-echo "==> Writing /etc/dnsmasq.d/mango-lab.conf"
-mkdir -p /etc/dnsmasq.d
-cat > /etc/dnsmasq.d/mango-lab.conf <<DNSMASQ
-interface=${LAN_IF}
+restart_dnsmasq() {
+  echo "==> (Re)starting dnsmasq"
+  if command -v rc-service >/dev/null 2>&1; then
+    rc-service dnsmasq restart || rc-service dnsmasq start
+  elif command -v systemctl >/dev/null 2>&1; then
+    systemctl restart dnsmasq || systemctl start dnsmasq
+  else
+    pkill -x dnsmasq 2>/dev/null || true
+    dnsmasq
+  fi
+}
+
+request_wan_dhcp() {
+  ip link set "${WAN_IF}" up
+  if ip -o -4 addr show dev "${WAN_IF}" 2>/dev/null | grep -q .; then
+    echo "==> ${WAN_IF} already has an IPv4 address (DHCP)"
+    return 0
+  fi
+  echo "==> Requesting a DHCP lease on ${WAN_IF} (NAT1 uplink)"
+  if command -v udhcpc >/dev/null 2>&1; then
+    udhcpc -i "${WAN_IF}" -q -n -t 5 -T 3 || true
+  elif command -v dhclient >/dev/null 2>&1; then
+    dhclient "${WAN_IF}" || true
+  else
+    echo "WARN: no DHCP client (udhcpc/dhclient) found; ${WAN_IF} needs an address from NAT1." >&2
+  fi
+}
+
+if [ "${ROLE}" = "wan-core" ]; then
+  CLOUD_GW_IP="${CLOUD_GW_IP:-192.168.50.1}"
+  CORP_TRANSIT_GW_IP="${CORP_TRANSIT_GW_IP:-192.168.60.1}"
+  ISP_TRANSIT_GW_IP="${ISP_TRANSIT_GW_IP:-198.51.100.1}"
+  NETBIRD_SERVER_IP="${NETBIRD_SERVER_IP:-192.168.50.10}"
+  MANGO_ADMIN_HOST="${MANGO_ADMIN_HOST:-admin.mango.local}"
+  MANGO_PORTAL_HOST="${MANGO_PORTAL_HOST:-portal.mango.local}"
+  CLOUD_IF="${CLOUD_IF:-eth1}"
+  CORP_TRANSIT_IF="${CORP_TRANSIT_IF:-eth2}"
+  ISP_TRANSIT_IF="${ISP_TRANSIT_IF:-eth3}"
+  CLOUD_PREFIX="${CLOUD_GW_IP%.*}"
+
+  echo "==> [WAN-Core-GW] WAN ${WAN_IF} (DHCP)  cloud ${CLOUD_IF}=${CLOUD_GW_IP}/24  corp ${CORP_TRANSIT_IF}=${CORP_TRANSIT_GW_IP}/24  isp ${ISP_TRANSIT_IF}=${ISP_TRANSIT_GW_IP}/24"
+  request_wan_dhcp
+  ip link set "${CLOUD_IF}" up
+  ip addr replace "${CLOUD_GW_IP}/24" dev "${CLOUD_IF}"
+  ip link set "${CORP_TRANSIT_IF}" up
+  ip addr replace "${CORP_TRANSIT_GW_IP}/24" dev "${CORP_TRANSIT_IF}"
+  ip link set "${ISP_TRANSIT_IF}" up
+  ip addr replace "${ISP_TRANSIT_GW_IP}/24" dev "${ISP_TRANSIT_IF}"
+
+  # Guardrail: 10.10.0.0/16 is reachable only through the Routing-Peer overlay,
+  # so the WAN-Core-GW must never hold a route for it.
+  if ip route show 10.10.0.0/16 2>/dev/null | grep -q .; then
+    echo "==> Removing stray 10.10.0.0/16 route(s) (must route via Routing-Peer only)"
+    while ip route del 10.10.0.0/16 2>/dev/null; do :; done
+  fi
+
+  enable_forwarding
+  ensure_dnsmasq_iptables
+  ensure_masquerade
+
+  echo "==> Writing /etc/dnsmasq.d/mango-lab.conf"
+  mkdir -p /etc/dnsmasq.d
+  cat > /etc/dnsmasq.d/mango-lab.conf <<DNSMASQ
+interface=${CLOUD_IF}
+interface=${CORP_TRANSIT_IF}
+interface=${ISP_TRANSIT_IF}
 bind-interfaces
-dhcp-range=${SUBNET_PREFIX}.100,${SUBNET_PREFIX}.200,255.255.255.0,12h
-dhcp-option=option:router,${ALPINE_GW_IP}
-dhcp-option=option:dns-server,${ALPINE_GW_IP}
-dhcp-host=0c:0a:7b:c2:00:00,netbird-server,${NETBIRD_SERVER_IP},infinite
-dhcp-host=0c:d1:21:88:00:00,routing-peer,${ROUTING_PEER_LAN_IP},infinite
+dhcp-range=${CLOUD_PREFIX}.100,${CLOUD_PREFIX}.200,255.255.255.0,12h
+dhcp-option=option:router,${CLOUD_GW_IP}
+dhcp-option=option:dns-server,${CLOUD_GW_IP}
 address=/mango.local/${NETBIRD_SERVER_IP}
-host-record=admin.mango.local,${NETBIRD_SERVER_IP}
-host-record=portal.mango.local,${NETBIRD_SERVER_IP}
-host-record=netbird-server.lab,${NETBIRD_SERVER_IP}
-host-record=routing-peer.lab,${ROUTING_PEER_LAN_IP}
+host-record=${MANGO_ADMIN_HOST},${NETBIRD_SERVER_IP}
+host-record=${MANGO_PORTAL_HOST},${NETBIRD_SERVER_IP}
 DNSMASQ
 
-# Alpine's dnsmasq package ships /etc/dnsmasq.conf without a conf-dir include;
-# make sure our drop-in directory is loaded.
-if [ ! -f /etc/dnsmasq.conf ] || ! grep -q '^conf-dir=/etc/dnsmasq.d' /etc/dnsmasq.conf; then
-  printf 'conf-dir=/etc/dnsmasq.d/,*.conf\n' >> /etc/dnsmasq.conf
-fi
-
-dnsmasq --test
-
-echo "==> (Re)starting dnsmasq"
-if command -v rc-service >/dev/null 2>&1; then
-  rc-service dnsmasq restart || rc-service dnsmasq start
-elif command -v systemctl >/dev/null 2>&1; then
-  systemctl restart dnsmasq || systemctl start dnsmasq
+  ensure_dnsmasq_confdir
+  dnsmasq --test
+  restart_dnsmasq
+  echo "OK: WAN-Core-GW configured (cloud ${CLOUD_GW_IP}/24, corp transit ${CORP_TRANSIT_GW_IP}/24, isp transit ${ISP_TRANSIT_GW_IP}/24, DNS/NAT up, no 10.10.0.0/16 route)."
 else
-  pkill -x dnsmasq 2>/dev/null || true
-  dnsmasq
-fi
+  REMOTE_NAT_WAN_IP="${REMOTE_NAT_WAN_IP:-198.51.100.2}"
+  ISP_TRANSIT_GW_IP="${ISP_TRANSIT_GW_IP:-198.51.100.1}"
+  REMOTE_LAN_GW_IP="${REMOTE_LAN_GW_IP:-172.16.10.1}"
+  LAN_IF="${LAN_IF:-eth1}"
+  REMOTE_PREFIX="${REMOTE_LAN_GW_IP%.*}"
 
-echo "OK: Alpine-GW configured (LAN ${ALPINE_GW_IP}/24 on ${LAN_IF}, DNS/NAT up)."
+  echo "==> [Remote-NAT-GW] WAN ${WAN_IF}=${REMOTE_NAT_WAN_IP}/24 via ${ISP_TRANSIT_GW_IP}  LAN ${LAN_IF}=${REMOTE_LAN_GW_IP}/24"
+  ip link set "${WAN_IF}" up
+  ip addr replace "${REMOTE_NAT_WAN_IP}/24" dev "${WAN_IF}"
+  ip route replace default via "${ISP_TRANSIT_GW_IP}" dev "${WAN_IF}"
+  ip link set "${LAN_IF}" up
+  ip addr replace "${REMOTE_LAN_GW_IP}/24" dev "${LAN_IF}"
+
+  enable_forwarding
+  ensure_dnsmasq_iptables
+  ensure_masquerade
+
+  echo "==> Writing /etc/dnsmasq.d/mango-lab.conf"
+  mkdir -p /etc/dnsmasq.d
+  cat > /etc/dnsmasq.d/mango-lab.conf <<DNSMASQ
+interface=${LAN_IF}
+bind-interfaces
+dhcp-range=${REMOTE_PREFIX}.100,${REMOTE_PREFIX}.200,255.255.255.0,12h
+dhcp-option=option:router,${REMOTE_LAN_GW_IP}
+dhcp-option=option:dns-server,${REMOTE_LAN_GW_IP}
+no-resolv
+server=${ISP_TRANSIT_GW_IP}
+DNSMASQ
+
+  ensure_dnsmasq_confdir
+  dnsmasq --test
+  restart_dnsmasq
+  echo "OK: Remote-NAT-GW configured (WAN ${REMOTE_NAT_WAN_IP}/24 via ${ISP_TRANSIT_GW_IP}, LAN ${REMOTE_LAN_GW_IP}/24 with DHCP 100-200, DNS forwarder -> ${ISP_TRANSIT_GW_IP})."
+fi
 INNER_SCRIPT
