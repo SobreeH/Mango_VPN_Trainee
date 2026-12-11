@@ -12,6 +12,8 @@ TIMEOUT="${MANGO_SMOKE_TIMEOUT_SECONDS:-15}"
 TMP_DIR=""
 declare -a RESULTS=()
 FAILURES=0
+ALLOW_NO_ROUTER=0
+PROXY_CONNECT_HOST=""
 
 load_env_defaults() {
   local env_file="$1" line key val
@@ -37,9 +39,11 @@ discovery, the unauthenticated NetBird API boundary, and optional authenticated
 VPN Policy, Posture Check, Audit Event, and Routing Peer invariants.
 
 Options:
-  --mode MODE   http, internal-pki, or public-https
-  --dry-run     Show checks without contacting the running stack
-  --help        Show this help
+  --mode MODE        http, internal-pki, or public-https
+  --dry-run          Show checks without contacting the running stack
+  --allow-no-router  Do not fail the Routing Peer check when zero peers are in
+                     the MANGO-Routers group (single-node/dev stacks).
+  --help             Show this help
 
 Environment: ADMIN_PUBLIC_URL, APP_PUBLIC_URL, MANGO_CA_CERT,
 MANGO_PROXY_CONNECT_HOST, NETBIRD_API_TOKEN, and NETBIRD_SEED_API_URL.
@@ -51,6 +55,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --mode) MODE="${2:-}"; [[ -n "${MODE}" ]] || { echo "ERROR: --mode requires a value." >&2; exit 2; }; shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
+    --allow-no-router) ALLOW_NO_ROUTER=1; shift ;;
     --help|-h) usage; exit 0 ;;
     *) echo "ERROR: unknown option: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -84,6 +89,21 @@ if [[ "${MODE}" == "public-https" && -z "${MANGO_CA_CERT:-}" ]]; then
   CA_CERT=""
 fi
 
+# Normalize MANGO_PROXY_CONNECT_HOST: strip any :port suffix before handing a
+# bare host to `curl --connect-to` (the destination port is derived from the URL).
+if [[ -n "${MANGO_PROXY_CONNECT_HOST:-}" ]]; then
+  PROXY_CONNECT_HOST="${MANGO_PROXY_CONNECT_HOST}"
+  if [[ "${PROXY_CONNECT_HOST}" == \[*\]:* ]]; then
+    PROXY_CONNECT_HOST="${PROXY_CONNECT_HOST%:*}"
+  elif [[ "${PROXY_CONNECT_HOST}" =~ ^([^:]+):[0-9]+$ ]]; then
+    PROXY_CONNECT_HOST="${BASH_REMATCH[1]}"
+  fi
+  if [[ -z "${PROXY_CONNECT_HOST}" ]]; then
+    echo "ERROR: MANGO_PROXY_CONNECT_HOST does not contain a usable hostname." >&2
+    exit 2
+  fi
+fi
+
 if [[ "${DRY_RUN}" -eq 1 ]]; then
   echo "MANGO end-to-end smoke dry run"
   echo "Mode: ${MODE:-from environment/defaults}"
@@ -115,9 +135,9 @@ curl_request() {
   local -a args=(--silent --show-error --max-time "${TIMEOUT}" --output "${body_file}" --dump-header "${headers_file}" --write-out '%{http_code}')
   local host_port connect_host status
   [[ "${url}" == https://* && -f "${CA_CERT}" ]] && args+=(--cacert "${CA_CERT}")
-  if [[ -n "${MANGO_PROXY_CONNECT_HOST:-}" ]]; then
+  if [[ -n "${PROXY_CONNECT_HOST}" ]]; then
     host_port="$(url_host_port "${url}")"
-    connect_host="${MANGO_PROXY_CONNECT_HOST}:$(printf '%s' "${host_port}" | cut -d: -f2)"
+    connect_host="${PROXY_CONNECT_HOST}:$(printf '%s' "${host_port}" | cut -d: -f2)"
     args+=(--connect-to "${host_port}:${connect_host}")
   fi
   [[ "${token_mode}" == token ]] && args+=(--header "Authorization: Token ${NETBIRD_API_TOKEN}")
@@ -172,22 +192,50 @@ check_api_boundary() {
 check_authenticated() {
   local body headers
   if [[ -z "${NETBIRD_API_TOKEN:-}" || "${NETBIRD_API_TOKEN}" == "replace-with-netbird-service-pat" ]]; then record "Authenticated NetBird checks" SKIP "NETBIRD_API_TOKEN is not configured"; return; fi
-  if "${SCRIPT_DIR}/verify-policies.sh" >"${TMP_DIR}/verify.log" 2>&1; then record "VPN Policy baseline" PASS "verify-policies.sh passed"; else record "VPN Policy baseline" FAIL "verify-policies.sh failed (details suppressed)"; fi
+  if bash "${SCRIPT_DIR}/verify-policies.sh" >"${TMP_DIR}/verify.log" 2>&1; then
+    record "VPN Policy baseline" PASS "verify-policies.sh passed"
+  else
+    record "VPN Policy baseline" FAIL "verify-policies.sh failed (diagnostics below)"
+    echo "--- verify-policies.sh diagnostics (${TMP_DIR}/verify.log) ---" >&2
+    cat "${TMP_DIR}/verify.log" >&2 || true
+    echo "--- end verify-policies.sh diagnostics ---" >&2
+  fi
   body="${TMP_DIR}/posture"; headers="${TMP_DIR}/posture.headers"
   if curl_request "${ADMIN_URL}/api/posture-checks" "${body}" "${headers}" token 200 && grep -Fq 'nb_version_check' "${body}"; then record "Posture Check API" PASS "nb_version_check returned"; else record "Posture Check API" FAIL "Posture Check response incomplete"; fi
   body="${TMP_DIR}/audit"; headers="${TMP_DIR}/audit.headers"
-  if curl_request "${ADMIN_URL}/api/events/audit" "${body}" "${headers}" token 200; then record "Audit Event API" PASS "authenticated audit endpoint returned HTTP 200"; else record "Audit Event API" FAIL "authenticated audit endpoint was not HTTP 200"; fi
-  body="${TMP_DIR}/peers"; headers="${TMP_DIR}/peers.headers"
-  if curl_request "${ADMIN_URL}/api/peers" "${body}" "${headers}" token 200 && python3 - "${body}" <<'PY'
+  if curl_request "${ADMIN_URL}/api/events/audit" "${body}" "${headers}" token 200 && python3 - "${body}" <<'PY'
 import json, sys
-with open(sys.argv[1], encoding="utf-8") as f: peers = json.load(f)
+try:
+    with open(sys.argv[1], encoding="utf-8") as f: events = json.load(f)
+except (OSError, ValueError):
+    raise SystemExit(1)
+if not isinstance(events, list) or not events: raise SystemExit(1)
+for event in events:
+    if not isinstance(event, dict): raise SystemExit(1)
+    for field in ("id", "activity", "timestamp"):
+        if field not in event or event[field] in (None, ""): raise SystemExit(1)
+raise SystemExit(0)
+PY
+  then record "Audit Event API" PASS "authenticated audit endpoint returned a non-empty list of Audit Events"; else record "Audit Event API" FAIL "authenticated audit endpoint returned no valid Audit Events"; fi
+  body="${TMP_DIR}/peers"; headers="${TMP_DIR}/peers.headers"
+  if curl_request "${ADMIN_URL}/api/peers" "${body}" "${headers}" token 200 && python3 - "${body}" "${ALLOW_NO_ROUTER}" <<'PY'
+import json, sys
+try:
+    with open(sys.argv[1], encoding="utf-8") as f: peers = json.load(f)
+except (OSError, ValueError):
+    raise SystemExit(1)
+allow_no_router = sys.argv[2] == "1"
+router_count = 0
 for peer in peers if isinstance(peers, list) else []:
     groups = peer.get("groups") or []
     is_router = any((g.get("name") if isinstance(g, dict) else "") == "MANGO-Routers" for g in groups)
-    if is_router and str(peer.get("user_id", "")).strip(): raise SystemExit(1)
+    if is_router:
+        router_count += 1
+        if str(peer.get("user_id") or "").strip(): raise SystemExit(1)
+if router_count == 0 and not allow_no_router: raise SystemExit(1)
 raise SystemExit(0)
 PY
-  then record "Routing Peer exclusion" PASS "MANGO-Routers peers are not user Devices"; else record "Routing Peer exclusion" FAIL "router peer classification invariant failed"; fi
+  then record "Routing Peer exclusion" PASS "MANGO-Routers peers are not user Devices"; else record "Routing Peer exclusion" FAIL "no MANGO-Routers Routing Peers found (or a router was misclassified as a user Device)"; fi
 }
 
 check_health

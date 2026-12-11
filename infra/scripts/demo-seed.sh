@@ -7,6 +7,7 @@ INFRA_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 ENV_FILE="${INFRA_DIR}/.env"
 MODE="${MANGO_MODE:-}"
 DRY_RUN=0
+WRITE_ROUTER_SETUP_KEY=""
 
 load_env_defaults() {
   local env_file="$1" line key val
@@ -31,9 +32,13 @@ Idempotently seeds and verifies groups, private CIDRs, the MANGO-Routers
 Network Router, the nb_version_check Posture Check, and baseline VPN Policies.
 
 Options:
-  --mode MODE   http, internal-pki, or public-https
-  --dry-run     Show the plan without contacting NetBird or requiring a token
-  --help        Show this help
+  --mode MODE                      http, internal-pki, or public-https
+  --dry-run                        Show the plan without contacting NetBird or
+                                   requiring a token
+  --write-router-setup-key FILE    Pass through to seed-policies.sh: create a
+                                   MANGO-Routers Setup Key and write it (0600) to
+                                   FILE (value redacted from logs).
+  --help                           Show this help
 
 NETBIRD_API_TOKEN, MANGO_PROXY_CONNECT_HOST, TLS, and other environment
 variables are passed through to seed-policies.sh and verify-policies.sh.
@@ -48,6 +53,11 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     --dry-run) DRY_RUN=1; shift ;;
+    --write-router-setup-key)
+      WRITE_ROUTER_SETUP_KEY="${2:-}"
+      [[ -n "${WRITE_ROUTER_SETUP_KEY}" ]] || { echo "ERROR: --write-router-setup-key requires a target file path." >&2; exit 2; }
+      shift 2
+      ;;
     --help|-h) usage; exit 0 ;;
     *) echo "ERROR: unknown option: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -85,11 +95,14 @@ if [[ "${DRY_RUN}" -eq 1 ]]; then
   echo "Plan: ensure groups Admin, User, MANGO-Corp-Network, MANGO-Internal-Web, and MANGO-Routers."
   echo "Plan: ensure MANGO-Private-Network resources 10.10.0.0/16 and 10.10.20.0/24."
   echo "Plan: ensure nb_version_check Posture Check and baseline VPN Policies."
+  [[ -n "${WRITE_ROUTER_SETUP_KEY}" ]] && echo "Plan: write MANGO-Routers Setup Key to ${WRITE_ROUTER_SETUP_KEY} (value redacted)."
   echo "Plan: run verify-policies.sh after seeding."
   exit 0
 fi
 
 # Keep all fragile NetBird API and TLS behavior in the established scripts.
-"${SCRIPT_DIR}/seed-policies.sh"
-"${SCRIPT_DIR}/verify-policies.sh"
+declare -a SEED_ARGS=()
+[[ -n "${WRITE_ROUTER_SETUP_KEY}" ]] && SEED_ARGS+=(--write-router-setup-key "${WRITE_ROUTER_SETUP_KEY}")
+bash "${SCRIPT_DIR}/seed-policies.sh" "${SEED_ARGS[@]}"
+bash "${SCRIPT_DIR}/verify-policies.sh"
 echo "DONE: MANGO demonstration data seeded and verified."

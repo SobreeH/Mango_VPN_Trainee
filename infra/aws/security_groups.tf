@@ -24,20 +24,6 @@ resource "aws_security_group" "control_plane" {
     protocol    = "udp"
     cidr_blocks = ["0.0.0.0/0"]
   }
-  ingress {
-    description     = "Private Routing Peer control-plane access"
-    from_port       = 443
-    to_port         = 443
-    protocol        = "tcp"
-    security_groups = [aws_security_group.routing_peer.id]
-  }
-  ingress {
-    description     = "Private Routing Peer STUN access"
-    from_port       = 3478
-    to_port         = 3478
-    protocol        = "udp"
-    security_groups = [aws_security_group.routing_peer.id]
-  }
   dynamic "ingress" {
     for_each = length(var.admin_ssh_cidr_blocks) > 0 ? [1] : []
     content {
@@ -57,17 +43,53 @@ resource "aws_security_group" "control_plane" {
   }
 }
 
+# Cross-security-group ingress is modeled as standalone rules so the
+# Control-Plane and Routing-Peer security groups do not form a reference cycle.
+resource "aws_security_group_rule" "control_plane_routing_peer_https" {
+  type                     = "ingress"
+  description              = "Private Routing Peer control-plane access"
+  from_port                = 443
+  to_port                  = 443
+  protocol                 = "tcp"
+  security_group_id        = aws_security_group.control_plane.id
+  source_security_group_id = aws_security_group.routing_peer.id
+}
+
+resource "aws_security_group_rule" "control_plane_routing_peer_stun" {
+  type                     = "ingress"
+  description              = "Private Routing Peer STUN access"
+  from_port                = 3478
+  to_port                  = 3478
+  protocol                 = "udp"
+  security_group_id        = aws_security_group.control_plane.id
+  source_security_group_id = aws_security_group.routing_peer.id
+}
+
 resource "aws_security_group" "routing_peer" {
   name        = "${var.project_name}-${var.environment}-routing-peer"
   description = "Private Routing Peer with no public ingress"
   vpc_id      = aws_vpc.main.id
 
   ingress {
-    description = "Private VPC traffic for routed resources"
+    description = "Return and routed target traffic from the Web/App subnet"
     from_port   = 0
     to_port     = 0
     protocol    = "-1"
-    cidr_blocks = [var.vpc_cidr]
+    cidr_blocks = [var.private_webapp_subnet_cidr]
+  }
+  ingress {
+    description = "Return and routed target traffic from the Corporate subnet"
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = [var.private_corp_subnet_cidr]
+  }
+  ingress {
+    description     = "Control-Plane access for routing and enrollment"
+    from_port       = 0
+    to_port         = 0
+    protocol        = "-1"
+    security_groups = [aws_security_group.control_plane.id]
   }
   egress {
     description = "Outbound enrollment and package traffic"

@@ -17,19 +17,20 @@ data "aws_ami" "ubuntu_2404" {
 }
 
 locals {
-  ec2_profile = var.enable_ssm ? aws_iam_instance_profile.ec2[0].name : null
+  ec2_base_profile     = var.enable_ssm ? aws_iam_instance_profile.ec2_base[0].name : null
+  routing_peer_profile = var.enable_ssm ? aws_iam_instance_profile.routing_peer[0].name : null
 }
 
 resource "aws_instance" "control_plane" {
-  ami                         = data.aws_ami.ubuntu_2404.id
-  instance_type               = var.control_plane_instance_type
-  subnet_id                   = aws_subnet.public.id
-  associate_public_ip_address = true
-  key_name                    = var.ssh_key_name
-  vpc_security_group_ids      = [aws_security_group.control_plane.id]
-  iam_instance_profile        = local.ec2_profile
+  ami                    = data.aws_ami.ubuntu_2404.id
+  instance_type          = var.control_plane_instance_type
+  subnet_id              = aws_subnet.public.id
+  key_name               = var.ssh_key_name
+  vpc_security_group_ids = [aws_security_group.control_plane.id]
+  iam_instance_profile   = local.ec2_base_profile
   user_data = templatefile("${path.module}/templates/control_plane_user_data.sh.tftpl", {
-    data_device = "/dev/xvdf"
+    data_device    = "/dev/xvdf"
+    data_volume_id = aws_ebs_volume.control_plane_data.id
   })
   user_data_replace_on_change = true
 
@@ -57,7 +58,10 @@ resource "aws_ebs_volume" "control_plane_data" {
   size              = var.control_plane_data_volume_gb
   type              = "gp3"
   encrypted         = true
-  tags              = { Name = "${var.project_name}-${var.environment}-control-plane-data" }
+  tags = {
+    Name   = "${var.project_name}-${var.environment}-control-plane-data"
+    Backup = local.data_backup_tag
+  }
 }
 
 resource "aws_volume_attachment" "control_plane_data" {
@@ -73,7 +77,7 @@ resource "aws_instance" "routing_peer" {
   associate_public_ip_address = false
   key_name                    = var.ssh_key_name
   vpc_security_group_ids      = [aws_security_group.routing_peer.id]
-  iam_instance_profile        = local.ec2_profile
+  iam_instance_profile        = local.routing_peer_profile
   source_dest_check           = false
   user_data = templatefile("${path.module}/templates/routing_peer_user_data.sh.tftpl", {
     aws_region               = var.region
@@ -102,7 +106,7 @@ resource "aws_instance" "private_webapp_target" {
   associate_public_ip_address = false
   key_name                    = var.ssh_key_name
   vpc_security_group_ids      = [aws_security_group.private_target.id]
-  iam_instance_profile        = local.ec2_profile
+  iam_instance_profile        = local.ec2_base_profile
   user_data                   = file("${path.module}/templates/private_target_user_data.sh.tftpl")
   user_data_replace_on_change = true
 
@@ -125,7 +129,7 @@ resource "aws_instance" "private_corp_target" {
   associate_public_ip_address = false
   key_name                    = var.ssh_key_name
   vpc_security_group_ids      = [aws_security_group.private_target.id]
-  iam_instance_profile        = local.ec2_profile
+  iam_instance_profile        = local.ec2_base_profile
   user_data                   = file("${path.module}/templates/private_target_user_data.sh.tftpl")
   user_data_replace_on_change = true
 

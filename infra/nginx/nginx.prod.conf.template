@@ -5,6 +5,8 @@ server {
   listen 80;
   server_name ${MANGO_PORTAL_HOST} ${MANGO_ADMIN_HOST};
 
+  add_header X-Content-Type-Options "nosniff" always;
+
   location ^~ /.well-known/acme-challenge/ {
     root /var/www/certbot;
     try_files $uri =404;
@@ -19,6 +21,8 @@ server {
   listen 443 ssl;
   http2 on;
   server_name ${MANGO_PORTAL_HOST};
+
+  add_header X-Content-Type-Options "nosniff" always;
 
   ssl_certificate /etc/letsencrypt/live/${ACME_CERT_NAME}/fullchain.pem;
   ssl_certificate_key /etc/letsencrypt/live/${ACME_CERT_NAME}/privkey.pem;
@@ -44,6 +48,8 @@ server {
   http2 on;
   server_name ${MANGO_ADMIN_HOST};
 
+  add_header X-Content-Type-Options "nosniff" always;
+
   ssl_certificate /etc/letsencrypt/live/${ACME_CERT_NAME}/fullchain.pem;
   ssl_certificate_key /etc/letsencrypt/live/${ACME_CERT_NAME}/privkey.pem;
   ssl_protocols TLSv1.2 TLSv1.3;
@@ -62,6 +68,7 @@ server {
   location /mango-theme/ {
     alias /usr/share/nginx/html/mango-theme/;
     add_header Cache-Control "no-cache";
+    add_header X-Content-Type-Options "nosniff" always;
     try_files $uri =404;
   }
 
@@ -69,6 +76,7 @@ server {
     alias /usr/share/nginx/html/downloads/;
     autoindex off;
     add_header Cache-Control "no-cache";
+    add_header X-Content-Type-Options "nosniff" always;
     try_files $uri =404;
   }
 

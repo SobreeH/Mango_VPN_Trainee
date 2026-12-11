@@ -7,7 +7,12 @@ This stack provisions the Phase 3 AWS foundation described by ADR-0005:
   These CIDRs deliberately match `infra/scripts/seed-policies.sh`.
 * A public Ubuntu 24.04 Control-Plane EC2 named `NetBird-Server`, an EIP,
   encrypted root storage, and a separate encrypted persistent EBS volume at
-  `/var/lib/mango-vpn` for Docker data.
+  `/var/lib/mango-vpn` for Docker data. The user-data resolves the data volume
+  on Nitro instances by its NVMe by-id path (falling back to `/dev/xvdf` and a
+  dynamic `lsblk` scan), so the volume is formatted and mounted on first boot.
+* A Data Lifecycle Manager policy (`enable_ebs_snapshots = true`) that takes a
+  daily snapshot of the Control-Plane data volume and retains
+  `ebs_snapshot_retention_days` copies.
 * A private, headless Ubuntu 24.04 `Routing Peer` named
   `MANGO-Routing-Peer`. It has `source_dest_check = false`, no public IP, and
   no public security-group ingress.
@@ -58,6 +63,33 @@ Routing Peer to use the private VPC path. If `enable_nat_gateway = false`,
 provide an equivalent private egress path before boot enrollment. NAT Gateway
 is enabled by default for reliable first boot, but should be destroyed for
 idle Phase 4 labs to avoid hourly and data-processing charges.
+
+## IAM, scheduled backups, and public-IPv4 cost
+
+IAM is split for least privilege:
+
+* `ec2_base` role and instance profile carry only
+  `AmazonSSMManagedInstanceCore` and are attached to the Control-Plane and the
+  private verification targets, which never read the Setup Key.
+* `routing_peer` role and instance profile additionally carry the single
+  `ssm:GetParameter` permission for the `MANGO-Routers` Setup Key parameter and
+  are attached only to the private Routing Peer.
+
+With `enable_ssm = false` neither instance profile is created.
+
+`enable_ebs_snapshots = true` (default) creates a Data Lifecycle Manager policy
+that snapshots the Control-Plane data volume daily at 03:00 and retains
+`ebs_snapshot_retention_days` (default 7) snapshots. The policy copies the
+source volume tags, so the snapshots carry the `Project`, `ManagedBy`, and
+`Environment` tags plus a dedicated `Backup=<project>-data` tag that the
+cost-guard audit and any snapshot-based backup step can match. Each retained
+snapshot bills for the GB it stores, so set `enable_ebs_snapshots = false` when
+no backups are wanted and keep the retention window small.
+
+The Control-Plane Elastic IP owns the single public IPv4 address for the
+instance. Public IPv4 addresses, including allocated Elastic IPs, bill an hourly
+charge whether or not they are attached to a running instance, so destroy the
+stack (`teardown-aws.sh`) when the demo ends to return to a $0 footprint.
 
 ## Teardown and verification
 
