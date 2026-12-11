@@ -32,9 +32,31 @@ export const netBirdUserSchema = z.object({
 
 export const netBirdUsersResponseSchema = z.array(netBirdUserSchema);
 
+export const netBirdVersionCheckSchema = z.object({
+  min_version: z.string(),
+});
+
+export const netBirdPostureCheckSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string().optional(),
+  checks: z
+    .object({
+      nb_version_check: netBirdVersionCheckSchema.nullable().optional(),
+    })
+    .passthrough()
+    .nullable()
+    .optional(),
+});
+
+export const netBirdPostureChecksResponseSchema = z.array(
+  netBirdPostureCheckSchema
+);
+
 export type NetBirdPeerGroup = z.infer<typeof netBirdPeerGroupSchema>;
 export type NetBirdPeer = z.infer<typeof netBirdPeerSchema>;
 export type NetBirdUser = z.infer<typeof netBirdUserSchema>;
+export type NetBirdPostureCheck = z.infer<typeof netBirdPostureCheckSchema>;
 
 export type NetBirdApiMode = "mock" | "live";
 
@@ -42,4 +64,5 @@ export interface NetBirdClient {
   readonly mode: NetBirdApiMode;
   listPeers(): Promise<NetBirdPeer[]>;
   listUsers(): Promise<NetBirdUser[]>;
+  listPostureChecks(): Promise<NetBirdPostureCheck[]>;
 }

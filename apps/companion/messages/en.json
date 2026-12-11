@@ -88,6 +88,15 @@
     "statusDisconnected": "Disconnected",
     "statusExpired": "MFA Re-auth Required"
   },
+  "posture": {
+    "bannerTitle": "Windows VPN Client Update Required (Posture Check)",
+    "bannerBody": "Please upgrade your NetBird Windows Client to keep uninterrupted access to private company networks.",
+    "minVersionLabel": "Minimum version",
+    "affectedDevicesLabel": "Outdated Devices",
+    "upgradeCta": "Download latest client",
+    "badgeOutdated": "Update Required",
+    "badgeCompliant": "Compliant"
+  },
   "onboarding": {
     "title": "Install & Connect Windows VPN Client",
     "subtitle": "Setup guide for company Windows 10 / 11 workstations",

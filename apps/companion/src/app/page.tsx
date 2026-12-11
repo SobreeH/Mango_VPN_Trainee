@@ -13,6 +13,10 @@ import { LOCALE_COOKIE_NAME, resolveLocale } from "@/lib/i18n";
 import { createNetBirdClient, getNetBirdApiMode } from "@/lib/netbird/client";
 import { filterUserDevicePeers } from "@/lib/netbird/peer-filter";
 import type { NetBirdPeer, NetBirdUser } from "@/lib/netbird/types";
+import {
+  DEFAULT_MIN_WINDOWS_CLIENT_VERSION,
+  resolveMinWindowsClientVersion,
+} from "@/lib/netbird/version";
 
 export const dynamic = "force-dynamic";
 
@@ -49,14 +53,18 @@ export default async function HomePage() {
 
   let devices: NetBirdPeer[] = [];
   let users: NetBirdUser[] = [];
+  let minClientVersion = resolveMinWindowsClientVersion([]);
   let initialSessions: SerializedSession[] = [];
   let initialPagination = { page: 1, pageSize: 10, total: 0, totalPages: 1 };
 
   if (user) {
-    const [allPeers, allUsers] = await Promise.all([
+    const [allPeers, allUsers, postureChecks] = await Promise.all([
       netbirdClient.listPeers(),
       netbirdClient.listUsers(),
+      netbirdClient.listPostureChecks().catch(() => []),
     ]);
+
+    minClientVersion = resolveMinWindowsClientVersion(postureChecks);
 
     const userDevicePeers = filterUserDevicePeers(allPeers);
     devices =
@@ -116,6 +124,7 @@ export default async function HomePage() {
       devices={devices}
       initialSessions={initialSessions}
       initialPagination={initialPagination}
+      minClientVersion={minClientVersion || DEFAULT_MIN_WINDOWS_CLIENT_VERSION}
       windowsDownloadUrl={windowsDownloadUrl}
       adminDashboardUrl={deriveAdminDashboardUrl()}
     />

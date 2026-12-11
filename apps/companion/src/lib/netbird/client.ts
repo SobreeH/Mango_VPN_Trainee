@@ -1,10 +1,16 @@
-import { MOCK_NETBIRD_PEERS, MOCK_NETBIRD_USERS } from "./mock";
+import {
+  MOCK_NETBIRD_PEERS,
+  MOCK_NETBIRD_POSTURE_CHECKS,
+  MOCK_NETBIRD_USERS,
+} from "./mock";
 import {
   netBirdPeersResponseSchema,
+  netBirdPostureChecksResponseSchema,
   netBirdUsersResponseSchema,
   type NetBirdApiMode,
   type NetBirdClient,
   type NetBirdPeer,
+  type NetBirdPostureCheck,
   type NetBirdUser,
 } from "./types";
 
@@ -44,6 +50,20 @@ class MockNetBirdClient implements NetBirdClient {
 
   async listUsers(): Promise<NetBirdUser[]> {
     return MOCK_NETBIRD_USERS.map((user) => ({ ...user }));
+  }
+
+  async listPostureChecks(): Promise<NetBirdPostureCheck[]> {
+    return MOCK_NETBIRD_POSTURE_CHECKS.map((check) => ({
+      ...check,
+      checks: check.checks
+        ? {
+            ...check.checks,
+            nb_version_check: check.checks.nb_version_check
+              ? { ...check.checks.nb_version_check }
+              : check.checks.nb_version_check,
+          }
+        : check.checks,
+    }));
   }
 }
 
@@ -111,6 +131,11 @@ class LiveNetBirdClient implements NetBirdClient {
   async listUsers(): Promise<NetBirdUser[]> {
     const payload = await this.requestJson("/users");
     return netBirdUsersResponseSchema.parse(payload);
+  }
+
+  async listPostureChecks(): Promise<NetBirdPostureCheck[]> {
+    const payload = await this.requestJson("/posture-checks");
+    return netBirdPostureChecksResponseSchema.parse(payload);
   }
 }
 

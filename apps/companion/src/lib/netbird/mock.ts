@@ -1,4 +1,8 @@
-import type { NetBirdPeer, NetBirdUser } from "./types";
+import type {
+  NetBirdPeer,
+  NetBirdPostureCheck,
+  NetBirdUser,
+} from "./types";
 
 /**
  * Deterministic NetBird API fixtures for NETBIRD_API_MODE=mock.
@@ -43,7 +47,7 @@ export const MOCK_NETBIRD_PEERS: readonly NetBirdPeer[] = [
     connected: false,
     last_seen: "2026-12-08T08:40:00Z",
     os: "windows 11",
-    version: "0.35.0",
+    version: "0.32.1",
     user_id: "user-uuid-001",
     login_expired: true,
     groups: [{ id: "grp-1", name: "Engineering" }],
@@ -71,5 +75,19 @@ export const MOCK_NETBIRD_PEERS: readonly NetBirdPeer[] = [
     user_id: "",
     login_expired: false,
     groups: [{ id: "grp-routers", name: "MANGO-Routers" }],
+  },
+];
+
+export const MOCK_NETBIRD_POSTURE_CHECKS: readonly NetBirdPostureCheck[] = [
+  {
+    id: "pc-uuid-001",
+    name: "MANGO Minimum Windows Client Version",
+    description:
+      "Enforces minimum NetBird Windows VPN Client version (0.35.0)",
+    checks: {
+      nb_version_check: {
+        min_version: "0.35.0",
+      },
+    },
   },
 ];

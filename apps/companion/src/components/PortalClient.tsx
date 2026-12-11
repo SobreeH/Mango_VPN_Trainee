@@ -10,6 +10,10 @@ import type {
   NetBirdUser,
 } from "@/lib/netbird/types";
 import {
+  DEFAULT_MIN_WINDOWS_CLIENT_VERSION,
+  isDeviceVersionOutdated,
+} from "@/lib/netbird/version";
+import {
   CheckIcon,
   CloseIcon,
   CopyIcon,
@@ -52,6 +56,7 @@ export interface PortalClientProps {
     total: number;
     totalPages: number;
   };
+  minClientVersion?: string;
   windowsDownloadUrl: string;
   adminDashboardUrl: string;
 }
@@ -107,6 +112,7 @@ export function PortalClient({
   devices,
   initialSessions,
   initialPagination,
+  minClientVersion = DEFAULT_MIN_WINDOWS_CLIENT_VERSION,
   windowsDownloadUrl,
   adminDashboardUrl,
 }: PortalClientProps) {
@@ -170,6 +176,9 @@ export function PortalClient({
     (d) => d.connected && !d.login_expired
   );
   const expiredDevices = devices.filter((d) => d.login_expired);
+  const outdatedDevices = devices.filter((d) =>
+    isDeviceVersionOutdated(d.version, minClientVersion)
+  );
   const primaryDevice = connectedDevices[0] ?? null;
 
   const userEmailById = new Map<string, string>();
@@ -533,18 +542,43 @@ export function PortalClient({
                   ? t.devices.statusConnected
                   : t.devices.statusDisconnected;
               const isCopied = copiedIp === device.ip;
+              const isOutdated = isDeviceVersionOutdated(
+                device.version,
+                minClientVersion
+              );
 
               return (
                 <tr key={device.id}>
                   <td>
                     <div className="device-name-cell">
                       <strong>{device.name}</strong>
-                      <span className="device-meta">
-                        {device.os} · v{device.version}
-                        {isAdmin && userEmailById.get(device.user_id)
-                          ? ` · ${userEmailById.get(device.user_id)}`
-                          : ""}
-                      </span>
+                      <div className="device-version-row">
+                        <span className="device-meta">
+                          {device.os} · v{device.version}
+                          {isAdmin && userEmailById.get(device.user_id)
+                            ? ` · ${userEmailById.get(device.user_id)}`
+                            : ""}
+                        </span>
+                        {isOutdated ? (
+                          <span className="version-badge version-badge-outdated">
+                            {t.posture.badgeOutdated} (v{minClientVersion}+)
+                          </span>
+                        ) : (
+                          <span className="version-badge version-badge-ok">
+                            {t.posture.badgeCompliant}
+                          </span>
+                        )}
+                        {isOutdated && (
+                          <a
+                            href={windowsDownloadUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn-link"
+                          >
+                            {t.posture.upgradeCta}
+                          </a>
+                        )}
+                      </div>
                     </div>
                   </td>
                   <td>
@@ -887,6 +921,42 @@ export function PortalClient({
               </button>
             </div>
           </header>
+
+          {outdatedDevices.length > 0 && (
+            <section
+              className="posture-banner"
+              role="alert"
+              aria-label={t.posture.bannerTitle}
+            >
+              <div className="posture-banner-copy">
+                <div className="posture-banner-title">
+                  {t.posture.bannerTitle}
+                </div>
+                <p className="posture-banner-body">{t.posture.bannerBody}</p>
+                <div className="posture-banner-meta">
+                  <span>
+                    {t.posture.minVersionLabel}:{" "}
+                    <code className="mono-code">v{minClientVersion}</code>
+                  </span>
+                  <span>
+                    · {t.posture.affectedDevicesLabel}:{" "}
+                    {outdatedDevices
+                      .map((d) => `${d.name} (v${d.version})`)
+                      .join(", ")}
+                  </span>
+                </div>
+              </div>
+              <a
+                href={windowsDownloadUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-primary btn-sm"
+              >
+                <DownloadIcon size={14} />
+                <span>{t.posture.upgradeCta}</span>
+              </a>
+            </section>
+          )}
 
           {activeTab === "overview" && (
             <>
