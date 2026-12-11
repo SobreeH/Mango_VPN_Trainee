@@ -127,8 +127,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Bash syntax & ShellCheck (infra, lab, githooks)
+      - name: Bash syntax, executable bit & ShellCheck (infra, lab, githooks)
         run: |
+          for script in .githooks/* infra/scripts/*.sh lab/scripts/*.sh lab/scripts/*.py; do
+            if [[ ! -x "$script" ]]; then
+              echo "ERROR: Script is not executable in git: $script"
+              echo "Fix on Linux or Windows with: git update-index --chmod=+x $script"
+              exit 1
+            fi
+          done
           for script in .githooks/* infra/scripts/*.sh lab/scripts/*.sh; do
             bash -n "$script"
           done
