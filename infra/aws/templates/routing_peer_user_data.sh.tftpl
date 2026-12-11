@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export DEBIAN_FRONTEND=noninteractive
+sysctl -w net.ipv4.ip_forward=1
+cat >/etc/sysctl.d/99-mango-routing-peer.conf <<'SYSCTL'
+net.ipv4.ip_forward=1
+SYSCTL
+sysctl --system
+
+apt-get update -y
+apt-get install -y ca-certificates curl awscli
+curl -fsSL https://pkgs.netbird.io/install.sh | sh
+
+SETUP_KEY_PARAMETER="${setup_key_parameter_name}"
+if [ -n "$${SETUP_KEY_PARAMETER}" ]; then
+  SETUP_KEY="$$(aws ssm get-parameter --name "$${SETUP_KEY_PARAMETER}" --with-decryption --region "${aws_region}" --query Parameter.Value --output text)"
+  if [ -n "$${SETUP_KEY}" ] && [ "$${SETUP_KEY}" != "None" ]; then
+    netbird up --setup-key "$${SETUP_KEY}" --name MANGO-Routing-Peer
+    unset SETUP_KEY
+  fi
+else
+  echo "No Setup Key SSM parameter configured. Enroll this Routing Peer with the MANGO-Routers Setup Key using SSM." > /etc/mango-routing-peer-enrollment
+fi

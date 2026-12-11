@@ -1,0 +1,96 @@
+# MANGO VPN Phase 3 AWS Terraform
+
+This stack provisions the Phase 3 AWS foundation described by ADR-0005:
+
+* One VPC (`10.10.0.0/16`) with a public Control-Plane subnet (`10.10.1.0/24`).
+* Private Web/App (`10.10.20.0/24`) and Corporate (`10.10.10.0/24`) subnets.
+  These CIDRs deliberately match `infra/scripts/seed-policies.sh`.
+* A public Ubuntu 24.04 Control-Plane EC2 named `NetBird-Server`, an EIP,
+  encrypted root storage, and a separate encrypted persistent EBS volume at
+  `/var/lib/mango-vpn` for Docker data.
+* A private, headless Ubuntu 24.04 `Routing Peer` named
+  `MANGO-Routing-Peer`. It has `source_dest_check = false`, no public IP, and
+  no public security-group ingress.
+* Optional private Web/App and Corporate HTTP verification targets. They have
+  no public IP and accept traffic only from the Routing Peer security group.
+
+The Control-Plane security group exposes only HTTP 80, HTTPS 443, and NetBird
+STUN UDP 3478 publicly. SSH is added only when `admin_ssh_cidr_blocks` is
+non-empty. Prefer AWS Systems Manager Session Manager (`enable_ssm = true`)
+instead of opening SSH.
+
+## Prerequisites
+
+* AWS credentials allowed to create VPC, EC2, EBS, EIP, IAM, and security-group
+  resources in the selected region.
+* Docker, for the reproducible Terraform commands below, or Terraform 1.6+.
+* An existing EC2 key pair only if emergency SSH access is required. No private
+  key belongs in this repository.
+* DNS names for the NetBird Admin Dashboard and Companion Portal. This stack
+  does not create DNS records or issue certificates.
+* For automatic Routing Peer enrollment, create an SSM `SecureString`
+  containing the MANGO-Routers Setup Key. Pass only its parameter name as
+  `routing_peer_setup_key_ssm_parameter_name`. The value is fetched at boot and
+  is not hardcoded in Terraform.
+
+## Provision
+
+```bash
+cp infra/aws/terraform.tfvars.example infra/aws/terraform.tfvars
+# Edit terraform.tfvars with the region and optional SSM parameter name.
+
+docker run --rm -v "$PWD:/workspace" -w /workspace hashicorp/terraform:1.10 -chdir=infra/aws init
+docker run --rm -v "$PWD:/workspace" -w /workspace hashicorp/terraform:1.10 -chdir=infra/aws plan
+docker run --rm -v "$PWD:/workspace" -w /workspace hashicorp/terraform:1.10 -chdir=infra/aws apply
+```
+
+Use the `control_plane_public_ip` output for `admin` and `portal` DNS A
+records. Connect to the Control-Plane EC2 with Session Manager and deploy the
+reviewed, unmodified upstream images from `infra/docker-compose.yml` plus
+`infra/docker-compose.tls.yml`. Do not clone, vendor, or modify NetBird server
+or dashboard source code. Configure the TLS overlay for real hostnames and
+complete ACME HTTP-01 validation on port 80.
+
+The private Routing Peer uses the NAT Gateway by default for Ubuntu package
+installation and NetBird control-plane/relay egress. It still has zero public
+WireGuard or HTTP ingress. The Control-Plane private SG reference allows the
+Routing Peer to use the private VPC path. If `enable_nat_gateway = false`,
+provide an equivalent private egress path before boot enrollment. NAT Gateway
+is enabled by default for reliable first boot, but should be destroyed for
+idle Phase 4 labs to avoid hourly and data-processing charges.
+
+## Teardown and verification
+
+```bash
+docker run --rm -v "$PWD:/workspace" -w /workspace hashicorp/terraform:1.10 -chdir=infra/aws destroy
+docker run --rm -v "$PWD:/workspace" -w /workspace hashicorp/terraform:1.10 -chdir=infra/aws fmt -recursive
+docker run --rm -v "$PWD:/workspace" -w /workspace hashicorp/terraform:1.10 -chdir=infra/aws fmt -check -recursive
+docker run --rm -v "$PWD:/workspace" -w /workspace hashicorp/terraform:1.10 -chdir=infra/aws init -backend=false
+docker run --rm -v "$PWD:/workspace" -w /workspace hashicorp/terraform:1.10 -chdir=infra/aws validate
+```
+
+PowerShell uses `${PWD}` instead of `$PWD`. Remove `infra/aws/.terraform/`
+and `infra/aws/.terraform.lock.hcl` after validation when preparing a
+source-only change. CI repeats `fmt -check`, `init -backend=false`, and
+`validate`. Terraform state, provider caches, `.tfvars`, Setup Keys, passwords,
+tokens, and private keys must never be committed.
+
+## Peer Verification (Linux and Windows)
+
+```bash
+terraform -chdir=infra/aws output
+aws ssm start-session --target "$(terraform -chdir=infra/aws output -raw routing_peer_instance_id)"
+```
+
+From the Routing Peer Session Manager shell, verify both private targets:
+
+```bash
+curl --fail "http://$(terraform -chdir=infra/aws output -raw webapp_target_private_ip)"
+curl --fail "http://$(terraform -chdir=infra/aws output -raw corp_target_private_ip)"
+sysctl net.ipv4.ip_forward
+```
+
+On Windows, run equivalent Terraform commands in PowerShell or use the Docker
+commands above. Confirm that the Routing Peer has no public IP, private target
+security groups have no `0.0.0.0/0` ingress, and the Control-Plane EIP responds
+only on the documented public ports after DNS/TLS configuration.

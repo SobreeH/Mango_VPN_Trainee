@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+DATA_DEVICE="${data_device}"
+MOUNT_POINT="/var/lib/mango-vpn"
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y ca-certificates curl
+install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+chmod a+r /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$${VERSION_CODENAME}") stable" > /etc/apt/sources.list.d/docker.list
+apt-get update -y
+apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+systemctl enable --now docker
+
+for attempt in $(seq 1 30); do
+  if [ -b "$${DATA_DEVICE}" ]; then break; fi
+  sleep 2
+done
+if [ ! -b "$${DATA_DEVICE}" ]; then
+  echo "Persistent data device $${DATA_DEVICE} was not available" >&2
+  exit 1
+fi
+
+if ! blkid "$${DATA_DEVICE}" >/dev/null 2>&1; then
+  mkfs.ext4 -F "$${DATA_DEVICE}"
+fi
+mkdir -p "$${MOUNT_POINT}"
+UUID="$$(blkid -s UUID -o value "$${DATA_DEVICE}")"
+grep -q "UUID=$${UUID} $${MOUNT_POINT} ext4" /etc/fstab || echo "UUID=$${UUID} $${MOUNT_POINT} ext4 defaults,nofail 0 2" >> /etc/fstab
+mount "$${MOUNT_POINT}"
+mkdir -p "$${MOUNT_POINT}"/{netbird_data,postgres_data}
+chown -R root:root "$${MOUNT_POINT}"
+echo "Docker is installed and persistent storage is mounted at $${MOUNT_POINT}. Deploy the reviewed infra/docker-compose.yml and TLS overlay here." > /etc/mango-vpn-bootstrap

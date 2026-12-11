@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y python3
+install -d -m 0755 /opt/mango-private-target
+cat >/opt/mango-private-target/index.html <<'HTML'
+MANGO VPN private verification target
+HTML
+cat >/etc/systemd/system/mango-private-target.service <<'UNIT'
+[Unit]
+Description=MANGO VPN private verification HTTP responder
+After=network-online.target
+
+[Service]
+WorkingDirectory=/opt/mango-private-target
+ExecStart=/usr/bin/python3 -m http.server 80 --bind 0.0.0.0
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now mango-private-target.service
