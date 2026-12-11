@@ -20,6 +20,25 @@ import {
 
 export const dynamic = "force-dynamic";
 
+const DEFAULT_WINDOWS_DOWNLOAD_URL = "https://pkgs.netbird.io/windows/x64";
+
+function resolveWindowsDownloadUrl(raw: string | undefined): string {
+  const trimmed = raw?.trim();
+  if (!trimmed) return DEFAULT_WINDOWS_DOWNLOAD_URL;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:") {
+      return parsed.toString();
+    }
+  } catch {
+    // fall through to safe default
+  }
+  console.warn(
+    "[companion] Ignoring invalid or non-HTTPS WINDOWS_CLIENT_DOWNLOAD_URL; using default."
+  );
+  return DEFAULT_WINDOWS_DOWNLOAD_URL;
+}
+
 function deriveAdminDashboardUrl(): string {
   const issuer = process.env.OIDC_ISSUER_URL;
   if (issuer) {
@@ -61,7 +80,14 @@ export default async function HomePage() {
     const [allPeers, allUsers, postureChecks] = await Promise.all([
       netbirdClient.listPeers(),
       netbirdClient.listUsers(),
-      netbirdClient.listPostureChecks().catch(() => []),
+      netbirdClient.listPostureChecks().catch((error: unknown) => {
+        const reason =
+          error instanceof Error ? error.name : "UnknownError";
+        console.warn(
+          `[companion] Failed to load NetBird posture checks (${reason}); falling back to MIN_WINDOWS_CLIENT_VERSION.`
+        );
+        return [];
+      }),
     ]);
 
     minClientVersion = resolveMinWindowsClientVersion(postureChecks);
@@ -109,9 +135,9 @@ export default async function HomePage() {
     };
   }
 
-  const windowsDownloadUrl =
-    process.env.WINDOWS_CLIENT_DOWNLOAD_URL ||
-    "https://pkgs.netbird.io/windows/x64";
+  const windowsDownloadUrl = resolveWindowsDownloadUrl(
+    process.env.WINDOWS_CLIENT_DOWNLOAD_URL
+  );
   const authProviderLabel = process.env.AUTH_PROVIDER_LABEL?.trim() || "";
 
   return (
