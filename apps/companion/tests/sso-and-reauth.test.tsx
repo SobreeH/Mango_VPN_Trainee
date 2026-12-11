@@ -61,6 +61,7 @@ describe("Issue #122 — SSO provider label, login_expired re-auth UX & unprovis
       listPeers: async () => [],
       listUsers: async () => [...MOCK_NETBIRD_USERS],
       listPostureChecks: async () => [],
+      listAuditEvents: async () => [],
     };
 
     const cookie = `${SESSION_COOKIE_NAME}=${signSession(
@@ -96,6 +97,7 @@ describe("Issue #122 — SSO provider label, login_expired re-auth UX & unprovis
         },
       ],
       listPostureChecks: async () => [],
+      listAuditEvents: async () => [],
     };
 
     const cookie = `${SESSION_COOKIE_NAME}=${signSession(

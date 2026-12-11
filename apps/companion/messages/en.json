@@ -9,6 +9,7 @@
     "devicesAll": "All Devices",
     "sessions": "My Sessions",
     "sessionsAll": "All History",
+    "auditEvents": "Audit Events",
     "setup": "Windows Setup",
     "sectionMain": "Workspace",
     "sectionAdmin": "Administration",
@@ -160,5 +161,21 @@
     "prevPage": "Previous",
     "nextPage": "Next",
     "pageOf": "Page"
+  },
+  "audit": {
+    "title": "Audit Events",
+    "subtitle": "Immutable authentication, MFA, Device, and VPN Policy actions (Admin only — distinct from VPN Session history)",
+    "searchPlaceholder": "Search actor, activity, target...",
+    "filterAllActivities": "All activities",
+    "clearFilters": "Clear filters",
+    "retry": "Retry",
+    "loading": "Loading Audit Events...",
+    "loadError": "Unable to load Audit Events. Please try again.",
+    "empty": "No Audit Events match the current filter.",
+    "columnTimestamp": "Timestamp",
+    "columnActor": "Actor",
+    "columnActivity": "Activity",
+    "columnTarget": "Target / Details",
+    "systemActor": "System"
   }
 }
