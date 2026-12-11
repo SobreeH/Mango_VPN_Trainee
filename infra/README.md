@@ -238,6 +238,30 @@ Seed the baseline groups (`Admin`, `User`, `MANGO-Corp-Network`, `MANGO-Internal
 ./infra/scripts/verify-policies.sh
 ```
 
+For a repeatable evaluator/demo setup, `demo-seed.sh` orchestrates the seed
+and verification steps without duplicating NetBird API calls. It supports
+HTTP, Phase 2 internal-PKI HTTPS, and Phase 3 public HTTPS through the existing
+environment variables (including `MANGO_PROXY_CONNECT_HOST`):
+
+```bash
+./infra/scripts/demo-seed.sh --mode http
+./infra/scripts/demo-seed.sh --mode internal-pki
+./infra/scripts/demo-seed.sh --dry-run
+```
+
+Run the non-destructive end-to-end smoke checks against a running stack. The
+output is a Markdown table suitable for a PR Peer Verification or capstone
+evidence comment. Authenticated policy, Posture Check, Audit Event, and
+Routing Peer checks run only when `NETBIRD_API_TOKEN` is present; the token is
+never printed.
+
+```bash
+./infra/scripts/smoke-e2e.sh --mode http
+./infra/scripts/smoke-e2e.sh --mode internal-pki
+./infra/scripts/smoke-e2e.sh --mode public-https
+./infra/scripts/smoke-e2e.sh --dry-run
+```
+
 ---
 
 ## 7. Cross-OS Verification on Windows Docker Desktop & Linux (`infra-tools`)
@@ -254,4 +278,16 @@ docker compose -f infra/docker-compose.yml --profile tools run --rm infra-tools 
 # Seed and verify VPN Policies, MANGO-Routers & Posture Check
 docker compose -f infra/docker-compose.yml --profile tools run --rm infra-tools ./scripts/seed-policies.sh
 docker compose -f infra/docker-compose.yml --profile tools run --rm infra-tools ./scripts/verify-policies.sh
+
+# Seed and verify the complete demo baseline
+docker compose -f infra/docker-compose.yml --profile tools run --rm infra-tools ./scripts/demo-seed.sh --mode http
+
+# Run the end-to-end smoke table
+docker compose -f infra/docker-compose.yml --profile tools run --rm infra-tools ./scripts/smoke-e2e.sh --mode http
 ```
+
+The same `docker compose -f infra/docker-compose.yml --profile tools run
+--rm infra-tools ...` commands work from a Linux host. For Phase 2, provide
+`MANGO_CA_CERT` and the HTTPS `ADMIN_PUBLIC_URL`/`APP_PUBLIC_URL`; for Phase 3,
+use the public HTTPS URLs and the system/public CA. Keep `NETBIRD_API_TOKEN`
+in the untracked `infra/.env` only.
