@@ -1,0 +1,32 @@
+# Copy to terraform.tfvars locally. This file intentionally contains no secrets.
+# terraform.tfvars is ignored by git.
+region       = "us-east-1"
+project_name = "mango-vpn"
+environment  = "phase3"
+
+# Keep these values aligned with infra/scripts/seed-policies.sh.
+vpc_cidr                   = "10.10.0.0/16"
+public_subnet_cidr         = "10.10.1.0/24"
+private_webapp_subnet_cidr = "10.10.20.0/24"
+private_corp_subnet_cidr   = "10.10.10.0/24"
+
+control_plane_instance_type  = "t3.small"
+routing_peer_instance_type   = "t3.micro"
+target_instance_type         = "t3.micro"
+control_plane_data_volume_gb = 30
+
+# Leave empty to avoid public SSH. Use Session Manager instead.
+admin_ssh_cidr_blocks = []
+# ssh_key_name = "existing-ec2-key-pair"
+enable_ssm = true
+
+# NAT is required for private package installation and automatic NetBird
+# enrollment. Set false only when another private egress path is provided.
+# NAT Gateway incurs hourly and data-processing charges.
+enable_nat_gateway     = true
+enable_private_targets = true
+
+# Create this SecureString separately, then provide only its name here.
+# The Setup Key value is fetched by the Routing Peer at boot and is never
+# placed in this file or in Terraform configuration.
+# routing_peer_setup_key_ssm_parameter_name = "/mango-vpn/phase3/routing-peer-setup-key"
