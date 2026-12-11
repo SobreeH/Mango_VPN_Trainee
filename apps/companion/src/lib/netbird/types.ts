@@ -39,7 +39,7 @@ export const netBirdVersionCheckSchema = z.object({
 export const netBirdPostureCheckSchema = z.object({
   id: z.string(),
   name: z.string(),
-  description: z.string().optional(),
+  description: z.string().nullish(),
   checks: z
     .object({
       nb_version_check: netBirdVersionCheckSchema.nullable().optional(),

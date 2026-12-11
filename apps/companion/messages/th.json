@@ -38,6 +38,8 @@
     "welcomeTitle": "เข้าสู่ระบบ",
     "welcomeBody": "ยืนยันตัวตนด้วยบัญชีบริษัทและรหัส TOTP 6 หลักผ่าน MANGO SSO",
     "signInButton": "เข้าสู่ระบบด้วย OIDC + TOTP MFA",
+    "signInWithProvider": "เข้าสู่ระบบด้วย",
+    "ssoProviderBadge": "ผู้ให้บริการ SSO",
     "itHelpNote": "บัญชีสร้างโดยผู้ดูแลระบบ หากเข้าไม่ได้ติดต่อฝ่ายไอที",
     "mockHint": "โหมดจำลอง (NETBIRD_API_MODE=mock) — เลือกบัญชีด้านล่างเพื่อทดสอบได้ทันที",
     "specTunnel": "WireGuard® Encrypted Tunnel",
@@ -96,6 +98,21 @@
     "upgradeCta": "ดาวน์โหลดเวอร์ชันล่าสุด",
     "badgeOutdated": "ต้องอัปเดต",
     "badgeCompliant": "เวอร์ชันผ่านเกณฑ์"
+  },
+  "reauth": {
+    "badge": "ต้องยืนยันตัวตนใหม่ (ครบ 8 ชม.)",
+    "bannerTitle": "Session หมดอายุ — กรุณายืนยันตัวตนใหม่ใน Windows VPN Client",
+    "bannerBody": "เพื่อความปลอดภัย ระบบกำหนดอายุการเชื่อมต่อ VPN ไว้ 8 ชั่วโมง กรุณาทำตามขั้นตอนด้านล่างเพื่อเชื่อมต่อใหม่:",
+    "affectedLabel": "Device ที่ต้องยืนยันใหม่",
+    "step1": "เปิดแอป NetBird บนเครื่อง Windows (ไอคอนมุมขวาล่าง System Tray)",
+    "step2": "กดปุ่ม Connect / Sign in แล้วล็อกอินด้วยบัญชีบริษัทพร้อมรหัส MFA",
+    "step3": "กลับมากดปุ่มรีเฟรชด้านบนเพื่อยืนยันสถานะเชื่อมต่อแล้ว"
+  },
+  "unprovisioned": {
+    "badge": "รอยืนยันสิทธิ์บัญชี",
+    "bannerTitle": "เข้าสู่ระบบ SSO สำเร็จแล้ว — บัญชีของคุณยังไม่เชื่อมต่อกับ NetBird",
+    "bannerBody": "ระบบยังไม่พบประวัติ Device หรือบัญชีของคุณใน NetBird กรุณาติดตั้งและล็อกอินผ่านแอป NetBird Windows Client ครั้งแรก หรือติดต่อฝ่ายไอทีเพื่อเปิดสิทธิ์การใช้งาน VPN Policy",
+    "setupCta": "ดูคู่มือติดตั้งโปรแกรม"
   },
   "onboarding": {
     "title": "ติดตั้งและเชื่อมต่อ Windows VPN Client",
