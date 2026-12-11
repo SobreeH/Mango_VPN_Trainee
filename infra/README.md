@@ -57,6 +57,39 @@ Stop application writers before a restore. Afterward verify with:
 `docker compose -f infra/docker-compose.yml ps` and
 `docker compose -f infra/docker-compose.yml logs --tail=50 netbird-server postgres`.
 
+### AWS Cost-Guard & Post-Demo Teardown Runbook
+
+After a capstone or demo, remove the Phase 3 AWS stack and confirm a **$0**
+billable footprint with `teardown-aws.sh`. It backs up state first, runs
+`terraform -chdir=infra/aws destroy`, then audits EC2 instances, EBS volumes,
+Elastic IPs, and NAT gateways tagged `Project` / `ManagedBy=terraform` /
+`Environment`.
+
+Preview safely — `--dry-run` needs **no AWS credentials** and no
+`terraform`/`aws` binaries and never changes cloud state:
+
+```bash
+./infra/scripts/teardown-aws.sh --help
+./infra/scripts/teardown-aws.sh --dry-run
+./infra/scripts/teardown-aws.sh --dry-run --skip-backup
+```
+
+Destroy for real. `--confirm-destroy` is mandatory (the script refuses to act
+without `--dry-run` or `--confirm-destroy`), and unless `--skip-backup` is
+passed a fresh, non-empty `mango-vpn-*.tar.gz` archive is verified in
+`MANGO_BACKUP_DIR` (default `infra/backups/`) before anything is destroyed:
+
+```bash
+./infra/scripts/teardown-aws.sh --confirm-destroy
+./infra/scripts/teardown-aws.sh --confirm-destroy --auto-approve
+```
+
+Options: `--region`, `--project-name` (default `mango-vpn`), `--environment`
+(default `phase3`), `--backup-dir DIR`, `--skip-backup`, and `--auto-approve`
+(passed to `terraform destroy`). The post-destroy audit exits non-zero if any
+billable leftovers remain and prints `COST-GUARD OK: $0 billable leftovers`
+when clean. Never run this against a live Phase 3 deployment you still need.
+
 ---
 
 ## Dex + TOTP -> Microsoft Entra ID SSO Cutover & Rollback Runbook
