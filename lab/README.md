@@ -93,7 +93,7 @@ Run from the repository root unless a step specifies otherwise. Never commit run
    lab/scripts/sync-gns3-topology.py --apply
    ```
 
-   The topology synchronizer backs up the `.gns3` file to `lab/.local/backups/` before writing. Close the project in GNS3 first; `--force-while-open` is an explicit override and risks GNS3 overwriting the file.
+   The topology synchronizer backs up the `.gns3` file to `lab/.local/backups/` before writing. Close the project in GNS3 first; `--force-while-open` is an explicit override and risks GNS3 overwriting the file. When neither `--project-file` nor `GNS3_PROJECT_FILE` is set, the synchronizer auto-detects the project file inside `GNS3_PROJECT_DIR`, preferring `Mango-VPN-Lab.gns3` and otherwise requiring exactly one `*.gns3` file.
 
 2. Start the GNS3 project, locate the GNS3 Docker container IDs (`docker ps`), and configure **`WAN-Core-GW`** while keeping WAN online for OS/package setup and bundle staging:
 

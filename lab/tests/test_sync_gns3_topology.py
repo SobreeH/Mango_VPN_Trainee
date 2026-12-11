@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Unit tests for the Phase 2 5-zone WAN MANGO GNS3 topology synchronizer."""
 
+import contextlib
 import copy
 import importlib.util
+import io
 import json
 import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -433,8 +436,135 @@ class ConfigurationTests(SynchronizerTestCase):
         )
 
 
+class ProjectFileDetectionTests(SynchronizerTestCase):
+    @staticmethod
+    def _write_project(project_dir, filename):
+        document = {
+            "name": "Mango-VPN-Lab",
+            "project_id": "342a9c09-62dc-4586-ad63-582db9d2f226",
+            "type": "topology",
+            "version": "3.1.0a7",
+            "topology": {"computes": [], "drawings": [], "links": [], "nodes": []},
+        }
+        path = project_dir / filename
+        path.write_text(json.dumps(document), encoding="utf-8")
+        return path
+
+    def test_autodetects_single_gns3_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp)
+            expected = self._write_project(project_dir, "Mango-VPN-Lab-5Zone.gns3")
+
+            self.assertEqual(SYNC.detect_project_file(project_dir), expected)
+
+    def test_prefers_canonical_project_file_among_multiple(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp)
+            self._write_project(project_dir, "Mango-VPN-Lab-5Zone.gns3")
+            expected = self._write_project(project_dir, "Mango-VPN-Lab.gns3")
+
+            self.assertEqual(SYNC.detect_project_file(project_dir), expected)
+
+    def test_fails_when_multiple_gns3_files_without_canonical(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp)
+            self._write_project(project_dir, "alpha.gns3")
+            self._write_project(project_dir, "beta.gns3")
+
+            with self.assertRaises(ValueError) as context:
+                SYNC.detect_project_file(project_dir)
+
+            message = str(context.exception)
+            self.assertIn("multiple *.gns3 project files found", message)
+            self.assertIn("alpha.gns3", message)
+            self.assertIn("beta.gns3", message)
+
+    def test_fails_when_no_gns3_file_present(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(ValueError) as context:
+                SYNC.detect_project_file(Path(tmp))
+
+            self.assertIn("no *.gns3 project file found", str(context.exception))
+
+
+class MainAutoDetectionTests(SynchronizerTestCase):
+    def _bootstrap_project(self, project_dir, filename):
+        document = empty_document()
+        SYNC.synchronize(document)
+        path = project_dir / filename
+        path.write_text(json.dumps(document), encoding="utf-8")
+        return path
+
+    def _run_main(self, argv):
+        saved_argv = sys.argv
+        saved_load_env = SYNC.load_env_file
+        sys.argv = argv
+        SYNC.load_env_file = lambda _path=None: None
+        stdout, stderr = io.StringIO(), io.StringIO()
+        try:
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                code = SYNC.main()
+        finally:
+            sys.argv = saved_argv
+            SYNC.load_env_file = saved_load_env
+        return stdout.getvalue(), stderr.getvalue(), code
+
+    def test_main_autodetects_file_from_project_dir_flag(self):
+        os.environ["GNS3_SERVER_URL"] = "http://127.0.0.1:1"
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp)
+            expected = self._bootstrap_project(project_dir, "Mango-VPN-Lab-5Zone.gns3")
+
+            stdout, stderr, code = self._run_main(
+                ["sync-gns3-topology.py", "--project-dir", str(project_dir)]
+            )
+
+            self.assertEqual(code, 0, stderr)
+            self.assertIn(f"No changes needed: {expected}", stdout)
+
+    def test_main_autodetects_file_from_env_project_dir(self):
+        os.environ["GNS3_SERVER_URL"] = "http://127.0.0.1:1"
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp)
+            expected = self._bootstrap_project(project_dir, "Mango-VPN-Lab-5Zone.gns3")
+            os.environ["GNS3_PROJECT_DIR"] = str(project_dir)
+
+            stdout, stderr, code = self._run_main(["sync-gns3-topology.py"])
+
+            self.assertEqual(code, 0, stderr)
+            self.assertIn(f"No changes needed: {expected}", stdout)
+
+    def test_main_fails_clearly_on_ambiguous_project_files(self):
+        os.environ["GNS3_SERVER_URL"] = "http://127.0.0.1:1"
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp)
+            self._bootstrap_project(project_dir, "alpha.gns3")
+            self._bootstrap_project(project_dir, "beta.gns3")
+
+            stdout, stderr, code = self._run_main(
+                ["sync-gns3-topology.py", "--project-dir", str(project_dir)]
+            )
+
+            self.assertEqual(code, 1)
+            self.assertIn("multiple *.gns3 project files found", stderr)
+
+    def test_main_explicit_project_file_bypasses_detection(self):
+        os.environ["GNS3_SERVER_URL"] = "http://127.0.0.1:1"
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp)
+            self._bootstrap_project(project_dir, "Mango-VPN-Lab-5Zone.gns3")
+            self._bootstrap_project(project_dir, "alpha.gns3")
+
+            stdout, stderr, code = self._run_main(
+                ["sync-gns3-topology.py", "--project-dir", str(project_dir), "--project-file", "alpha.gns3"]
+            )
+
+            self.assertEqual(code, 0, stderr)
+            self.assertIn(f"No changes needed: {project_dir / 'alpha.gns3'}", stdout)
+
+
 class LiveProjectTests(SynchronizerTestCase):
-    LIVE_PROJECT = Path("/home/sobree/GNS3/projects/342a9c09-62dc-4586-ad63-582db9d2f226/Mango-VPN-Lab.gns3")
+    LIVE_PROJECT = Path("/home/sobree/GNS3/projects/f5f7d57b-293e-4621-83c0-558f6f385688/Mango-VPN-Lab-5Zone.gns3")
 
     @unittest.skipUnless(LIVE_PROJECT.is_file(), "live MCP-created GNS3 project is not present")
     def test_live_project_reports_no_changes(self):
