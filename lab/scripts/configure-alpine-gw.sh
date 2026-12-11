@@ -1,24 +1,30 @@
 #!/usr/bin/env bash
-# Configure an Alpine router for the MANGO Phase 2 3-zone WAN 'Mango-VPN-Lab'.
+# Configure an Alpine router for the MANGO Phase 2 5-zone 'Mango-VPN-Lab'.
+#
+# Zones: Cloud, Remote WFH, Mango HQ, Customer Branch A, Customer Branch B.
 #
 # Roles (--role):
-#   wan-core    WAN-Core-GW: 4-NIC WAN/Cloud/Corp/ISP router (default)
+#   wan-core    WAN-Core-GW: 6-NIC WAN/Cloud/HQ/ISP/CustA/CustB router (default)
 #   remote-nat  Remote-NAT-GW: 2-NIC remote-user NAT gateway
 #
 # See docs/adr/0004-phase2-gns3-lab-architecture.md and lab/README.md.
 #
 # wan-core (default) covers:
 #   * eth0 WAN DHCP toward NAT1
-#   * eth1 CLOUD_GW_IP/24          (default 192.168.50.1)  -> Cloud-Switch / Mango-Server
-#   * eth2 CORP_TRANSIT_GW_IP/24   (default 192.168.60.1)  -> Routing-Peer (corp branch)
-#   * eth3 ISP_TRANSIT_GW_IP/24    (default 198.51.100.1)  -> Remote-NAT-GW
+#   * eth1 CLOUD_GW_IP/24           (default 192.168.50.1) -> Cloud-Switch / Mango-Server
+#   * eth2 HQ_TRANSIT_GW_IP/24      (default 192.168.60.1) -> HQ-Routing-Peer (Mango HQ)
+#   * eth3 ISP_TRANSIT_GW_IP/24     (default 198.51.100.1) -> Remote-NAT-GW (Remote WFH)
+#   * eth4 CUSTA_TRANSIT_GW_IP/24   (default 192.168.61.1) -> CustA-Routing-Peer
+#   * eth5 CUSTB_TRANSIT_GW_IP/24   (default 192.168.62.1) -> CustB-Routing-Peer
 #   * persistent net.ipv4.ip_forward=1 + NAT MASQUERADE on eth0
-#   * dnsmasq on eth1/eth2/eth3 resolving MANGO_ADMIN_HOST & MANGO_PORTAL_HOST to
-#     NETBIRD_SERVER_IP, with NO route to 10.10.0.0/16 (Routing-Peer owns those)
+#   * dnsmasq on eth1..eth5 resolving MANGO_ADMIN_HOST & MANGO_PORTAL_HOST to
+#     NETBIRD_SERVER_IP, with NO route to 10.10.0.0/16 (Routing Peers own those)
 #
 # remote-nat covers:
-#   * eth0 REMOTE_NAT_WAN_IP/24    (default 198.51.100.2) via ISP_TRANSIT_GW_IP
-#   * eth1 REMOTE_LAN_GW_IP/24     (default 172.16.10.1)
+#   * eth0 REMOTE_NAT_WAN_IP/24     (default 198.51.100.2) via ISP_TRANSIT_GW_IP
+#   * eth1 REMOTE_LAN_GW_IP/24      (default 172.16.10.1)
+#   * writes 'nameserver ISP_TRANSIT_GW_IP' to /etc/resolv.conf BEFORE any
+#     'apk add' so a freshly started Alpine container can resolve DNS
 #   * persistent net.ipv4.ip_forward=1 + NAT MASQUERADE on eth0
 #   * dnsmasq serving DHCP 172.16.10.100-200 on eth1 and forwarding DNS to
 #     ISP_TRANSIT_GW_IP
@@ -32,12 +38,17 @@
 #
 # Environment overrides (wan-core):
 #   CLOUD_GW_IP         Cloud gateway address         (default 192.168.50.1)
-#   CORP_TRANSIT_GW_IP  Corp transit gateway address  (default 192.168.60.1)
+#   HQ_TRANSIT_GW_IP    HQ transit gateway address    (default 192.168.60.1)
 #   ISP_TRANSIT_GW_IP   ISP transit gateway address   (default 198.51.100.1)
+#   CUSTA_TRANSIT_GW_IP CustA transit gateway address (default 192.168.61.1)
+#   CUSTB_TRANSIT_GW_IP CustB transit gateway address (default 192.168.62.1)
 #   NETBIRD_SERVER_IP   Mango-Server address          (default 192.168.50.10)
 #   MANGO_ADMIN_HOST    Admin Dashboard hostname      (default admin.mango.local)
 #   MANGO_PORTAL_HOST   Companion Portal hostname     (default portal.mango.local)
-#   WAN_IF / CLOUD_IF / CORP_TRANSIT_IF / ISP_TRANSIT_IF  (default eth0/eth1/eth2/eth3)
+#   WAN_IF / CLOUD_IF / HQ_TRANSIT_IF / ISP_TRANSIT_IF / CUSTA_TRANSIT_IF / CUSTB_TRANSIT_IF
+#                                                     (default eth0/eth1/eth2/eth3/eth4/eth5)
+#   CORP_TRANSIT_GW_IP  Legacy alias for HQ_TRANSIT_GW_IP
+#   CORP_TRANSIT_IF     Legacy alias for HQ_TRANSIT_IF
 #
 # Environment overrides (remote-nat):
 #   REMOTE_NAT_WAN_IP   Remote-NAT WAN address        (default 198.51.100.2)
@@ -52,20 +63,26 @@ usage() {
   cat <<'EOF'
 Usage: configure-alpine-gw.sh [--role wan-core|remote-nat] [--container <docker_container_id_or_name>]
 
-Configures an Alpine router for the MANGO Phase 2 3-zone WAN Mango-VPN-Lab.
+Configures an Alpine router for the MANGO Phase 2 5-zone Mango-VPN-Lab.
+
+Zones: Cloud, Remote WFH, Mango HQ, Customer Branch A, Customer Branch B.
 
 Roles:
-  --role wan-core    (default) WAN-Core-GW:
+  --role wan-core    (default) WAN-Core-GW (6 NIC):
                        * eth0 WAN DHCP toward NAT1
                        * eth1 CLOUD_GW_IP/24 (192.168.50.1) -> Cloud-Switch / Mango-Server
-                       * eth2 CORP_TRANSIT_GW_IP/24 (192.168.60.1) -> Routing-Peer
+                       * eth2 HQ_TRANSIT_GW_IP/24 (192.168.60.1) -> HQ-Routing-Peer
                        * eth3 ISP_TRANSIT_GW_IP/24 (198.51.100.1) -> Remote-NAT-GW
+                       * eth4 CUSTA_TRANSIT_GW_IP/24 (192.168.61.1) -> CustA-Routing-Peer
+                       * eth5 CUSTB_TRANSIT_GW_IP/24 (192.168.62.1) -> CustB-Routing-Peer
                        * net.ipv4.ip_forward=1 + MASQUERADE on eth0
-                       * dnsmasq on eth1/eth2/eth3 resolving *.mango.local to
+                       * dnsmasq on eth1..eth5 resolving *.mango.local to
                          NETBIRD_SERVER_IP, with NO route to 10.10.0.0/16
-  --role remote-nat  Remote-NAT-GW:
+  --role remote-nat  Remote-NAT-GW (2 NIC):
                        * eth0 REMOTE_NAT_WAN_IP/24 (198.51.100.2) via ISP_TRANSIT_GW_IP
                        * eth1 REMOTE_LAN_GW_IP/24 (172.16.10.1)
+                       * writes 'nameserver ISP_TRANSIT_GW_IP' to /etc/resolv.conf
+                         BEFORE apk add (fresh-container DNS for package installs)
                        * net.ipv4.ip_forward=1 + MASQUERADE on eth0
                        * dnsmasq DHCP 172.16.10.100-200 on eth1, DNS -> ISP_TRANSIT_GW_IP
 
@@ -74,12 +91,15 @@ Run directly inside the Alpine node, or on the Linux host with
 
 Environment overrides (wan-core):
   CLOUD_GW_IP         Cloud gateway address         (default 192.168.50.1)
-  CORP_TRANSIT_GW_IP  Corp transit gateway address  (default 192.168.60.1)
+  HQ_TRANSIT_GW_IP    HQ transit gateway address    (default 192.168.60.1)
   ISP_TRANSIT_GW_IP   ISP transit gateway address   (default 198.51.100.1)
+  CUSTA_TRANSIT_GW_IP CustA transit gateway address (default 192.168.61.1)
+  CUSTB_TRANSIT_GW_IP CustB transit gateway address (default 192.168.62.1)
   NETBIRD_SERVER_IP   Mango-Server address          (default 192.168.50.10)
   MANGO_ADMIN_HOST    Admin Dashboard hostname      (default admin.mango.local)
   MANGO_PORTAL_HOST   Companion Portal hostname     (default portal.mango.local)
-  WAN_IF / CLOUD_IF / CORP_TRANSIT_IF / ISP_TRANSIT_IF  (default eth0/eth1/eth2/eth3)
+  WAN_IF / CLOUD_IF / HQ_TRANSIT_IF / ISP_TRANSIT_IF / CUSTA_TRANSIT_IF / CUSTB_TRANSIT_IF
+                                                    (default eth0/eth1/eth2/eth3/eth4/eth5)
 
 Environment overrides (remote-nat):
   REMOTE_NAT_WAN_IP   Remote-NAT WAN address        (default 198.51.100.2)
@@ -144,23 +164,27 @@ fi
 # the rest are harmless defaults). ALPINE_GW_IP is honoured as a legacy alias.
 WAN_IF="${WAN_IF:-eth0}"
 CLOUD_GW_IP="${CLOUD_GW_IP:-${ALPINE_GW_IP:-192.168.50.1}}"
-CORP_TRANSIT_GW_IP="${CORP_TRANSIT_GW_IP:-192.168.60.1}"
+HQ_TRANSIT_GW_IP="${HQ_TRANSIT_GW_IP:-${CORP_TRANSIT_GW_IP:-192.168.60.1}}"
 ISP_TRANSIT_GW_IP="${ISP_TRANSIT_GW_IP:-198.51.100.1}"
+CUSTA_TRANSIT_GW_IP="${CUSTA_TRANSIT_GW_IP:-192.168.61.1}"
+CUSTB_TRANSIT_GW_IP="${CUSTB_TRANSIT_GW_IP:-192.168.62.1}"
 NETBIRD_SERVER_IP="${NETBIRD_SERVER_IP:-192.168.50.10}"
 MANGO_ADMIN_HOST="${MANGO_ADMIN_HOST:-admin.mango.local}"
 MANGO_PORTAL_HOST="${MANGO_PORTAL_HOST:-portal.mango.local}"
 CLOUD_IF="${CLOUD_IF:-eth1}"
-CORP_TRANSIT_IF="${CORP_TRANSIT_IF:-eth2}"
+HQ_TRANSIT_IF="${HQ_TRANSIT_IF:-${CORP_TRANSIT_IF:-eth2}}"
 ISP_TRANSIT_IF="${ISP_TRANSIT_IF:-eth3}"
+CUSTA_TRANSIT_IF="${CUSTA_TRANSIT_IF:-eth4}"
+CUSTB_TRANSIT_IF="${CUSTB_TRANSIT_IF:-eth5}"
 REMOTE_NAT_WAN_IP="${REMOTE_NAT_WAN_IP:-198.51.100.2}"
 REMOTE_LAN_GW_IP="${REMOTE_LAN_GW_IP:-172.16.10.1}"
 LAN_IF="${LAN_IF:-eth1}"
 
 ENV_KEYS=(
   ROLE WAN_IF
-  CLOUD_GW_IP CORP_TRANSIT_GW_IP ISP_TRANSIT_GW_IP NETBIRD_SERVER_IP
+  CLOUD_GW_IP HQ_TRANSIT_GW_IP ISP_TRANSIT_GW_IP CUSTA_TRANSIT_GW_IP CUSTB_TRANSIT_GW_IP NETBIRD_SERVER_IP
   MANGO_ADMIN_HOST MANGO_PORTAL_HOST
-  CLOUD_IF CORP_TRANSIT_IF ISP_TRANSIT_IF
+  CLOUD_IF HQ_TRANSIT_IF ISP_TRANSIT_IF CUSTA_TRANSIT_IF CUSTB_TRANSIT_IF
   REMOTE_NAT_WAN_IP REMOTE_LAN_GW_IP LAN_IF
 )
 
@@ -202,6 +226,21 @@ enable_forwarding() {
   fi
   mkdir -p /etc/sysctl.d
   printf 'net.ipv4.ip_forward=1\n' > /etc/sysctl.d/99-mango-gw.conf
+}
+
+# Point /etc/resolv.conf at the upstream gateway so a freshly started Alpine
+# container can resolve DNS for package installs. Must run BEFORE any 'apk add'.
+ensure_resolv_conf() {
+  ns="$1"
+  [ -n "${ns}" ] || return 0
+  echo "==> Writing 'nameserver ${ns}' to /etc/resolv.conf (fresh-container DNS before apk add)"
+  if printf 'nameserver %s\n' "${ns}" > /etc/resolv.conf 2>/dev/null; then
+    return 0
+  fi
+  # Some images mount /etc/resolv.conf read-only; replace it with a writable file.
+  rm -f /etc/resolv.conf 2>/dev/null || true
+  printf 'nameserver %s\n' "${ns}" > /etc/resolv.conf 2>/dev/null \
+    || echo "WARN: could not update /etc/resolv.conf; package installs may fail DNS." >&2
 }
 
 ensure_dnsmasq_iptables() {
@@ -255,24 +294,32 @@ request_wan_dhcp() {
 
 if [ "${ROLE}" = "wan-core" ]; then
   CLOUD_GW_IP="${CLOUD_GW_IP:-192.168.50.1}"
-  CORP_TRANSIT_GW_IP="${CORP_TRANSIT_GW_IP:-192.168.60.1}"
+  HQ_TRANSIT_GW_IP="${HQ_TRANSIT_GW_IP:-192.168.60.1}"
   ISP_TRANSIT_GW_IP="${ISP_TRANSIT_GW_IP:-198.51.100.1}"
+  CUSTA_TRANSIT_GW_IP="${CUSTA_TRANSIT_GW_IP:-192.168.61.1}"
+  CUSTB_TRANSIT_GW_IP="${CUSTB_TRANSIT_GW_IP:-192.168.62.1}"
   NETBIRD_SERVER_IP="${NETBIRD_SERVER_IP:-192.168.50.10}"
   MANGO_ADMIN_HOST="${MANGO_ADMIN_HOST:-admin.mango.local}"
   MANGO_PORTAL_HOST="${MANGO_PORTAL_HOST:-portal.mango.local}"
   CLOUD_IF="${CLOUD_IF:-eth1}"
-  CORP_TRANSIT_IF="${CORP_TRANSIT_IF:-eth2}"
+  HQ_TRANSIT_IF="${HQ_TRANSIT_IF:-eth2}"
   ISP_TRANSIT_IF="${ISP_TRANSIT_IF:-eth3}"
+  CUSTA_TRANSIT_IF="${CUSTA_TRANSIT_IF:-eth4}"
+  CUSTB_TRANSIT_IF="${CUSTB_TRANSIT_IF:-eth5}"
   CLOUD_PREFIX="${CLOUD_GW_IP%.*}"
 
-  echo "==> [WAN-Core-GW] WAN ${WAN_IF} (DHCP)  cloud ${CLOUD_IF}=${CLOUD_GW_IP}/24  corp ${CORP_TRANSIT_IF}=${CORP_TRANSIT_GW_IP}/24  isp ${ISP_TRANSIT_IF}=${ISP_TRANSIT_GW_IP}/24"
+  echo "==> [WAN-Core-GW] WAN ${WAN_IF} (DHCP)  cloud ${CLOUD_IF}=${CLOUD_GW_IP}/24  hq ${HQ_TRANSIT_IF}=${HQ_TRANSIT_GW_IP}/24  isp ${ISP_TRANSIT_IF}=${ISP_TRANSIT_GW_IP}/24  custa ${CUSTA_TRANSIT_IF}=${CUSTA_TRANSIT_GW_IP}/24  custb ${CUSTB_TRANSIT_IF}=${CUSTB_TRANSIT_GW_IP}/24"
   request_wan_dhcp
   ip link set "${CLOUD_IF}" up
   ip addr replace "${CLOUD_GW_IP}/24" dev "${CLOUD_IF}"
-  ip link set "${CORP_TRANSIT_IF}" up
-  ip addr replace "${CORP_TRANSIT_GW_IP}/24" dev "${CORP_TRANSIT_IF}"
+  ip link set "${HQ_TRANSIT_IF}" up
+  ip addr replace "${HQ_TRANSIT_GW_IP}/24" dev "${HQ_TRANSIT_IF}"
   ip link set "${ISP_TRANSIT_IF}" up
   ip addr replace "${ISP_TRANSIT_GW_IP}/24" dev "${ISP_TRANSIT_IF}"
+  ip link set "${CUSTA_TRANSIT_IF}" up
+  ip addr replace "${CUSTA_TRANSIT_GW_IP}/24" dev "${CUSTA_TRANSIT_IF}"
+  ip link set "${CUSTB_TRANSIT_IF}" up
+  ip addr replace "${CUSTB_TRANSIT_GW_IP}/24" dev "${CUSTB_TRANSIT_IF}"
 
   # Guardrail: 10.10.0.0/16 is reachable only through the Routing-Peer overlay,
   # so the WAN-Core-GW must never hold a route for it.
@@ -289,8 +336,10 @@ if [ "${ROLE}" = "wan-core" ]; then
   mkdir -p /etc/dnsmasq.d
   cat > /etc/dnsmasq.d/mango-lab.conf <<DNSMASQ
 interface=${CLOUD_IF}
-interface=${CORP_TRANSIT_IF}
+interface=${HQ_TRANSIT_IF}
 interface=${ISP_TRANSIT_IF}
+interface=${CUSTA_TRANSIT_IF}
+interface=${CUSTB_TRANSIT_IF}
 bind-interfaces
 dhcp-range=${CLOUD_PREFIX}.100,${CLOUD_PREFIX}.200,255.255.255.0,12h
 dhcp-option=option:router,${CLOUD_GW_IP}
@@ -303,7 +352,7 @@ DNSMASQ
   ensure_dnsmasq_confdir
   dnsmasq --test
   restart_dnsmasq
-  echo "OK: WAN-Core-GW configured (cloud ${CLOUD_GW_IP}/24, corp transit ${CORP_TRANSIT_GW_IP}/24, isp transit ${ISP_TRANSIT_GW_IP}/24, DNS/NAT up, no 10.10.0.0/16 route)."
+  echo "OK: WAN-Core-GW configured (cloud ${CLOUD_GW_IP}/24, hq transit ${HQ_TRANSIT_GW_IP}/24, isp transit ${ISP_TRANSIT_GW_IP}/24, custa transit ${CUSTA_TRANSIT_GW_IP}/24, custb transit ${CUSTB_TRANSIT_GW_IP}/24, DNS/NAT up, no 10.10.0.0/16 route)."
 else
   REMOTE_NAT_WAN_IP="${REMOTE_NAT_WAN_IP:-198.51.100.2}"
   ISP_TRANSIT_GW_IP="${ISP_TRANSIT_GW_IP:-198.51.100.1}"
@@ -317,6 +366,10 @@ else
   ip route replace default via "${ISP_TRANSIT_GW_IP}" dev "${WAN_IF}"
   ip link set "${LAN_IF}" up
   ip addr replace "${REMOTE_LAN_GW_IP}/24" dev "${LAN_IF}"
+
+  # Fresh-container DNS: the WAN uplink points at the WAN-Core-GW, so write its
+  # nameserver before apk add (dnsmasq/iptables) or DNS resolution fails.
+  ensure_resolv_conf "${ISP_TRANSIT_GW_IP}"
 
   enable_forwarding
   ensure_dnsmasq_iptables

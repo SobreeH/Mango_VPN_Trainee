@@ -2,6 +2,11 @@
 # Idempotently seeds baseline MANGO VPN groups (including MANGO-Routers),
 # private CIDR network resources, MANGO-Private-Network router binding,
 # nb_version_check posture check, and VPN Policy rules via NetBird's REST API.
+# Additive multi-branch extension: also seeds the Customer-B group,
+# MANGO-CustomerB-Network group, MANGO-CustB-CIDR (10.10.30.0/24) network
+# resource, and the 'MANGO Customer B Web Access' VPN Policy (Customer-B ->
+# MANGO-CustB-CIDR TCP 80/443) without altering any pre-existing group,
+# resource, router binding, posture check, or policy.
 #
 # Usage:
 #   ./infra/scripts/seed-policies.sh [--write-router-setup-key <file>] [--rotate-router-setup-key]
@@ -336,6 +341,8 @@ user_group_id = ensure_group("User", groups_by_name)
 corp_net_group_id = ensure_group("MANGO-Corp-Network", groups_by_name)
 web_net_group_id = ensure_group("MANGO-Internal-Web", groups_by_name)
 routers_group_id = ensure_group("MANGO-Routers", groups_by_name)
+customer_b_group_id = ensure_group("Customer-B", groups_by_name)
+custb_net_group_id = ensure_group("MANGO-CustomerB-Network", groups_by_name)
 
 print("==> Seeding private CIDR network resources & Routing Peer router binding...")
 network_id = ensure_network(
@@ -355,6 +362,13 @@ ensure_network_resource(
     "10.10.20.0/24",
     [web_net_group_id],
     "Internal web subnet reachable by User Devices over TCP 80/443",
+)
+ensure_network_resource(
+    network_id,
+    "MANGO-CustB-CIDR",
+    "10.10.30.0/24",
+    [custb_net_group_id],
+    "Customer B subnet reachable by Customer-B Devices over TCP 80/443",
 )
 ensure_network_router(network_id, routers_group_id, metric=100)
 
@@ -415,5 +429,28 @@ ensure_policy(
     },
 )
 
-print("DONE: Baseline MANGO VPN Policies, MANGO-Routers network router, and nb_version_check seeded.")
+ensure_policy(
+    "MANGO Customer B Web Access",
+    {
+        "name": "MANGO Customer B Web Access",
+        "description": "Allows Customer-B group Devices to reach Customer B CIDR 10.10.30.0/24 over TCP 80 and 443",
+        "enabled": True,
+        "source_posture_checks": [posture_check_id],
+        "rules": [
+            {
+                "name": "Customer-B -> 10.10.30.0/24 (TCP 80, 443)",
+                "description": "HTTP/HTTPS access to Customer B subnet for Customer-B role",
+                "enabled": True,
+                "action": "accept",
+                "bidirectional": False,
+                "protocol": "tcp",
+                "ports": ["80", "443"],
+                "sources": [customer_b_group_id],
+                "destinations": [custb_net_group_id],
+            }
+        ],
+    },
+)
+
+print("DONE: Baseline MANGO VPN Policies (incl. Customer B Web Access), MANGO-Routers network router, and nb_version_check seeded.")
 PY

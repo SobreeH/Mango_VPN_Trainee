@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for the Phase 2 3-zone WAN MANGO GNS3 topology synchronizer."""
+"""Unit tests for the Phase 2 5-zone WAN MANGO GNS3 topology synchronizer."""
 
 import copy
 import importlib.util
@@ -32,6 +32,8 @@ ENV_KEYS = (
     "WEB_SUBNET_GW",
     "CORP_TARGET_IP",
     "CORP_SUBNET_GW",
+    "CUSTB_TARGET_IP",
+    "CUSTB_SUBNET_GW",
 )
 
 EXPECTED_NODE_NAMES = {
@@ -42,12 +44,18 @@ EXPECTED_NODE_NAMES = {
     "Remote-NAT-GW",
     "Remote-Switch",
     "Win11-Client",
+    "HQ-Routing-Peer",
+    "HQ-LAN-Switch",
+    "Corp-Target",
     "Win10-Client",
     "Admin-Browser",
-    "Routing-Peer",
-    "Corp-LAN-Switch",
+    "CustA-Routing-Peer",
+    "CustA-LAN-Switch",
     "Private-Target",
-    "Corp-Target",
+    "CustA-Employee",
+    "CustB-Routing-Peer",
+    "CustB-LAN-Switch",
+    "CustB-Target",
 }
 
 
@@ -149,8 +157,8 @@ class BootstrapTests(SynchronizerTestCase):
         changes = SYNC.synchronize(document)
 
         self.assertEqual(len(changes), len(EXPECTED_NODE_NAMES) + len(SYNC.LINK_CONNECTIONS))
-        self.assertEqual(len(document["topology"]["nodes"]), 13)
-        self.assertEqual(len(document["topology"]["links"]), 12)
+        self.assertEqual(len(document["topology"]["nodes"]), 19)
+        self.assertEqual(len(document["topology"]["links"]), 18)
         self.assertEqual({node["name"] for node in document["topology"]["nodes"]}, EXPECTED_NODE_NAMES)
 
     def test_bootstrapped_nodes_have_expected_types_and_templates(self):
@@ -164,12 +172,18 @@ class BootstrapTests(SynchronizerTestCase):
             "Remote-NAT-GW": "docker",
             "Remote-Switch": "ethernet_switch",
             "Win11-Client": "qemu",
+            "HQ-Routing-Peer": "qemu",
+            "HQ-LAN-Switch": "ethernet_switch",
+            "Corp-Target": "docker",
             "Win10-Client": "qemu",
             "Admin-Browser": "docker",
-            "Routing-Peer": "qemu",
-            "Corp-LAN-Switch": "ethernet_switch",
+            "CustA-Routing-Peer": "qemu",
+            "CustA-LAN-Switch": "ethernet_switch",
             "Private-Target": "docker",
-            "Corp-Target": "docker",
+            "CustA-Employee": "docker",
+            "CustB-Routing-Peer": "qemu",
+            "CustB-LAN-Switch": "ethernet_switch",
+            "CustB-Target": "docker",
         }
         for name, node_type in expected_types.items():
             self.assertEqual(node_by_name(document, name)["node_type"], node_type, name)
@@ -177,7 +191,9 @@ class BootstrapTests(SynchronizerTestCase):
         self.assertEqual(node_by_name(document, "NAT1")["template_id"], SYNC.NAT_TEMPLATE_ID)
         self.assertEqual(node_by_name(document, "Cloud-Switch")["template_id"], SYNC.SWITCH_TEMPLATE_ID)
         self.assertEqual(node_by_name(document, "WAN-Core-GW")["properties"]["image"], "alpine:3.20")
+        self.assertEqual(node_by_name(document, "CustA-Employee")["properties"]["image"], "alpine:3.20")
         self.assertEqual(node_by_name(document, "Private-Target")["properties"]["image"], "nginx:1.27-alpine")
+        self.assertEqual(node_by_name(document, "CustB-Target")["properties"]["image"], "nginx:1.27-alpine")
 
     def test_bootstrapped_positions_match_specification(self):
         document = bootstrapped_document()
@@ -188,13 +204,19 @@ class BootstrapTests(SynchronizerTestCase):
             "Mango-Server": (-420, 80),
             "Remote-NAT-GW": (-20, -90),
             "Remote-Switch": (-20, 30),
-            "Win11-Client": (-150, 170),
-            "Win10-Client": (-20, 170),
-            "Admin-Browser": (110, 170),
-            "Routing-Peer": (300, -80),
-            "Corp-LAN-Switch": (450, -80),
-            "Private-Target": (560, -100),
-            "Corp-Target": (560, 60),
+            "Win11-Client": (-20, 170),
+            "HQ-Routing-Peer": (300, -300),
+            "HQ-LAN-Switch": (450, -300),
+            "Corp-Target": (600, -340),
+            "Win10-Client": (600, -200),
+            "Admin-Browser": (600, -60),
+            "CustA-Routing-Peer": (300, 0),
+            "CustA-LAN-Switch": (450, 0),
+            "Private-Target": (600, 40),
+            "CustA-Employee": (600, 180),
+            "CustB-Routing-Peer": (300, 300),
+            "CustB-LAN-Switch": (450, 300),
+            "CustB-Target": (600, 340),
         }
         for name, (x, y) in expected_positions.items():
             node = node_by_name(document, name)
@@ -229,8 +251,8 @@ class IdempotencyTests(SynchronizerTestCase):
         document = empty_document()
         SYNC.synchronize(document)
         SYNC.synchronize(document)
-        self.assertEqual(len(document["topology"]["nodes"]), 13)
-        self.assertEqual(len(document["topology"]["links"]), 12)
+        self.assertEqual(len(document["topology"]["nodes"]), 19)
+        self.assertEqual(len(document["topology"]["links"]), 18)
 
 
 class PreservationTests(SynchronizerTestCase):
@@ -321,11 +343,11 @@ class NormalizationTests(SynchronizerTestCase):
 
         self.assertTrue(changes)
         self.assertEqual(gateway["properties"]["image"], "alpine:3.20")
-        self.assertGreaterEqual(gateway["properties"]["adapters"], 4)
+        self.assertGreaterEqual(gateway["properties"]["adapters"], 6)
 
     def test_does_not_reduce_cpus_below_existing_when_above_minimum(self):
         document = bootstrapped_document()
-        routing = node_by_name(document, "Routing-Peer")
+        routing = node_by_name(document, "HQ-Routing-Peer")
         routing["properties"]["cpus"] = 8
 
         SYNC.synchronize(document)
@@ -334,16 +356,17 @@ class NormalizationTests(SynchronizerTestCase):
 
 
 class NetworkConfigSeedingTests(SynchronizerTestCase):
-    def test_seeds_private_and_corp_target_interfaces(self):
+    def test_seeds_private_corp_and_custb_target_interfaces(self):
         document = bootstrapped_document()
         with tempfile.TemporaryDirectory() as tmp:
             project_dir = Path(tmp)
             seeded = SYNC.seed_target_network_configs(project_dir, document)
 
-            self.assertEqual(set(seeded), {"Private-Target", "Corp-Target"})
+            self.assertEqual(set(seeded), {"Private-Target", "Corp-Target", "CustB-Target"})
             for name, ip_address, gateway in (
                 ("Private-Target", "10.10.20.10", "10.10.20.1"),
                 ("Corp-Target", "10.10.10.10", "10.10.10.1"),
+                ("CustB-Target", "10.10.30.10", "10.10.30.1"),
             ):
                 node_id = node_by_name(document, name)["node_id"]
                 interfaces = (
@@ -371,6 +394,8 @@ class NetworkConfigSeedingTests(SynchronizerTestCase):
         document = bootstrapped_document()
         os.environ["WEB_TARGET_IP"] = "10.20.30.40"
         os.environ["WEB_SUBNET_GW"] = "10.20.30.254/24"
+        os.environ["CUSTB_TARGET_IP"] = "10.20.40.40"
+        os.environ["CUSTB_SUBNET_GW"] = "10.20.40.254/24"
         with tempfile.TemporaryDirectory() as tmp:
             skill_dir = Path(tmp)
             SYNC.seed_target_network_configs(skill_dir, document)
@@ -380,6 +405,12 @@ class NetworkConfigSeedingTests(SynchronizerTestCase):
             ).read_text(encoding="utf-8")
             self.assertIn("address 10.20.30.40", content)
             self.assertIn("gateway 10.20.30.254", content)
+            custb_id = node_by_name(document, "CustB-Target")["node_id"]
+            custb_content = (
+                skill_dir / "project-files" / "docker" / custb_id / "etc" / "network" / "interfaces"
+            ).read_text(encoding="utf-8")
+            self.assertIn("address 10.20.40.40", custb_content)
+            self.assertIn("gateway 10.20.40.254", custb_content)
 
 
 class ConfigurationTests(SynchronizerTestCase):
