@@ -21,5 +21,6 @@ Apply these orthogonal labels alongside the triage role so Rain and Sobree can w
 | Label             | Owner  | Scope                                                                                                                |
 | ----------------- | ------ | -------------------------------------------------------------------------------------------------------------------- |
 | `track:a`         | Rain   | Track A (`@Muhammadfarid09`): `apps/companion/` (Companion Portal UI + API + `vpn_sessions` poller/DB) & `theme/`    |
-| `track:b`         | Sobree | Track B (`@SobreeH`): `infra/` (NetBird Docker stack, Nginx routing, Dex/TOTP, `VPN Policy`, `nb_version_check`) & `lab/` |
-| `shared-contract` | Both   | Touches `contracts/`, `GLOSSARY.md`, `docs/adr/`, or `.github/` — requires review from both Rain and Sobree          |
+| `track:b`         | Sobree | Track B (`@SobreeH`): `infra/` (NetBird Docker stack, Nginx routing, Dex/TOTP, `VPN Policy`, `Posture Check`, AWS) & `lab/` |
+| `shared-contract` | Both   | Touches `contracts/`, `GLOSSARY.md`, `docs/adr/`, `AGENTS.md`, or `.github/` — requires `APPROVED` review from both Rain and Sobree |
+| `needs-peer-check`| Partner| Track-local PR (open or already merged) awaiting asynchronous cross-check from the partner developer                 |

@@ -68,9 +68,11 @@ else
   fi
 fi
 
+PROXY_CONNECT_HOST="${MANGO_PROXY_CONNECT_HOST:-127.0.0.1}"
 CURL_COMMON_ARGS=(-s)
 if [[ "${ADMIN_SCHEME}" == "https" ]]; then
-  CURL_COMMON_ARGS+=(--resolve "${ADMIN_HOSTNAME}:${ADMIN_PORT}:127.0.0.1")
+  PROXY_CONNECT_IP="$(python3 -c 'import socket, sys; print(socket.gethostbyname(sys.argv[1]))' "${PROXY_CONNECT_HOST}")"
+  CURL_COMMON_ARGS+=(--resolve "${ADMIN_HOSTNAME}:${ADMIN_PORT}:${PROXY_CONNECT_IP}")
   if [[ -f "${CA_CERT_FILE}" ]]; then
     CURL_COMMON_ARGS+=(--cacert "${CA_CERT_FILE}")
   fi
@@ -81,7 +83,7 @@ if [[ "${ADMIN_SCHEME}" == "https" ]]; then
   fi
 else
   CURL_COMMON_ARGS+=(-H "Host: ${ADMIN_AUTHORITY}")
-  TARGET_ORIGIN="http://127.0.0.1:${ADMIN_PORT}"
+  TARGET_ORIGIN="http://${PROXY_CONNECT_HOST}:${ADMIN_PORT}"
 fi
 
 # Optional Admin MFA reset helper
@@ -105,7 +107,7 @@ if [[ "${OIDC_HTTP}" != "200" ]]; then
 fi
 
 INSTANCE_JSON="$(curl "${CURL_COMMON_ARGS[@]}" -S "${TARGET_ORIGIN}/api/instance")"
-if echo "${INSTANCE_JSON}" | grep -q '"setup_required":true'; then
+if grep -q '"setup_required":true' <<< "${INSTANCE_JSON}"; then
   echo "ACTION REQUIRED: NetBird initial Admin account has not been created yet."
   echo "  1. Open ${ADMIN_PUBLIC_URL}/ in your browser and create the initial Admin user."
   echo "  2. Re-run: ./infra/scripts/bootstrap-auth.sh"
@@ -116,7 +118,7 @@ echo "OK: NetBird instance is initialized."
 echo "==> 2. Enabling RFC 6238 TOTP MFA on embedded Dex IdP..."
 if ! MFA_OUT="$(docker compose -f "${COMPOSE_FILE}" exec -T netbird-server \
   /go/bin/netbird-server admin mfa enable --config /etc/netbird/config.yaml 2>&1)"; then
-  if echo "${MFA_OUT}" | grep -q "expected exactly one account, got 0"; then
+  if grep -q "expected exactly one account, got 0" <<< "${MFA_OUT}"; then
     echo "ACTION REQUIRED: Admin user exists, but the NetBird account is not initialized yet."
     echo "  1. Sign in once at ${ADMIN_PUBLIC_URL}/ to initialize the NetBird account."
     echo "  2. Re-run: ./infra/scripts/bootstrap-auth.sh"

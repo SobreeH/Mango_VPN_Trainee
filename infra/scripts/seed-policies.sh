@@ -119,9 +119,9 @@ elif SCHEME == "https":
 else:
     CONNECT_PORT = int(os.environ.get("NGINX_HTTP_PORT", "8080"))
 
-# Connect directly to local reverse proxy when NETBIRD_SEED_API_URL is not overridden,
-# while preserving TLS SNI & SAN hostname verification for https:// origins.
-CONNECT_HOST = parsed_admin.hostname if EXPLICIT_API_URL else "127.0.0.1"
+# Connect directly to local reverse proxy (or MANGO_PROXY_CONNECT_HOST inside infra-tools)
+# when NETBIRD_SEED_API_URL is not overridden, preserving TLS SNI & SAN verification.
+CONNECT_HOST = parsed_admin.hostname if EXPLICIT_API_URL else os.environ.get("MANGO_PROXY_CONNECT_HOST", "127.0.0.1")
 
 
 def build_ssl_context() -> ssl.SSLContext:

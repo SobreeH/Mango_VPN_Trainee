@@ -16,6 +16,7 @@
 > - [ADR-0002: Local Mock Identity Provider (Superseded by ADR-0003)](../docs/adr/0002-mock-idp-for-future-sso.md)
 > - [ADR-0003: Adopt NetBird Self-Hosted as the Open-Source WireGuard VPN Foundation (Accepted)](../docs/adr/0003-open-source-vpn-foundation.md)
 > - [ADR-0004: Phase 2 GNS3 Lab Architecture — In-Topology HTTPS Control Plane, Internal PKI & Dual-Subnet Routing Peer (Accepted)](../docs/adr/0004-phase2-gns3-lab-architecture.md)
+> - [ADR-0005: Phase 3 AWS Cloud Architecture, Dual-Profile OIDC SSO Cutover & Live Posture/Audit Read Boundary (Accepted)](../docs/adr/0005-phase3-aws-and-sso-architecture.md)
 > - [Shared Integration Contract](../contracts/netbird-integration.md)
 
 > **Phase 0 Outcome (Accepted 2026-12-08)**: [ADR-0003](../docs/adr/0003-open-source-vpn-foundation.md) selected **NetBird Self-Hosted (v0.62+ unified architecture) + Option B1 (Thin MANGO Companion App + Nginx Theme Overlay)**. NetBird natively owns `users`, `roles`, `devices`, `vpn_peers`, `vpn_policies`, `audit_logs`, `agent_versions` (`nb_version_check`), embedded Dex OIDC/TOTP IdP, and the official BSD-3-Clause Windows VPN Client. Our custom code is scoped strictly to `apps/companion/` (Next.js App Router + PostgreSQL `vpn_sessions` 30s poller), `theme/` (`/mango-theme/` CSS overlay), and `infra/` (Docker Compose + Nginx). Where earlier Phase 0 notes below mention building a custom Mock IdP, custom 8-table schema, or Headscale, **ADR-0003 takes precedence**.
@@ -80,14 +81,14 @@ flowchart TD
 - **User & Role Management**: Create, edit, disable users; assign `Admin` or `User` roles; reset user MFA.
 - **Device & Peer Management**: View registered Windows `Devices` (multiple per user), view each device's static `VPN Peer` (public key + VPN IP), approve/revoke devices.
 - **VPN Policy Management**: Define named `VPN Policies` (allowed private network CIDRs and optional port/protocol rules) assigned to roles or users, enforced via WireGuard `AllowedIPs` and VPN server firewall rules.
-- **Session & Audit Logging**: Log every connect/disconnect cycle in `vpn_sessions` and every administrative/auth action in `audit_logs`.
-- **Agent Version Enforcement**: Track Windows client versions in `agent_versions`; warn or block outdated clients and provide a download link for the required version *(no silent auto-updater in v1)*.
+- **Session & Audit Logging**: Log every connect/disconnect cycle as a `VPN Session` in `vpn_sessions` and every administrative/auth action as an `Audit Event` (`GET /api/events/audit`).
+- **`Posture Check` (Minimum Client Version Enforcement)**: Enforce minimum Windows VPN Client versions via NetBird `Posture Check` (`nb_version_check`); warn users on outdated `Devices` in `Companion Portal` and provide a download link for the required version *(no silent auto-updater in v1)*.
 
 ---
 
 ## 3. Domain Model & Database Schema
 
-Canonical terms are defined in [GLOSSARY.md](../GLOSSARY.md): **`Device`**, **`VPN Peer`**, **`Routing Peer`**, **`VPN Session`**, **`VPN Policy`**, **`Companion Portal`**, **`Admin Dashboard`**.
+Canonical terms are defined in [GLOSSARY.md](../GLOSSARY.md): **`Device`**, **`VPN Peer`**, **`Routing Peer`**, **`VPN Session`**, **`VPN Policy`**, **`Posture Check`**, **`Audit Event`**, **`Companion Portal`**, **`Admin Dashboard`**.
 
 *All 8 tables from [1796628906420.jpg](./1796628906420.jpg):*
 
@@ -154,12 +155,18 @@ Canonical terms are defined in [GLOSSARY.md](../GLOSSARY.md): **`Device`**, **`V
 
 ---
 
-### Phase 3 — AWS Cloud Deployment
-**Goal**: Deploy MANGO VPN to AWS *(detailed AWS architecture to be designed in a dedicated future session after Phase 2 passes)*.
+### Phase 3 — AWS Cloud Deployment & Enterprise SSO Readiness *(Unlocked under Rolling Phase Window via [ADR-0005](../docs/adr/0005-phase3-aws-and-sso-architecture.md))*
+**Goal**: Deploy MANGO VPN to AWS with Terraform, Let's Encrypt HTTPS/STUN, dual-profile corporate SSO readiness, and live `Posture Check` & `Admin`-only `Audit Event` visibility — developed in parallel across Track A and Track B without waiting on Phase 2 lab close-out (`#110`).
 
-- Provision AWS VPC, Linux EC2 WireGuard VPN gateway, Portal/API hosting, managed PostgreSQL (or container DB), HTTPS/TLS, and security groups.
-- Run smoke tests from real Windows laptops over the internet into private AWS VPC subnets.
-- Prepare cutover plan from Mock IdP to company Microsoft Entra ID (SSO) when company tenant details are ready.
+- **Track B (`infra/**`, `lab/**`)**:
+  - Terraform AWS VPC (`infra/aws/`) with Public Subnet Control-Plane EC2 (`:443/tcp` Let's Encrypt Nginx HTTP/2 + `:3478/udp` STUN + EBS-backed PostgreSQL, RDS-compatible `DATABASE_URL`), Private Subnets (`10.10.20.0/24`, `10.10.10.0/24`), and headless `Routing Peer` EC2 (`MANGO-Routers`).
+  - Production ACME/HTTPS compose overlay + automated PostgreSQL (`vpn_sessions`) & NetBird data backup/restore scripts.
+  - Dual-profile OIDC configuration: embedded Dex + TOTP default out-of-the-box on AWS + zero-code `.env`/config cutover (`localAuthDisabled: true`) to Microsoft Entra ID or external corporate OIDC.
+- **Track A (`apps/companion/**`, `theme/**`)**:
+  - Live `Posture Check` minimum Windows VPN Client version warning banner & installer upgrade CTA (`GET /api/posture-checks` with `MIN_WINDOWS_CLIENT_VERSION` fallback).
+  - External SSO provider label (`AUTH_PROVIDER_LABEL`), `login_expired` re-authentication UX, and safe least-privilege fallback for newly authenticated SSO users.
+  - `Admin`-only `Audit Event` feed (`GET /api/events/audit`), deep `/api/companion/health` readiness probes, secret-safe structured JSON logging, and `/mango-theme/` CSS polish.
+- **Phase-Closing Milestone**: Run smoke tests from real Windows laptops over the internet into private AWS VPC subnets (`#124` gates closing the Phase 3 Map `#116` only).
 
 ---
 
@@ -184,4 +191,4 @@ Defined in [contracts/netbird-integration.md](../contracts/netbird-integration.m
 1. **Session Expiry & Active Tunnel Termination *(Resolved in ADR-0003)*:** Configured via NetBird Account **Peer Session Expiration (`peer_login_expiration: 28800` = 8 hours)** so tunnels automatically expire and require fresh TOTP MFA, while Admin `Device` revocation or user block immediately terminates active access.
 2. **Portal ↔ Client Agent Connect Trigger *(Resolved in ADR-0003)*:** End users connect via the unmodified official BSD-3-Clause **NetBird Windows VPN Client** (which opens the browser OIDC + TOTP flow), while using the **Companion Portal** for onboarding, live connection/`VPN Peer` status, installer download, and `VPN Session` history.
 3. **Phase 2 GNS3 Lab Topology *(Resolved in ADR-0004)*:** Full Docker Compose control plane runs inside an in-topology `NetBird-Server` Ubuntu 24.04 VM (`192.168.50.10`) over HTTPS (`https://*.mango.local`) with an internal Root CA, `Alpine-GW` DNS/WAN cut-off, offline GeoIP/installer hosting, and a headless Linux **`Routing Peer`** (`192.168.50.20`, group `MANGO-Routers`) forwarding into dual private target subnets (`10.10.20.0/24` and `10.10.10.0/24`).
-4. **AWS Deployment Topology (Phase 3 — Open):** Finalize VPC layout, EC2 sizing, public DNS/TLS, RDS vs. self-hosted Postgres, and external Microsoft Entra ID OIDC SSO cutover (`localAuthDisabled: true`) after Phase 2 verification passes.
+4. **AWS Deployment Topology & Decoupled Rolling Phase Delivery *(Resolved in ADR-0005)*:** Terraform single-VPC AWS deployment (`infra/aws/`) with direct Let's Encrypt `:443/tcp` + `:3478/udp` Control-Plane EC2 (EBS-backed Postgres, RDS-compatible `DATABASE_URL`) and private-subnet `Routing Peer` EC2 (`10.10.20.0/24` + `10.10.10.0/24`), dual-profile Dex/Entra ID OIDC cutover (`localAuthDisabled: true`, `AUTH_PROVIDER_LABEL`), live `GET /api/posture-checks` & `Admin`-only `GET /api/events/audit` reads in `Companion Portal`, and a Rolling Phase Window + cross-OS CI/`infra-tools` setup so Rain (Windows) and Sobree (Linux) develop and check each other's work without waiting.

@@ -2,7 +2,6 @@ name: CI Guardrails
 
 on:
   pull_request:
-    branches: [main]
   push:
     branches: [main]
 
@@ -30,11 +29,20 @@ jobs:
             fi
           done
 
-      - name: Check for forbidden tracked secret/key files
+      - name: Enforce LF line endings on shell scripts, hooks, and configs
         run: |
-          forbidden="$(git ls-files | grep -E '(^|/)\.env(\.[^/]+)?$|\.(key|pem|crt|csr|p12|pfx)$|(^|/)(privatekey|presharedkey)$' | grep -vE '(^|/)\.env\.(example|sample)$' || true)"
+          crlf_files="$(git grep -Il $'\r' -- '*.sh' '.githooks/*' 'Dockerfile*' '*.conf' '*.template' '*.yaml' '*.yml' || true)"
+          if [[ -n "$crlf_files" ]]; then
+            echo "ERROR: CRLF line endings detected in files that require LF (check .gitattributes):"
+            echo "$crlf_files"
+            exit 1
+          fi
+
+      - name: Check for forbidden tracked secret, key, or Terraform state files
+        run: |
+          forbidden="$(git ls-files | grep -E '(^|/)\.env(\.[^/]+)?$|\.(key|pem|crt|csr|p12|pfx|tfstate)$|\.tfstate\.|(^|/).*\.tfvars$|(^|/)(privatekey|presharedkey)$' | grep -vE '(^|/)\.env\.(example|sample)$|(^|/)terraform\.tfvars\.example$' || true)"
           if [[ -n "$forbidden" ]]; then
-            echo "ERROR: Forbidden secret/key files tracked in git:"
+            echo "ERROR: Forbidden secret/key/state files tracked in git:"
             echo "$forbidden"
             exit 1
           fi
@@ -49,6 +57,7 @@ jobs:
       - name: Enforce Track A / Track B directory boundary on PRs
         if: github.event_name == 'pull_request'
         env:
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -56,9 +65,24 @@ jobs:
           changed_files="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")"
           touches_a="$(echo "$changed_files" | grep -E '^(apps/companion|theme)/' || true)"
           touches_b="$(echo "$changed_files" | grep -E '^(infra|lab)/' || true)"
-          if [[ -n "$touches_a" && -n "$touches_b" && ",$PR_LABELS," != *",shared-contract,"* ]]; then
+          has_shared_label=0
+          if [[ ",$PR_LABELS," == *",shared-contract,"* ]]; then
+            has_shared_label=1
+          fi
+
+          if [[ -n "$touches_a" && -n "$touches_b" && "$has_shared_label" -ne 1 ]]; then
             echo "ERROR: PR modifies both Track A (apps/companion/, theme/) and Track B (infra/, lab/) paths."
             echo "Split this into separate track PRs, or add the 'shared-contract' label after coordinating with both Rain and Sobree."
+            exit 1
+          fi
+
+          if [[ "$PR_AUTHOR" == "Muhammadfarid09" && -n "$touches_b" && "$has_shared_label" -ne 1 ]]; then
+            echo "ERROR: Track A (@Muhammadfarid09) PR modifies Track B (infra/, lab/) paths without 'shared-contract' coordination."
+            exit 1
+          fi
+
+          if [[ "$PR_AUTHOR" == "SobreeH" && -n "$touches_a" && "$has_shared_label" -ne 1 ]]; then
+            echo "ERROR: Track B (@SobreeH) PR modifies Track A (apps/companion/, theme/) paths without 'shared-contract' coordination."
             exit 1
           fi
 
@@ -95,3 +119,152 @@ jobs:
 
       - name: Production build
         run: npm run build
+
+  infra-lab-ci:
+    name: Infra & Lab CI
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Bash syntax & ShellCheck (infra, lab, githooks)
+        run: |
+          for script in .githooks/* infra/scripts/*.sh lab/scripts/*.sh; do
+            bash -n "$script"
+          done
+          shellcheck -S warning .githooks/* infra/scripts/*.sh lab/scripts/*.sh
+
+      - name: Python syntax & CLI check (lab topology sync)
+        run: |
+          python3 -m py_compile lab/scripts/sync-gns3-topology.py
+          python3 lab/scripts/sync-gns3-topology.py --help >/dev/null
+
+      - name: PowerShell syntax check (Windows lab scripts)
+        shell: pwsh
+        run: |
+          $errorsFound = $false
+          Get-ChildItem -Path "lab/windows/*.ps1" | ForEach-Object {
+            $tokens = $null
+            $parseErrors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$tokens, [ref]$parseErrors)
+            if ($parseErrors.Count -gt 0) {
+              Write-Error "PowerShell parse errors in $($_.FullName): $($parseErrors | Out-String)"
+              $errorsFound = $true
+            } else {
+              Write-Host "PowerShell syntax OK: $($_.Name)"
+            }
+          }
+          if ($errorsFound) { exit 1 }
+
+      - name: Validate Docker Compose HTTP, TLS & Cross-OS infra-tools configs
+        run: |
+          ./infra/scripts/generate-lab-pki.sh
+          test -s infra/.certs/ca.crt
+          test -s infra/.certs/tls.crt
+          test -s infra/.certs/tls.key
+          docker compose -f infra/docker-compose.yml --profile companion --profile tools config -q
+          docker compose -f infra/docker-compose.yml -f infra/docker-compose.tls.yml --profile companion --profile tools config -q
+          docker compose -f infra/docker-compose.yml --profile tools build infra-tools
+
+      - name: Check for Phase 3 Terraform files
+        id: tf_check
+        run: |
+          if [[ -d infra/aws ]] && [[ -n "$(find infra/aws -maxdepth 3 -name '*.tf' -print -quit)" ]]; then
+            echo "has_tf=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_tf=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Terraform
+        if: steps.tf_check.outputs.has_tf == 'true'
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform fmt & validate (infra/aws)
+        if: steps.tf_check.outputs.has_tf == 'true'
+        run: |
+          terraform -chdir=infra/aws fmt -check -recursive
+          terraform -chdir=infra/aws init -backend=false
+          terraform -chdir=infra/aws validate
+
+  integration-smoke-ci:
+    name: Full-Stack Integration Smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NB_AUTH_SECRET: ci-ephemeral-nb-auth-secret-32bytes-minimum
+      OIDC_CLIENT_SECRET: ci-ephemeral-oidc-client-secret-32bytes-min
+      SESSION_SECRET: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      NETBIRD_API_MODE: mock
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Boot full Docker Compose stack (infra + companion + poller)
+        run: |
+          docker compose -f infra/docker-compose.yml --profile companion up -d --build
+
+      - name: Wait for PostgreSQL and run Companion Drizzle migrations
+        run: |
+          for i in $(seq 1 30); do
+            if docker compose -f infra/docker-compose.yml exec -T postgres pg_isready -U mango -d mango_companion >/dev/null 2>&1; then
+              break
+            fi
+            sleep 2
+          done
+          docker compose -f infra/docker-compose.yml --profile companion exec -T companion npm run db:migrate
+
+      - name: Verify Companion Portal, Admin Dashboard Theme Overlay & Dex OIDC via Nginx
+        run: |
+          # 1. Companion Portal health endpoint via Nginx host routing
+          companion_ok=0
+          for i in $(seq 1 30); do
+            code="$(curl -s -o /tmp/companion-health.json -w '%{http_code}' -H 'Host: portal.mango.localhost:8080' http://127.0.0.1:8080/api/companion/health || true)"
+            if [[ "$code" == "200" ]] && grep -q '"status":"ok"' /tmp/companion-health.json; then
+              companion_ok=1
+              break
+            fi
+            sleep 2
+          done
+          if [[ "$companion_ok" -ne 1 ]]; then
+            echo "ERROR: Companion Portal /api/companion/health did not return HTTP 200 via Nginx."
+            docker compose -f infra/docker-compose.yml --profile companion logs
+            exit 1
+          fi
+          echo "PASS: Companion Portal /api/companion/health returned 200 via Nginx."
+
+          # 2. Admin Dashboard HTML sub_filter injection + static /mango-theme/theme.css mount
+          admin_html="$(curl -fsS -H 'Host: admin.mango.localhost:8080' http://127.0.0.1:8080/)"
+          echo "$admin_html" | grep -q '/mango-theme/theme.css'
+          theme_code="$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: admin.mango.localhost:8080' http://127.0.0.1:8080/mango-theme/theme.css)"
+          if [[ "$theme_code" != "200" ]]; then
+            echo "ERROR: /mango-theme/theme.css returned HTTP $theme_code (expected 200)."
+            exit 1
+          fi
+          echo "PASS: Admin Dashboard injects /mango-theme/theme.css and serves theme assets (HTTP 200)."
+
+          # 3. NetBird Management API auth boundary + Embedded Dex OIDC discovery (allow up to 120s for first-boot GeoIP init)
+          oidc_ok=0
+          for i in $(seq 1 60); do
+            code="$(curl -s -o /tmp/oidc.json -w '%{http_code}' -H 'Host: admin.mango.localhost:8080' http://127.0.0.1:8080/oauth2/.well-known/openid-configuration || true)"
+            if [[ "$code" == "200" ]] && grep -q '"authorization_endpoint"' /tmp/oidc.json; then
+              oidc_ok=1
+              break
+            fi
+            sleep 2
+          done
+          if [[ "$oidc_ok" -ne 1 ]]; then
+            echo "ERROR: NetBird Dex OIDC discovery did not become ready within 120s."
+            docker compose -f infra/docker-compose.yml --profile companion logs netbird-server nginx
+            exit 1
+          fi
+          api_code="$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: admin.mango.localhost:8080' http://127.0.0.1:8080/api/users)"
+          if [[ "$api_code" != "401" ]]; then
+            echo "ERROR: Unauthenticated GET /api/users returned HTTP $api_code (expected 401)."
+            exit 1
+          fi
+          echo "PASS: NetBird Dex OIDC discovery (HTTP 200) and Management API auth boundary (HTTP 401) verified."
+
+      - name: Tear down Docker Compose stack
+        if: always()
+        run: |
+          docker compose -f infra/docker-compose.yml --profile companion down -v --remove-orphans

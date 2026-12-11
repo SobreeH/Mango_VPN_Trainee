@@ -16,6 +16,7 @@
 > - [ADR-0002: การทำ Mock Identity Provider (ถูกแทนที่โดย ADR-0003)](../docs/adr/0002-mock-idp-for-future-sso.md)
 > - [ADR-0003: เลือกใช้ NetBird Self-Hosted + Option B1 (Accepted)](../docs/adr/0003-open-source-vpn-foundation.md)
 > - [ADR-0004: สถาปัตยกรรม GNS3 Lab สำหรับ Phase 2 — HTTPS Control Plane, Internal PKI และ Routing Peer (Accepted)](../docs/adr/0004-phase2-gns3-lab-architecture.md)
+> - [ADR-0005: สถาปัตยกรรม AWS Cloud สำหรับ Phase 3, การสลับ OIDC SSO และขอบเขต Posture Check / Audit Event (Accepted)](../docs/adr/0005-phase3-aws-and-sso-architecture.md)
 > - [Shared Integration Contract](../contracts/netbird-integration.md)
 
 > **อัปเดตผล Phase 0 (Accepted 2026-12-08)**: ตาม [ADR-0003](../docs/adr/0003-open-source-vpn-foundation.md) ทีมเลือกใช้ **NetBird Self-Hosted + Option B1** (Next.js App Router + PostgreSQL สำหรับ `apps/companion/` และ Nginx CSS Theme Overlay ใน `theme/`) โดยแบ่งงานใหม่เป็น **Track A (Rain)**: `apps/companion/` + `theme/` และ **Track B (Sobree)**: `infra/` + `lab/` หากข้อความเดิมด้านล่างกล่าวถึงการสร้าง Mock IdP เองหรือ Headscale ให้ยึดตาม **ADR-0003** และ **REQUIREMENTS.md** เป็นหลัก
@@ -87,7 +88,7 @@ flowchart TD
 
 ## 3. โมเดลโดเมนและโครงสร้างฐานข้อมูล (Domain Model & Database Schema)
 
-คำศัพท์มาตรฐานที่ตกลงร่วมกันใน [GLOSSARY.md](../GLOSSARY.md): **`Device`**, **`VPN Peer`**, **`Routing Peer`**, **`VPN Session`**, **`VPN Policy`**, **`Companion Portal`**, **`Admin Dashboard`**
+คำศัพท์มาตรฐานที่ตกลงร่วมกันใน [GLOSSARY.md](../GLOSSARY.md): **`Device`**, **`VPN Peer`**, **`Routing Peer`**, **`VPN Session`**, **`VPN Policy`**, **`Posture Check`**, **`Audit Event`**, **`Companion Portal`**, **`Admin Dashboard`**
 
 *ครบทั้ง 8 ตารางตามแผนภาพ [1796628906420.jpg](./1796628906420.jpg):*
 
@@ -154,12 +155,12 @@ flowchart TD
 
 ---
 
-### Phase 3 — Deploy บน AWS Cloud จริง
-**เป้าหมาย**: นำ MANGO VPN ขึ้นระบบ AWS จริง *(จะออกแบบสถาปัตยกรรม AWS โดยละเอียดใน Session แยกต่างหากหลังจากผ่าน Phase 2)*
+### Phase 3 — Deploy บน AWS Cloud จริงและเตรียมพร้อม Enterprise SSO *(เปิดทำงานขนานแบบ Rolling Phase Window ตาม [ADR-0005](../docs/adr/0005-phase3-aws-and-sso-architecture.md))*
+**เป้าหมาย**: นำ MANGO VPN ขึ้น AWS ด้วย Terraform, Let's Encrypt HTTPS/STUN, รองรับการสลับไปใช้ OIDC SSO ของบริษัท และแสดงสถานะ `Posture Check` / `Audit Event` โดยให้ Track A (Rain) และ Track B (Sobree) พัฒนาขนานกันได้ทันทีโดยไม่ต้องรอกันระหว่างเฟส
 
-- จัดเตรียม AWS VPC, Linux EC2 สำหรับ WireGuard VPN Gateway, โฮสติ้งสำหรับ Portal/API, ฐานข้อมูล PostgreSQL, HTTPS/TLS และ Security Groups
-- ทดสอบ Smoke Test จากเครื่อง Windows จริงผ่านอินเทอร์เน็ตเข้าสู่ Private Subnet บน AWS VPC
-- เตรียมแผนการสลับจาก Mock IdP ไปเชื่อมต่อกับ Microsoft Entra ID (SSO ของบริษัท) เมื่อได้รับข้อมูล Tenant จากบริษัท
+- **Track B (`infra/**`, `lab/**`)**: Terraform AWS VPC (`infra/aws/`), Control-Plane EC2 (`:443/tcp` HTTP/2 + `:3478/udp` STUN + PostgreSQL พร้อมสคริปต์สำรองข้อมูล), `Routing Peer` EC2 สำหรับ Private Subnets (`10.10.20.0/24`, `10.10.10.0/24`) และสคริปต์/คู่มือสลับ Dual-Profile OIDC SSO (`localAuthDisabled: true`)
+- **Track A (`apps/companion/**`, `theme/**`)**: ป้ายแจ้งเตือนอัปเดตเวอร์ชันจาก `Posture Check` (`GET /api/posture-checks`), UX รองรับ `AUTH_PROVIDER_LABEL` / `login_expired`, หน้าดู `Audit Event` เฉพาะ `Admin` (`GET /api/events/audit`), และอัปเกรด `/api/companion/health` + structured logging สำหรับรันบน Cloud
+- **เกณฑ์ปิดเฟส (Milestone)**: ทดสอบ Smoke Test จากเครื่อง Windows จริงผ่านอินเทอร์เน็ตเข้าสู่ Private Subnet บน AWS VPC (`#124` ใช้สำหรับปิดแผนที่ Phase 3 เท่านั้น ไม่บล็อกการเขียนโค้ด)
 
 ---
 
@@ -185,4 +186,4 @@ Tech Stack ที่แนะนำสำหรับการพัฒนาด
 1. **การหมดอายุของ Session และการตัด Tunnel อัตโนมัติ *(สรุปแล้วใน ADR-0003)*:** ตั้งค่า **Peer Session Expiration (`peer_login_expiration: 28800` = 8 ชั่วโมง)** บน NetBird เพื่อตัดการเชื่อมต่อและบังคับยืนยัน TOTP MFA ใหม่อัตโนมัติเมื่อครบเวลา รวมถึงตัดสิทธิ์ทันทีเมื่อ Admin เพิกถอน `Device` หรือระงับบัญชีผู้ใช้
 2. **กลไกการสั่ง Connect ระหว่าง Portal ↔ Client Agent *(สรุปแล้วใน ADR-0003)*:** ผู้ใช้งานเชื่อมต่อผ่านแอป **NetBird Official Windows Client** (BSD-3-Clause) ซึ่งเปิดหน้ายืนยันตัวตน OIDC + TOTP บนเบราว์เซอร์ และใช้งาน **Companion Portal** สำหรับดาวน์โหลดตัวติดตั้ง ดูสถานะการเชื่อมต่อ/`VPN Peer` IP และประวัติ `VPN Session`
 3. **สถาปัตยกรรม GNS3 Lab สำหรับ Phase 2 *(สรุปแล้วใน ADR-0004)*:** รัน Docker Compose Control Plane ภายใน VM `NetBird-Server` (`192.168.50.10`) ผ่าน HTTPS (`https://*.mango.local`) ด้วย Internal Root CA ร่วมกับ `Alpine-GW` DNS/WAN Cut-off, การแคชไฟล์ GeoIP/ตัวติดตั้งแบบออฟไลน์ และเครื่อง Linux **`Routing Peer`** (`192.168.50.20`, กลุ่ม `MANGO-Routers`) สำหรับส่งต่อทราฟฟิกเข้าสู่ 2 วงแลนภายใน (`10.10.20.0/24` และ `10.10.10.0/24`)
-4. **สถาปัตยกรรม AWS Deployment (Phase 3 — รอออกแบบหลังจบ Phase 2):** กำหนดรายละเอียด VPC, ขนาด EC2, Public DNS/TLS, การเลือกใช้ RDS หรือ Self-hosted PostgreSQL และแผนสลับไปใช้ Microsoft Entra ID OIDC SSO (`localAuthDisabled: true`) หลังจากผ่านการทดสอบ Phase 2
+4. **สถาปัตยกรรม AWS Deployment และการทำงานขนานแบบ Rolling Phase Window *(สรุปแล้วใน ADR-0005)*:** ใช้ Terraform สร้าง AWS VPC เดียวพร้อม Control-Plane EC2 (Let's Encrypt `:443/tcp` + `:3478/udp` STUN + EBS PostgreSQL ที่สลับไป RDS ได้ผ่าน `DATABASE_URL`) และ `Routing Peer` EC2 สำหรับวงแลนภายใน, รองรับการสลับไปใช้ Microsoft Entra ID OIDC SSO ด้วย `.env` (`localAuthDisabled: true`, `AUTH_PROVIDER_LABEL`), ดึง `GET /api/posture-checks` และ `GET /api/events/audit` (เฉพาะ `Admin`) แบบสดใน `Companion Portal` พร้อมระบบ CI และ `infra-tools` ที่รองรับการตรวจงานข้ามเครื่องระหว่าง Windows (Rain) และ Linux (Sobree)

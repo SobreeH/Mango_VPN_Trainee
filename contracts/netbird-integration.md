@@ -1,6 +1,6 @@
 # MANGO VPN — Shared Integration Contract (Track A ↔ Track B)
 
-> **Status**: Active (Phase 2 — GNS3 Lab & HTTPS Ready)  
+> **Status**: Active (Phase 2 & Phase 3 — Rolling Window Ready; see [ADR-0004](../docs/adr/0004-phase2-gns3-lab-architecture.md) & [ADR-0005](../docs/adr/0005-phase3-aws-and-sso-architecture.md))  
 > **Owners**: Shared (`@Muhammadfarid09` Rain + `@SobreeH` Sobree)  
 > **Rule**: Any breaking change to this file requires the `shared-contract` PR label and review from both developers.
 
@@ -52,13 +52,15 @@ Rain's Companion App reads configuration exclusively from these environment vari
 | `SESSION_POLL_INTERVAL_SECONDS` | `30` | Interval for the standalone `npm run poller` worker |
 | `WINDOWS_CLIENT_DOWNLOAD_URL` | `https://pkgs.netbird.io/windows/x64` *(or `https://admin.mango.local/downloads/...` in offline lab)* | Official NetBird Windows VPN Client installer link shown in Companion Portal |
 | `NODE_EXTRA_CA_CERTS` | `/etc/ssl/mango/ca.crt` *(Phase 2 TLS overlay only)* | Optional Node.js runtime env var injected by `infra/docker-compose.tls.yml` so `companion` trusts the internal lab Root CA |
+| `MIN_WINDOWS_CLIENT_VERSION` | `0.35.0` *(optional fallback)* | Fallback minimum Windows VPN Client version used when `GET /api/posture-checks` has no `nb_version_check` entry |
+| `AUTH_PROVIDER_LABEL` | `""` *(optional, e.g. `"Microsoft Entra ID"`)* | Optional custom identity provider label shown on the Companion Portal sign-in CTA during Phase 3 corporate OIDC SSO cutover |
 
 ---
 
 ## 3. Authentication, Role Resolution & i18n (`apps/companion/`)
 
 - **OIDC Flow**: Standard **OIDC Authorization Code + PKCE** (`Auth.js v5` or `openid-client`) with an HTTP-only session cookie against `OIDC_ISSUER_URL` (redirect URI: `${APP_PUBLIC_URL}/api/auth/callback`).
-- **Role Resolution (`Admin` vs `User`)**: Resolved by matching the authenticated OIDC user's `email` against NetBird `GET /api/users` (cached briefly server-side) so no custom Dex claim mapping is required and Phase 3 company SSO cutover works seamlessly.
+- **Role Resolution (`Admin` vs `User`)**: Resolved by matching the authenticated OIDC user's `email` against NetBird `GET /api/users` (cached briefly server-side) so no custom Dex claim mapping is required and Phase 3 company SSO cutover works seamlessly. If a newly authenticated external OIDC/SSO user's `email` does not yet appear in `GET /api/users`, `apps/companion/` must default safely to least-privilege `user` role (never throwing a `500` or granting `Admin`).
 - **Local Mock Mode (`NETBIRD_API_MODE=mock`)**: Provides a dev-only user switcher (`Admin` / `User`) and deterministic NetBird fixtures so Rain can run `apps/companion/` + `apps/companion/docker-compose.dev.yml` (Postgres-only) completely offline.
 - **Multilingual UI (Thai + English)**: Companion Portal supports **`th` and `en`** via JSON dictionaries (`apps/companion/messages/th.json`, `apps/companion/messages/en.json`) with a language toggle. NetBird's **Admin Dashboard** remains unmodified upstream English.
 
@@ -99,6 +101,46 @@ In `NETBIRD_API_MODE=live`, `apps/companion/` calls NetBird with `Authorization:
   }
 ]
 ```
+
+### `GET /api/posture-checks` (Used to resolve active minimum Windows VPN Client version `Posture Check`)
+```json
+[
+  {
+    "id": "pc-uuid-001",
+    "name": "MANGO Minimum Windows Client Version",
+    "description": "Enforces minimum NetBird Windows VPN Client version (0.35.0)",
+    "checks": {
+      "nb_version_check": {
+        "min_version": "0.35.0"
+      }
+    }
+  }
+]
+```
+- **Resolution Rule (`apps/companion/`)**: Read the highest `checks.nb_version_check.min_version` returned by `GET /api/posture-checks` (falling back to `MIN_WINDOWS_CLIENT_VERSION`, default `"0.35.0"`, if no `nb_version_check` posture check is configured) so live `Admin Dashboard` updates reflect immediately in `Companion Portal` without restarting containers.
+
+### `GET /api/events/audit` (Used strictly for `Admin`-only `Audit Event` visibility in `Companion Portal`)
+```json
+[
+  {
+    "id": "123",
+    "timestamp": "2026-12-11T08:00:00Z",
+    "activity": "Peer added to account",
+    "activity_code": "user.peer.add",
+    "initiator_id": "user-uuid-001",
+    "initiator_name": "Alice",
+    "initiator_email": "alice@company.local",
+    "target_id": "peer-uuid-001",
+    "meta": {
+      "name": "DESKTOP-WIN11-01",
+      "fqdn": "desktop-win11-01.netbird.cloud"
+    }
+  }
+]
+```
+- **Schema Normalization & RBAC Invariant (`apps/companion/`)**:
+  - NetBird `v0.84.1` may emit `id` as either a JSON `number` or `string`; `apps/companion/` must coerce `id` to `string` (`z.union([z.string(), z.number()]).transform(String)`) and treat `meta` and optional fields (`initiator_name`, `initiator_email`, `target_id`) defensively.
+  - **Strict `Admin` RBAC**: `Audit Event` data contains tenant-wide user, `Device`, and `VPN Policy` activity and **must never** be returned to non-`Admin` users (any Companion `Audit Event` API endpoint must return HTTP `401` when unauthenticated and HTTP `403` when the resolved role is not `admin`).
 
 ---
 
