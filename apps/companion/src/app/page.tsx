@@ -57,7 +57,7 @@ export default async function HomePage() {
   let initialSessions: SerializedSession[] = [];
   let initialPagination = { page: 1, pageSize: 10, total: 0, totalPages: 1 };
 
-  if (user) {
+  if (user && user.provisioned !== false) {
     const [allPeers, allUsers, postureChecks] = await Promise.all([
       netbirdClient.listPeers(),
       netbirdClient.listUsers(),
@@ -112,6 +112,7 @@ export default async function HomePage() {
   const windowsDownloadUrl =
     process.env.WINDOWS_CLIENT_DOWNLOAD_URL ||
     "https://pkgs.netbird.io/windows/x64";
+  const authProviderLabel = process.env.AUTH_PROVIDER_LABEL?.trim() || "";
 
   return (
     <PortalClient
@@ -125,6 +126,7 @@ export default async function HomePage() {
       initialSessions={initialSessions}
       initialPagination={initialPagination}
       minClientVersion={minClientVersion || DEFAULT_MIN_WINDOWS_CLIENT_VERSION}
+      authProviderLabel={authProviderLabel}
       windowsDownloadUrl={windowsDownloadUrl}
       adminDashboardUrl={deriveAdminDashboardUrl()}
     />

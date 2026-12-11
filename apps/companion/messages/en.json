@@ -38,6 +38,8 @@
     "welcomeTitle": "Sign In",
     "welcomeBody": "Authenticate with your company account and 6-digit TOTP MFA via MANGO SSO",
     "signInButton": "Sign in with OIDC + TOTP MFA",
+    "signInWithProvider": "Sign in with",
+    "ssoProviderBadge": "SSO Provider",
     "itHelpNote": "Accounts are managed by IT Admin. Contact IT support if you cannot sign in.",
     "mockHint": "Local mock mode (NETBIRD_API_MODE=mock) — choose a test account below",
     "specTunnel": "WireGuard® Encrypted Tunnel",
@@ -96,6 +98,21 @@
     "upgradeCta": "Download latest client",
     "badgeOutdated": "Update Required",
     "badgeCompliant": "Compliant"
+  },
+  "reauth": {
+    "badge": "Re-Authentication Required (8h TTL)",
+    "bannerTitle": "VPN Session Expired — Re-Authenticate in Windows VPN Client",
+    "bannerBody": "For security, VPN peer sessions expire every 8 hours. Follow these steps to reconnect:",
+    "affectedLabel": "Devices requiring re-authentication",
+    "step1": "Open the NetBird Windows Client app (bottom-right System Tray icon)",
+    "step2": "Click Connect / Sign in and authenticate with your corporate account and MFA",
+    "step3": "Return here and click Refresh above to confirm Connected status"
+  },
+  "unprovisioned": {
+    "badge": "Pending Provisioning",
+    "bannerTitle": "Signed in via SSO — Account Not Yet Provisioned in NetBird",
+    "bannerBody": "Your corporate SSO sign-in succeeded, but no NetBird user record or Devices are linked yet. Sign in once from the NetBird Windows VPN Client or contact IT Admin to assign your VPN Policy.",
+    "setupCta": "Open Windows Setup Guide"
   },
   "onboarding": {
     "title": "Install & Connect Windows VPN Client",

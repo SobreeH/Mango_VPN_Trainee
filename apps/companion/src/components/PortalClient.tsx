@@ -57,6 +57,7 @@ export interface PortalClientProps {
     totalPages: number;
   };
   minClientVersion?: string;
+  authProviderLabel?: string;
   windowsDownloadUrl: string;
   adminDashboardUrl: string;
 }
@@ -103,6 +104,11 @@ function shortUserName(email: string): string {
   return idx > 0 ? email.slice(0, idx) : email;
 }
 
+function formatVersionTag(version: string): string {
+  const cleaned = version.trim().replace(/^v+/i, "");
+  return cleaned ? `v${cleaned}` : "";
+}
+
 export function PortalClient({
   initialLocale,
   initialTheme = "light",
@@ -113,6 +119,7 @@ export function PortalClient({
   initialSessions,
   initialPagination,
   minClientVersion = DEFAULT_MIN_WINDOWS_CLIENT_VERSION,
+  authProviderLabel = "",
   windowsDownloadUrl,
   adminDashboardUrl,
 }: PortalClientProps) {
@@ -172,6 +179,9 @@ export function PortalClient({
 
   const t = getMessages(locale);
   const isAdmin = user?.role === "admin";
+  const isUnprovisioned = user?.provisioned === false;
+  const trimmedAuthProviderLabel = authProviderLabel.trim();
+  const minVersionDisplay = formatVersionTag(minClientVersion) || "v0.35.0";
   const connectedDevices = devices.filter(
     (d) => d.connected && !d.login_expired
   );
@@ -459,12 +469,22 @@ export function PortalClient({
           <section className="auth-card">
             <h2>{t.auth.welcomeTitle}</h2>
             <p className="auth-card-desc">{t.auth.welcomeBody}</p>
+            {trimmedAuthProviderLabel && (
+              <div className="auth-provider-pill">
+                <span className="auth-provider-kicker">
+                  {t.auth.ssoProviderBadge}:
+                </span>{" "}
+                <strong>{trimmedAuthProviderLabel}</strong>
+              </div>
+            )}
             <a
               href="/api/auth/login"
               className="btn btn-primary"
               style={{ width: "100%" }}
             >
-              {t.auth.signInButton}
+              {trimmedAuthProviderLabel
+                ? `${t.auth.signInWithProvider} ${trimmedAuthProviderLabel}`
+                : t.auth.signInButton}
             </a>
             <p className="auth-it-note">{t.auth.itHelpNote}</p>
 
@@ -554,14 +574,17 @@ export function PortalClient({
                       <strong>{device.name}</strong>
                       <div className="device-version-row">
                         <span className="device-meta">
-                          {device.os} · v{device.version}
+                          {device.os}
+                          {formatVersionTag(device.version)
+                            ? ` · ${formatVersionTag(device.version)}`
+                            : ""}
                           {isAdmin && userEmailById.get(device.user_id)
                             ? ` · ${userEmailById.get(device.user_id)}`
                             : ""}
                         </span>
                         {isOutdated ? (
                           <span className="version-badge version-badge-outdated">
-                            {t.posture.badgeOutdated} (v{minClientVersion}+)
+                            {t.posture.badgeOutdated} ({minVersionDisplay}+)
                           </span>
                         ) : (
                           <span className="version-badge version-badge-ok">
@@ -922,6 +945,70 @@ export function PortalClient({
             </div>
           </header>
 
+          {isUnprovisioned && (
+            <section
+              className="info-banner"
+              role="status"
+              aria-label={t.unprovisioned.bannerTitle}
+            >
+              <div className="posture-banner-copy">
+                <div className="banner-title-row">
+                  <span className="status-pill pill-teal">
+                    {t.unprovisioned.badge}
+                  </span>
+                  <span className="info-banner-title">
+                    {t.unprovisioned.bannerTitle}
+                  </span>
+                </div>
+                <p className="posture-banner-body">
+                  {t.unprovisioned.bannerBody}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-teal btn-sm"
+                onClick={() => selectTab("setup")}
+              >
+                <DownloadIcon size={14} />
+                <span>{t.unprovisioned.setupCta}</span>
+              </button>
+            </section>
+          )}
+
+          {expiredDevices.length > 0 && (
+            <section
+              className="reauth-banner"
+              role="alert"
+              aria-label={t.reauth.bannerTitle}
+            >
+              <div className="posture-banner-copy">
+                <div className="banner-title-row">
+                  <span className="status-pill pill-warning">
+                    <span className="status-dot" aria-hidden="true" />
+                    {t.reauth.badge}
+                  </span>
+                  <span className="posture-banner-title">
+                    {t.reauth.bannerTitle}
+                  </span>
+                </div>
+                <p className="posture-banner-body">{t.reauth.bannerBody}</p>
+                <div className="posture-banner-meta">
+                  <span>
+                    {t.reauth.affectedLabel}:{" "}
+                    <strong>
+                      {expiredDevices.map((d) => d.name).join(", ")}
+                    </strong>
+                  </span>
+                </div>
+                <ol className="reauth-steps">
+                  <li>{t.reauth.step1}</li>
+                  <li>{t.reauth.step2}</li>
+                  <li>{t.reauth.step3}</li>
+                </ol>
+              </div>
+            </section>
+          )}
+
           {outdatedDevices.length > 0 && (
             <section
               className="posture-banner"
@@ -936,12 +1023,12 @@ export function PortalClient({
                 <div className="posture-banner-meta">
                   <span>
                     {t.posture.minVersionLabel}:{" "}
-                    <code className="mono-code">v{minClientVersion}</code>
+                    <code className="mono-code">{minVersionDisplay}</code>
                   </span>
                   <span>
                     · {t.posture.affectedDevicesLabel}:{" "}
                     {outdatedDevices
-                      .map((d) => `${d.name} (v${d.version})`)
+                      .map((d) => `${d.name} (${formatVersionTag(d.version)})`)
                       .join(", ")}
                   </span>
                 </div>

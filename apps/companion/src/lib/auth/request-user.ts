@@ -12,6 +12,8 @@ export interface AuthenticatedUser {
   email: string;
   name: string;
   role: CompanionRole;
+  /** False when OIDC login succeeded but user email is not yet in NetBird GET /api/users */
+  provisioned?: boolean;
 }
 
 export const SESSION_COOKIE_NAME = "mango_session";
@@ -80,6 +82,18 @@ function toAuthenticatedUser(user: NetBirdUser): AuthenticatedUser {
     email: user.email,
     name: user.name,
     role: normalizeRole(user.role),
+    provisioned: true,
+  };
+}
+
+function toUnprovisionedUser(email: string): AuthenticatedUser {
+  const localPart = email.split("@")[0]?.trim();
+  return {
+    id: `unprovisioned:${email.toLowerCase()}`,
+    email,
+    name: localPart || email,
+    role: "user",
+    provisioned: false,
   };
 }
 
@@ -156,9 +170,12 @@ export async function resolveUserFromCookieHeader(
           u.email.length > 0 &&
           u.email.toLowerCase() === verified.email.toLowerCase()
       );
-      if (matched && !matched.is_blocked) {
-        return toAuthenticatedUser(matched);
+      if (matched) {
+        return matched.is_blocked ? null : toAuthenticatedUser(matched);
       }
+      // Valid OIDC session not yet synced/provisioned in NetBird GET /api/users:
+      // default safely to least-privilege "user" role with provisioned: false.
+      return toUnprovisionedUser(verified.email);
     }
   }
 
