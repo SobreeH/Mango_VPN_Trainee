@@ -86,7 +86,7 @@
 When a user loses their authenticator device, reset their TOTP MFA secret so they are prompted to scan a new QR code on next sign-in:
 
 ```bash
-./infra/scripts/bootstrap-auth.sh --reset-mfa --email alice@company.local
+./infra/scripts/bootstrap-auth.sh --reset-mfa alice@company.local
 ```
 
 ### 2.3 Device Revocation, User Blocking & `Audit Event` Review / การเพิกถอนสิทธิ์เครื่องและตรวจประวัติ Audit
@@ -124,12 +124,14 @@ MANGO VPN supports zero-code cutover from embedded Dex + TOTP to external corpor
 
 ```bash
 # Preview and apply external OIDC / Entra ID cutover
-./infra/scripts/configure-sso-cutover.sh --mode external-oidc --dry-run
-./infra/scripts/configure-sso-cutover.sh --mode external-oidc
+./infra/scripts/configure-sso-cutover.sh --mode external --dry-run
+./infra/scripts/configure-sso-cutover.sh --mode external --register-idp
 
 # Roll back to embedded Dex + TOTP if needed
 ./infra/scripts/configure-sso-cutover.sh --mode dex
 ```
+
+> **Lockout Guard / การป้องกันล็อกเอาต์แอดมิน**: When `NETBIRD_API_TOKEN` is set, `--mode external` requires `--register-idp` (recommended, verifies/registers the external IdP in NetBird) or `--allow-unverified-idp`; otherwise the script exits safely to prevent admin lockout. *(หากกำหนด `NETBIRD_API_TOKEN` ไว้ ต้องระบุ `--register-idp` หรือ `--allow-unverified-idp` ควบคู่กับ `--mode external` เพื่อป้องกันไม่ให้แอดมินถูกล็อกออกจากระบบ)*
 
 Set `AUTH_PROVIDER_LABEL="Microsoft Entra ID"` in `infra/.env` so the **Companion Portal** sign-in button automatically displays the corporate SSO brand label.
 
@@ -147,5 +149,7 @@ Set `AUTH_PROVIDER_LABEL="Microsoft Entra ID"` in `infra/.env` so the **Companio
    ./infra/scripts/teardown-aws.sh --dry-run
 
    # Execute backup-verified terraform destroy + EC2/EBS/EIP/NAT cost-guard audit
-   ./infra/scripts/teardown-aws.sh --yes
+   # --backup-mode supports: aws-snapshot (default) | local | skip
+   # Add --auto-approve to skip Terraform's interactive confirmation prompt
+   ./infra/scripts/teardown-aws.sh --confirm-destroy --backup-mode aws-snapshot
    ```
