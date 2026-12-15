@@ -17,7 +17,8 @@
 2. Sign in with your company account (OIDC + TOTP MFA, or your company SSO provider such as **Microsoft Entra ID** when enabled).
    - **First-time TOTP MFA enrollment**: Scan the displayed QR code with **Microsoft Authenticator** or **Google Authenticator**, then enter the 6-digit code to activate MFA.
    - **Unprovisioned SSO notice**: If your account is new and not yet synced to NetBird, the **Companion Portal** safely shows an onboarding notice; contact IT Support to finish provisioning.
-3. Navigate to the **Setup Guide** tab and click **Download Windows VPN Client** to download and install the official NetBird Windows VPN Client (BSD-3-Clause).
+3. Navigate to the **Setup Guide** tab and click **Download Windows VPN Client** to download `mango-vpn-setup.exe` — the Mango-branded Windows **`VPN Client`** (`BSD-3-Clause`, built with native `TH` / `EN` UI and pre-configured Management URL).
+   - **Test-drive / lab Windows SmartScreen note**: On unsigned test-drive builds, verify the installer checksum against `/downloads/SHA256SUMS.txt` (`Get-FileHash .\mango-vpn-setup.exe -Algorithm SHA256`), then click **More info → Run anyway** if Windows SmartScreen prompts.
 
 **ภาษาไทย:**
 1. เปิดเว็บ **Companion Portal** บนเบราว์เซอร์ (รองรับทั้งภาษาไทย `TH` / อังกฤษ `EN` และโหมดสว่าง/มืด):
@@ -27,21 +28,22 @@
 2. กดเข้าสู่ระบบด้วยบัญชีบริษัท (OIDC + TOTP MFA หรือปุ่ม SSO องค์กร เช่น **Microsoft Entra ID**)
    - **กรณีล็อกอินครั้งแรก**: สแกน QR Code ด้วยแอป **Microsoft Authenticator** หรือ **Google Authenticator** แล้วกรอกรหัส 6 หลักเพื่อเปิดใช้งาน TOTP MFA
    - **กรณีขึ้นข้อความรอบัญชีซิงก์**: หากเพิ่งใช้ SSO ครั้งแรกและยังไม่มีสิทธิ์ในระบบ หน้าเว็บจะแสดงข้อความแนะนำอย่างปลอดภัย กรุณาแจ้งฝ่าย IT เพื่ออนุมัติบัญชี
-3. ไปที่เมนู **ติดตั้งโปรแกรม** แล้วกดปุ่ม **ดาวน์โหลด Windows VPN Client** เพื่อติดตั้งโปรแกรม NetBird Windows Client อย่างเป็นทางการ
+3. ไปที่เมนู **ติดตั้งโปรแกรม** แล้วกดปุ่ม **ดาวน์โหลด Windows VPN Client** เพื่อดาวน์โหลดไฟล์ `mango-vpn-setup.exe` (**MANGO VPN Client** รองรับเมนูภาษาไทย `TH` / อังกฤษ `EN` และตั้งค่า URL เซิร์ฟเวอร์ให้อัตโนมัติ)
+   - **หมายเหตุสำหรับเครื่องทดสอบ (Windows SmartScreen)**: หากเป็นตัวติดตั้งโหมดทดสอบที่ยังไม่ได้ฝังใบรับรอง Code Signing ให้ตรวจค่า SHA-256 เทียบกับ `/downloads/SHA256SUMS.txt` (`Get-FileHash .\mango-vpn-setup.exe -Algorithm SHA256`) แล้วกด **More info → Run anyway** บนหน้าต่าง SmartScreen เพื่อเริ่มติดตั้ง
 
 ---
 
 ### 1.2 Connecting, Multi-Device Static `VPN Peer` IP & `VPN Session` History / การเชื่อมต่อ VPN และดูประวัติ
 
 **English:**
-1. Open the **NetBird Windows Client** icon in the Windows bottom-right **System Tray** and click **Connect** *(the VPN tunnel toggle lives in the desktop client, not in the web browser)*.
+1. Open the **MANGO VPN Client** icon in the Windows bottom-right **System Tray** (supports `TH` / `EN` menus) and click **Connect** *(the VPN tunnel toggle lives in the desktop `VPN Client`, not in the web browser)*.
 2. Complete the browser OIDC + 6-digit TOTP MFA prompt. Once connected, your Windows **`Device`** receives a persistent static **`VPN Peer`** IP (`100.64.x.x`) that remains bound to that `Device` across reconnects (multiple `Devices` per user are supported).
 3. In the **Companion Portal**:
    - **Overview / Devices**: Verify `Portal Online`, view all your registered Windows `Devices`, and click the copy icon to copy your static `VPN Peer` IP.
    - **VPN Session History**: Search by `Device` name or `VPN Peer` IP, filter by status (`Active`, `Disconnected`, `Expired`), or click **Export CSV** (UTF-8 BOM compatible with Thai Excel).
 
 **ภาษาไทย:**
-1. เปิดแอป **NetBird Windows Client** ที่ไอคอนมุมขวาล่าง (**System Tray**) ของ Windows แล้วกด **Connect** *(ปุ่มเปิด/ปิดอุโมงค์ VPN อยู่ในแอป Windows ไม่ได้กดบนหน้าเว็บ)*
+1. เปิดแอป **MANGO VPN Client** ที่ไอคอนมุมขวาล่าง (**System Tray**) ของ Windows (เลือกเปลี่ยนภาษา `TH` / `EN` ได้ในแอป) แล้วกด **Connect** *(ปุ่มเปิด/ปิดอุโมงค์ VPN อยู่ในแอป Windows `VPN Client` ไม่ได้กดบนหน้าเว็บ)*
 2. ยืนยันตัวตนผ่านหน้าเว็บและกรอกรหัส TOTP 6 หลัก เมื่อเชื่อมต่อสำเร็จ เครื่อง **`Device`** ของคุณจะได้รับ **Static `VPN Peer` IP** (`100.64.x.x`) ประจำเครื่องเดิมทุกครั้งที่เชื่อมต่อใหม่ (หนึ่งผู้ใช้ลงทะเบียนได้หลายเครื่อง)
 3. บนหน้าเว็บ **Companion Portal**:
    - **ภาพรวม / Device ของฉัน**: ตรวจสอบสถานะ `Portal ออนไลน์`, ดูรายการ `Device` ที่เชื่อมต่อ และกดปุ่มคัดลอก `VPN Peer` IP ได้ทันที
@@ -53,17 +55,17 @@
 
 **English:**
 - **8-Hour MFA Session Expiration (`login_expired`)**: Every 8 hours, your VPN session requires fresh MFA verification. When the **Companion Portal** displays the **Re-Authentication Required** banner:
-  1. Open the NetBird Windows Client in the System Tray.
+  1. Open the **MANGO VPN Client** in the System Tray.
   2. Click **Disconnect** (if still shown) and click **Connect** again.
   3. Complete the OIDC + 6-digit TOTP MFA sign-in. Your `Device` resumes with the same static `VPN Peer` IP and opens a new `VPN Session`.
-- **`Posture Check` Outdated Client Warning**: If the **Companion Portal** displays the **Windows VPN Client Update Required** banner (e.g., `v0.32.1 < v0.35.0`), click **Download latest client**, install the update, and reconnect so private network access is restored.
+- **`Posture Check` Outdated Client Warning**: If the **Companion Portal** displays the **Windows VPN Client Update Required** banner (e.g., `v0.32.1 < v0.35.0`), click **Download latest client** (`mango-vpn-setup.exe`), install the update, and reconnect so private network access is restored.
 
 **ภาษาไทย:**
 - **กรณี Session ครบ 8 ชั่วโมง (`login_expired` — ต้องยืนยัน MFA ใหม่)**: เมื่อหน้า **Companion Portal** แสดงแบนเนอร์แจ้งเตือนให้ยืนยันตัวตนใหม่:
-  1. เปิดแอป NetBird Windows Client ที่มุมขวาล่าง (System Tray)
+  1. เปิดแอป **MANGO VPN Client** ที่มุมขวาล่าง (System Tray)
   2. กด **Disconnect** แล้วกด **Connect** ใหม่อีกครั้ง
   3. ล็อกอินและกรอกรหัส TOTP 6 หลัก เครื่องของคุณจะกลับมาออนไลน์ด้วย `VPN Peer` IP เดิมทันที
-- **กรณีขึ้นแบนเนอร์ `Posture Check` (เวอร์ชันโปรแกรมเก่ากว่าเกณฑ์)**: กดปุ่ม **ดาวน์โหลดเวอร์ชันล่าสุด** จากแบนเนอร์หรือในตาราง `Device` เพื่อติดตั้งตัวอัปเดตแล้วเชื่อมต่อใหม่ เพื่อให้เข้าถึงเครือข่ายภายในบริษัทได้ตามปกติ
+- **กรณีขึ้นแบนเนอร์ `Posture Check` (เวอร์ชันโปรแกรมเก่ากว่าเกณฑ์)**: กดปุ่ม **ดาวน์โหลดเวอร์ชันล่าสุด** (`mango-vpn-setup.exe`) จากแบนเนอร์หรือในตาราง `Device` เพื่อติดตั้งตัวอัปเดตแล้วเชื่อมต่อใหม่ เพื่อให้เข้าถึงเครือข่ายภายในบริษัทได้ตามปกติ
 
 ---
 
@@ -76,7 +78,7 @@
 
 ### 2.1 User & Role Management / การจัดการผู้ใช้และสิทธิ์
 
-- Open the **Admin Dashboard** (`https://admin.<domain>`, or click **Open Admin Dashboard** in the **Companion Portal** sidebar).
+- Open the Mango-branded **Admin Dashboard** (`https://admin.<domain>`, or click **Open Admin Dashboard** in the **Companion Portal** sidebar; per `ADR-0006`, `mango-dashboard` also links its `AGPL-3.0` Corresponding Source archive at `/downloads/mango-dashboard-source.tar.gz` and serves `/downloads/mango-vpn-setup.exe` + `/downloads/SHA256SUMS.txt`).
 - Assign users to the **`Admin`** group (full access to `10.10.0.0/16` + Admin Dashboard + `Companion Portal` org-wide views and **`Audit Event`** tab) or **`User`** group (restricted to `10.10.20.0/24` TCP `80/443`).
 - Non-user infrastructure **`Routing Peers`** enroll via Setup Key into group **`MANGO-Routers`** and are automatically excluded from `vpn_sessions` and `Companion Portal` `Device` views.
 

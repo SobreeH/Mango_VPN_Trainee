@@ -1,13 +1,13 @@
 # MANGO VPN — Agent Guardrails
 
 **Active Rolling Phase Window**: `Phase 2 Verification (#105) + Phase 3 AWS & SSO (#116) + Phase 4 Capstone Handover (#127)`  
-[ADR-0003](docs/adr/0003-open-source-vpn-foundation.md), [ADR-0004](docs/adr/0004-phase2-gns3-lab-architecture.md), and [ADR-0005](docs/adr/0005-phase3-aws-and-sso-architecture.md) are **Accepted**. Under the **Rolling Phase Window**, Track A and Track B advance across phases independently once a phase's `shared-contract` specification merges; human verification milestones (`#110`, `#126`, `#124`, `#134`) gate closing their phase map only and never block `ready-for-agent` coding.
+[ADR-0003](docs/adr/0003-open-source-vpn-foundation.md), [ADR-0004](docs/adr/0004-phase2-gns3-lab-architecture.md), [ADR-0005](docs/adr/0005-phase3-aws-and-sso-architecture.md), and [ADR-0006](docs/adr/0006-full-surface-mango-branding.md) are **Accepted**. Under the **Rolling Phase Window**, Track A and Track B advance across phases independently once a phase's `shared-contract` specification merges; human verification milestones (`#110`, `#126`, `#124`, `#134`) gate closing their phase map only and never block `ready-for-agent` coding.
 
 ## Context Pointers
 
-- **Architecture decisions (source of truth)**: read [`docs/adr/0003-open-source-vpn-foundation.md`](docs/adr/0003-open-source-vpn-foundation.md), [`docs/adr/0004-phase2-gns3-lab-architecture.md`](docs/adr/0004-phase2-gns3-lab-architecture.md), [`docs/adr/0005-phase3-aws-and-sso-architecture.md`](docs/adr/0005-phase3-aws-and-sso-architecture.md), and [`contracts/netbird-integration.md`](contracts/netbird-integration.md) before writing any code.
+- **Architecture decisions (source of truth)**: read [`docs/adr/0003-open-source-vpn-foundation.md`](docs/adr/0003-open-source-vpn-foundation.md), [`docs/adr/0004-phase2-gns3-lab-architecture.md`](docs/adr/0004-phase2-gns3-lab-architecture.md), [`docs/adr/0005-phase3-aws-and-sso-architecture.md`](docs/adr/0005-phase3-aws-and-sso-architecture.md), [`docs/adr/0006-full-surface-mango-branding.md`](docs/adr/0006-full-surface-mango-branding.md), and [`contracts/netbird-integration.md`](contracts/netbird-integration.md) before writing any code.
 - **Project scope & phased roadmap**: read [`.requirements/REQUIREMENTS.md`](.requirements/REQUIREMENTS.md) (Thai: [`.requirements/REQUIREMENTS.th.md`](.requirements/REQUIREMENTS.th.md)).
-- **Domain terminology**: read [`GLOSSARY.md`](GLOSSARY.md) before naming tables, APIs, types, or docs; use canonical terms (`Device`, `VPN Peer`, `Routing Peer`, `VPN Session`, `VPN Policy`, `Posture Check`, `Audit Event`, `Companion Portal`, `Admin Dashboard`) and avoid listed synonyms.
+- **Domain terminology**: read [`GLOSSARY.md`](GLOSSARY.md) before naming tables, APIs, types, or docs; use canonical terms (`Device`, `VPN Client`, `VPN Peer`, `Routing Peer`, `VPN Session`, `VPN Policy`, `Posture Check`, `Audit Event`, `Companion Portal`, `Admin Dashboard`) and avoid listed synonyms.
 - **OpenCode delegation (`psu-dot-blue`)**: load the global `provision-psu-models` skill (`~/.gemini/config/skills/provision-psu-models/SKILL.md`) before spawning OpenCode CLI workers.
 
 ## Strict Track Ownership & Directory Boundaries
@@ -33,14 +33,14 @@ Two developers work in parallel using agentic coding. **Hard-stop rule**: before
   - **English prompt** → assume the active developer is **Sobree (`track:b`, `@SobreeH`)**. Reply in **English** and enforce **Track B** boundaries (`infra/**`, `lab/**` only).
   - When uncertain (or when a task touches `shared-contract` files), verify the active GitHub user with `gh api user --jq .login` (`Muhammadfarid09` = Rain / `track:a`, `SobreeH` = Sobree / `track:b`) and ask before editing outside the confirmed track.
 - **Guardrails Apply Equally**: Enforce **100% of the guardrails** in this file regardless of prompt language.
-- **Code & Git**: Keep code identifiers, DB columns, API paths, branch names, and commit messages in **English** using canonical [`GLOSSARY.md`](GLOSSARY.md) terms (`Device`, `VPN Peer`, `Routing Peer`, `VPN Session`, `VPN Policy`, `Posture Check`, `Audit Event`, `Companion Portal`, `Admin Dashboard`). PR descriptions and issue comments may be English or bilingual (Thai + English).
+- **Code & Git**: Keep code identifiers, DB columns, API paths, branch names, and commit messages in **English** using canonical [`GLOSSARY.md`](GLOSSARY.md) terms (`Device`, `VPN Client`, `VPN Peer`, `Routing Peer`, `VPN Session`, `VPN Policy`, `Posture Check`, `Audit Event`, `Companion Portal`, `Admin Dashboard`). PR descriptions and issue comments may be English or bilingual (Thai + English).
 
 ### สรุปกฎเหล็กสำหรับนักพัฒนาและ AI Agent (Thai Quick Guardrails — Track A / Rain)
 
 - **ขอบเขตโฟลเดอร์ (ห้ามแก้ข้ามสายเด็ดขาด)**:
   - **Rain (`track:a`)** แก้ไขได้เฉพาะ `apps/companion/**` และ `theme/**` เท่านั้น
   - **ห้ามแก้ไข** `infra/**`, `lab/**`, `contracts/**`, `GLOSSARY.md`, `docs/adr/**`, `.github/**`, `.githooks/**` หากงานดูเหมือนต้องแก้ไฟล์เหล่านี้ให้ **หยุดและถามคนก่อนเสมอ**
-- **กฎ AGPLv3 (ห้ามละเมิด)**: ห้าม clone, fork, copy หรือแก้ไขซอร์สโค้ดของ `netbird-server` และ `netbirdio/dashboard` โดยเด็ดขาด ให้คุยผ่าน NetBird HTTP REST API และปรับธีมผ่านไฟล์ CSS ใน `theme/` เท่านั้น
+- **กฎลิขสิทธิ์ AGPLv3 & BSD-3 ([ADR-0006](docs/adr/0006-full-surface-mango-branding.md))**: ห้ามแก้ไขหรือ vendor ซอร์สโค้ดของ `netbird-server` ลงใน Git โดยเด็ดขาด ส่วน `Admin Dashboard` (`AGPLv3` pinned build ใน `infra/dashboard/` พร้อมลิงก์ดาวน์โหลดซอร์สโค้ดตาม Section 13 ที่ `/downloads/mango-dashboard-source.tar.gz`) และ Windows `VPN Client` (`BSD-3-Clause` pinned build ใน `infra/vpn-client/` ที่คงประกาศลิขสิทธิ์ BSD-3) ให้ปรับสกินผ่านไฟล์แบรนด์ใน `theme/` และสคริปต์ build ใน `infra/` เท่านั้น
 - **ความปลอดภัย / ความลับ**: ห้าม commit ไฟล์ `.env`, `*.key`, `*.pem`, `*.crt`, `*.conf` หรือ log รหัสผ่าน / JWT / OIDC token / NetBird PAT ให้ commit เฉพาะ `.env.example`
 - **ขั้นตอนการทำงานทุกครั้ง (ไม่ต้องใช้ Slash Skill ก็ทำตามได้)**:
   1. ตั้งค่า git hooks ครั้งแรกหลัง clone: `git config core.hooksPath .githooks`
@@ -92,7 +92,7 @@ Invoke [`/mango-autopilot`](.agents/skills/mango-autopilot/SKILL.md) in **Gemini
 
 ## VPN, Legal & Security Invariants
 
-- **Mandatory AGPLv3 Guardrail**: **NEVER clone, fork, vendor, or modify `netbird-server` or `netbirdio/dashboard` source code.** Always deploy unmodified upstream containers, keep `apps/companion/` communicating solely over NetBird's HTTP REST API, and preserve NetBird's copyright/license attribution notices.
+- **Upstream License & AGPLv3 Guardrail ([ADR-0006](docs/adr/0006-full-surface-mango-branding.md))**: **NEVER modify `netbird-server` source code or vendor upstream NetBird repositories into Git.** Deploy `netbird-server` unmodified, keep `apps/companion/` communicating solely over NetBird's HTTP REST API, serve the Corresponding Source archive (`/downloads/mango-dashboard-source.tar.gz`) with prominent UI attribution for the pinned `AGPLv3` `Admin Dashboard` build (`infra/dashboard/`), and retain NetBird's `BSD-3-Clause` copyright notices in the pinned Windows `VPN Client` build (`infra/vpn-client/`).
 - **Secrets**: Load runtime secrets and config from `.env` files; commit only `.env.example` templates. Never commit `.env`, `*.key`, `*.pem`, `*.crt`, `privatekey`, `presharedkey`, or WireGuard `*.conf` files.
 - **Logging**: Never log raw passwords, JWTs, OIDC tokens, NetBird PATs, TOTP secrets, or WireGuard private keys.
 - **Auth & Mock Boundary**: Keep `NETBIRD_API_MODE=mock` strictly for local dev/tests; production paths must authenticate via NetBird's OIDC issuer (embedded Dex in Phase 1–2 → company SSO in Phase 3) and enforce TOTP MFA + `VPN Policy`.

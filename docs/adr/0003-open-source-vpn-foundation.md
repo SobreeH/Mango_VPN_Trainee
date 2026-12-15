@@ -1,6 +1,6 @@
 # ADR-0003: Adopt NetBird Self-Hosted as the Open-Source WireGuard VPN Foundation
 
-- **Status**: Accepted *(Phase 0 complete; repo advanced to Phase 1)*
+- **Status**: Accepted *(Phase 0 complete; Admin Dashboard & Windows `VPN Client` branding constraints partially superseded by [ADR-0006](./0006-full-surface-mango-branding.md))*
 - **Date**: 2026-12-08
 - **Phase**: Phase 0 — Open-Source Foundation Evaluation
 - **Supersedes**: [ADR-0002](./0002-mock-idp-for-future-sso.md)
