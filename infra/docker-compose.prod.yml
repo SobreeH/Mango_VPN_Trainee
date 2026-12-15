@@ -19,6 +19,7 @@ services:
     environment:
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-https://portal.${MANGO_PUBLIC_DOMAIN:-mango.example.com}}
       OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-https://admin.${MANGO_PUBLIC_DOMAIN:-mango.example.com}/oauth2}
+      WINDOWS_CLIENT_DOWNLOAD_URL: ${WINDOWS_CLIENT_DOWNLOAD_URL:-https://admin.${MANGO_PUBLIC_DOMAIN:-mango.example.com}/downloads/mango-vpn-setup.exe}
 
   companion-poller:
     environment:

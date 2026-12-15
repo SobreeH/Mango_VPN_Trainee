@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 # Stage offline Phase 2 lab assets while the internet is still available
-# (see docs/adr/0004-phase2-gns3-lab-architecture.md, section 2).
+# (see docs/adr/0004-phase2-gns3-lab-architecture.md and
+# docs/adr/0006-full-surface-mango-branding.md).
 #
-#   * Downloads the official BSD-3-Clause NetBird Windows x64 installer into
-#     ${DOWNLOADS_DIR:-infra/downloads}/netbird-installer.exe (curl -fL, follows
-#     redirects, skipped when already present unless --force) and writes
-#     SHA256SUMS.txt next to it.
+#   * Stages the Mango-branded Windows x64 VPN Client installer in
+#     ${DOWNLOADS_DIR:-infra/downloads}/mango-vpn-setup.exe alongside the
+#     backward-compatible netbird-installer.exe copy, SHA256SUMS.txt covering
+#     both filenames, and version.json:
+#       - Reuses existing mango-vpn-setup.exe when present (unless --force).
+#       - Otherwise invokes infra/scripts/build-vpn-client.sh by default.
+#       - Pass --stock-fallback to skip the Docker cross-build and fetch the
+#         stock BSD-3-Clause NetBird installer from pkgs.netbird.io instead.
 #   * --extract-geoip-from-volume <docker_volume> packs the GeoLite2/geonames
 #     databases out of the NetBird data volume into
 #     lab/.local/offline-bundle/netbird-geoip.tar.gz.
@@ -16,8 +21,11 @@
 #   lab/scripts/stage-offline-bundle.sh [options]
 #
 # Options:
-#   --force                                Re-download the installer.
-#   --download / --no-download             Force/skip the installer download.
+#   --force                                Rebuild or re-download the installer.
+#   --stock-fallback                       Fetch stock upstream NetBird installer
+#                                          from pkgs.netbird.io instead of running
+#                                          infra/scripts/build-vpn-client.sh.
+#   --download / --no-download             Force/skip staging the Windows installer.
 #   --extract-geoip-from-volume [<volume>] Extract GeoIP bundle from <volume>
 #                                          (default: mango-vpn-local_netbird_data).
 #   --apply-geoip-to-volume <volume>       Apply the GeoIP bundle to <volume>.
@@ -25,9 +33,9 @@
 #
 # Environment:
 #   DOWNLOADS_DIR          Installer output directory (default <repo>/infra/downloads)
-#   WINDOWS_INSTALLER_URL  Source URL (default https://pkgs.netbird.io/windows/x64)
+#   WINDOWS_INSTALLER_URL  Stock fallback URL (default https://pkgs.netbird.io/windows/x64)
 #
-# Security: downloads a public appends-only installer + public GeoLite2 data;
+# Security: stages public/reproducible client artifacts + public GeoLite2 data;
 # never stages secrets.
 set -euo pipefail
 
@@ -36,6 +44,7 @@ LAB_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 REPO_ROOT="$(cd "${LAB_DIR}/.." && pwd)"
 
 DOWNLOAD_DIR="${DOWNLOADS_DIR:-${REPO_ROOT}/infra/downloads}"
+MANGO_INSTALLER_NAME="mango-vpn-setup.exe"
 INSTALLER_NAME="netbird-installer.exe"
 BUNDLE_DIR="${LAB_DIR}/.local/offline-bundle"
 BUNDLE_TARBALL="${BUNDLE_DIR}/netbird-geoip.tar.gz"
@@ -50,14 +59,19 @@ usage() {
 Usage: stage-offline-bundle.sh [options]
 
 Stages offline Phase 2 lab assets:
-  * NetBird Windows x64 installer -> ${DOWNLOADS_DIR:-infra/downloads}/netbird-installer.exe
-    plus SHA256SUMS.txt (curl -fL; skipped if present unless --force).
+  * Mango Windows x64 VPN Client -> ${DOWNLOADS_DIR:-infra/downloads}/mango-vpn-setup.exe
+    plus compatibility copy netbird-installer.exe, SHA256SUMS.txt, and version.json
+    (reuses existing mango-vpn-setup.exe unless --force; builds via
+    infra/scripts/build-vpn-client.sh when missing, or downloads stock upstream
+    pkgs.netbird.io when --stock-fallback is passed).
   * GeoIP bundle extract/apply for the NetBird data volume so netbird-server
     can boot with the WAN cut off.
 
 Options:
-  --force                                Re-download the installer.
-  --download / --no-download             Force/skip the installer download.
+  --force                                Rebuild or re-download the installer.
+  --stock-fallback                       Fetch stock upstream NetBird installer
+                                         instead of running build-vpn-client.sh.
+  --download / --no-download             Force/skip staging the Windows installer.
   --extract-geoip-from-volume [<volume>] Extract GeoIP bundle from <volume>
                                          (default: mango-vpn-local_netbird_data).
   --apply-geoip-to-volume <volume>       Apply the GeoIP bundle to <volume>.
@@ -65,11 +79,12 @@ Options:
 
 Environment:
   DOWNLOADS_DIR          Installer output dir (default <repo>/infra/downloads)
-  WINDOWS_INSTALLER_URL  Source URL (default https://pkgs.netbird.io/windows/x64)
+  WINDOWS_INSTALLER_URL  Stock fallback URL (default https://pkgs.netbird.io/windows/x64)
 EOF
 }
 
 FORCE=0
+STOCK_FALLBACK=0
 DO_DOWNLOAD=1
 DOWNLOAD_EXPLICIT=0
 EXTRACT_VOLUME=""
@@ -83,6 +98,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --force)
       FORCE=1
+      shift
+      ;;
+    --stock-fallback)
+      STOCK_FALLBACK=1
       shift
       ;;
     --download)
@@ -197,27 +216,45 @@ fi
 
 if [[ "${DO_DOWNLOAD}" -eq 1 ]]; then
   mkdir -p "${DOWNLOAD_DIR}"
+  MANGO_INSTALLER_PATH="${DOWNLOAD_DIR}/${MANGO_INSTALLER_NAME}"
   INSTALLER_PATH="${DOWNLOAD_DIR}/${INSTALLER_NAME}"
-  if [[ -f "${INSTALLER_PATH}" && "${FORCE}" -ne 1 ]]; then
-    echo "OK (exists): ${INSTALLER_PATH} (use --force to refresh)"
+
+  if [[ "${STOCK_FALLBACK}" -eq 1 ]]; then
+    if [[ -s "${INSTALLER_PATH}" && "${FORCE}" -ne 1 ]]; then
+      echo "OK (exists): ${INSTALLER_PATH} (use --force to refresh)"
+    else
+      if ! command -v curl >/dev/null 2>&1; then
+        echo "ERROR: curl is required to download the stock fallback installer." >&2
+        exit 1
+      fi
+      echo "==> Downloading stock upstream NetBird Windows installer (--stock-fallback)"
+      echo "    ${WINDOWS_INSTALLER_URL}"
+      CURL_OPTS=(-fL --retry 3 --retry-delay 2)
+      if curl --retry-all-errors --version >/dev/null 2>&1; then
+        # Retry transient TLS/stream resets (curl >= 7.71) on flaky links.
+        CURL_OPTS+=(--retry-all-errors)
+      fi
+      curl "${CURL_OPTS[@]}" -o "${INSTALLER_PATH}.tmp" "${WINDOWS_INSTALLER_URL}"
+      mv -f "${INSTALLER_PATH}.tmp" "${INSTALLER_PATH}"
+      chmod 0644 "${INSTALLER_PATH}"
+      echo "OK: saved ${INSTALLER_PATH}"
+    fi
+    (
+      cd "${DOWNLOAD_DIR}"
+      if [[ -s "${MANGO_INSTALLER_NAME}" ]]; then
+        sha256sum "${MANGO_INSTALLER_NAME}" "${INSTALLER_NAME}" > SHA256SUMS.txt
+      else
+        sha256sum "${INSTALLER_NAME}" > SHA256SUMS.txt
+      fi
+    )
+    echo "OK: wrote ${DOWNLOAD_DIR}/SHA256SUMS.txt"
+  elif [[ -s "${MANGO_INSTALLER_PATH}" && "${FORCE}" -ne 1 ]]; then
+    echo "OK (exists): ${MANGO_INSTALLER_PATH} (use --force to rebuild)"
+    "${REPO_ROOT}/infra/scripts/build-vpn-client.sh" --if-missing --output-dir "${DOWNLOAD_DIR}"
   else
-    if ! command -v curl >/dev/null 2>&1; then
-      echo "ERROR: curl is required to download the installer." >&2
-      exit 1
-    fi
-    echo "==> Downloading NetBird Windows installer"
-    echo "    ${WINDOWS_INSTALLER_URL}"
-    CURL_OPTS=(-fL --retry 3 --retry-delay 2)
-    if curl --retry-all-errors --version >/dev/null 2>&1; then
-      # Retry transient TLS/stream resets (curl >= 7.71) on flaky links.
-      CURL_OPTS+=(--retry-all-errors)
-    fi
-    curl "${CURL_OPTS[@]}" -o "${INSTALLER_PATH}.tmp" "${WINDOWS_INSTALLER_URL}"
-    mv -f "${INSTALLER_PATH}.tmp" "${INSTALLER_PATH}"
-    echo "OK: saved ${INSTALLER_PATH}"
+    echo "==> Building Mango-branded Windows VPN Client via infra/scripts/build-vpn-client.sh"
+    "${REPO_ROOT}/infra/scripts/build-vpn-client.sh" --output-dir "${DOWNLOAD_DIR}"
   fi
-  ( cd "${DOWNLOAD_DIR}" && sha256sum "${INSTALLER_NAME}" > SHA256SUMS.txt )
-  echo "OK: wrote ${DOWNLOAD_DIR}/SHA256SUMS.txt"
 fi
 
 if [[ -z "${EXTRACT_VOLUME}" && -z "${APPLY_VOLUME}" && "${DO_DOWNLOAD}" -eq 0 ]]; then

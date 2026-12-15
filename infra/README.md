@@ -1,13 +1,13 @@
 # MANGO VPN — Infrastructure (`infra/`)
 
-Runs the unmodified **NetBird Self-Hosted** control plane (`netbirdio/netbird-server:0.84.1` + `netbirdio/dashboard:v2.100.0`), **Nginx** reverse proxy (`nginx:1.27-alpine`), **PostgreSQL** (`postgres:16-alpine` for `mango_companion`), and **MANGO Companion Portal** (`--profile companion`) per [ADR-0003](../docs/adr/0003-open-source-vpn-foundation.md), [ADR-0004](../docs/adr/0004-phase2-gns3-lab-architecture.md), and [contracts/netbird-integration.md](../contracts/netbird-integration.md).
+Runs the unmodified **NetBird Self-Hosted** control plane (`netbirdio/netbird-server:0.84.1`), **Mango-Branded Admin Dashboard** (`mango-vpn-dashboard:local`, built from `infra/dashboard/Dockerfile` pinned to `DASHBOARD_TAG=v2.100.0`), **Nginx** reverse proxy (`nginx:1.27-alpine`), **PostgreSQL** (`postgres:16-alpine` for `mango_companion`), and **MANGO Companion Portal** (`--profile companion`) per [ADR-0003](../docs/adr/0003-open-source-vpn-foundation.md), [ADR-0004](../docs/adr/0004-phase2-gns3-lab-architecture.md), [ADR-0005](../docs/adr/0005-phase3-aws-and-sso-architecture.md), [ADR-0006](../docs/adr/0006-full-surface-mango-branding.md), and [contracts/netbird-integration.md](../contracts/netbird-integration.md).
 
-> **AGPLv3 Guardrail**: Both NetBird containers run completely unmodified upstream images. Company branding is applied strictly via Nginx `sub_filter` serving `/mango-theme/theme.css` (`MANGO_THEME_DIR=../theme`).
+> **AGPLv3 & BSD-3-Clause Guardrail ([ADR-0006](../docs/adr/0006-full-surface-mango-branding.md))**: `netbird-server` runs as an **unmodified** upstream image (`AGPL-3.0`, zero source vendored in Git). The Mango-branded **Admin Dashboard** (`AGPL-3.0`) builds reproducibly from pinned `netbirdio/dashboard:v2.100.0`, preserves Nginx `sub_filter` injection of `/mango-theme/theme.css` (`MANGO_THEME_DIR=../theme`), and serves the complete Corresponding Source archive at `/downloads/mango-dashboard-source.tar.gz` under **AGPLv3 Section 13**. The Mango Windows **VPN Client** (`mango-vpn-setup.exe`, `BSD-3-Clause`) cross-compiles via `./infra/scripts/build-vpn-client.sh` into `infra/downloads/` alongside `netbird-installer.exe`, `SHA256SUMS.txt`, and `version.json`.
 
 `infra/` supports **three composable modes**:
-1. **Mode A — Phase 1 Local HTTP (`*.mango.localhost:8080`)**: Zero-certificate local dev & CI stack (`docker-compose.yml`).
-2. **Mode B — Phase 2 GNS3 Lab / Phase 3 HTTPS (`https://*.mango.local`)**: Adds `docker-compose.tls.yml` + `nginx.tls.conf.template` + `netbird/config.tls.yaml` for TLS `:443` (`http2 on;` gRPC + `rels://` Relay), `NODE_EXTRA_CA_CERTS` trust in `companion`, and offline `/downloads/` hosting.
-3. **Mode C — Phase 3 AWS production**: Adds `docker-compose.prod.yml` and the Let's Encrypt `nginx.prod.conf.template` for public `portal.<domain>` and `admin.<domain>` over TCP `:443`, ACME HTTP-01 on `:80`, `rels://` Relay, and UDP `:3478` STUN. It keeps NetBird and Dashboard as unmodified upstream images.
+1. **Mode A — Phase 1 Local HTTP (`*.mango.localhost:8080`)**: Zero-certificate local dev & CI stack (`docker-compose.yml`), including `/downloads/mango-dashboard-source.tar.gz` proxied directly from `dashboard:80`.
+2. **Mode B — Phase 2 GNS3 Lab / Phase 3 HTTPS (`https://*.mango.local`)**: Adds `docker-compose.tls.yml` + `nginx.tls.conf.template` + `netbird/config.tls.yaml` for TLS `:443` (`http2 on;` gRPC + `rels://` Relay), `NODE_EXTRA_CA_CERTS` trust in `companion`, and offline `/downloads/` hosting (`mango-vpn-setup.exe`, `netbird-installer.exe`, `mango-root-ca.crt`, `SHA256SUMS.txt`, `version.json`, and `mango-dashboard-source.tar.gz`).
+3. **Mode C — Phase 3 AWS production**: Adds `docker-compose.prod.yml` and the Let's Encrypt `nginx.prod.conf.template` for public `portal.<domain>` and `admin.<domain>` over TCP `:443`, ACME HTTP-01 on `:80`, `rels://` Relay, and UDP `:3478` STUN. It keeps `netbird-server` unmodified alongside the Mango-branded `dashboard` image (`ADR-0006`).
 
 ---
 
@@ -118,8 +118,8 @@ when clean. Never run this against a live Phase 3 deployment you still need.
 ## Dex + TOTP -> Microsoft Entra ID SSO Cutover & Rollback Runbook
 
 The default profile is embedded Dex with TOTP MFA. It remains the Phase 1/2
-and integration-smoke-ci path. The cutover is configuration-only and uses the
-unmodified upstream NetBird images. The helper writes only the ignored,
+and integration-smoke-ci path. The cutover is configuration-only and keeps
+`netbird-server` completely unmodified (`ADR-0006`). The helper writes only the ignored,
 mode-0600 `infra/netbird/config.generated.yaml` and updates untracked
 `infra/.env`. It auto-detects the active Compose files (honoring `COMPOSE_FILE`
 or adding `-f docker-compose.prod.yml` for the production overlay/env) and pins
@@ -246,7 +246,13 @@ docker compose -f infra/docker-compose.yml --profile companion up -d --build
    ```bash
    ./infra/scripts/generate-lab-pki.sh
    ```
-2. Uncomment the Phase 2 HTTPS block in `infra/.env`:
+2. Build and stage the Mango-branded Windows **VPN Client** (`mango-vpn-setup.exe`, compatibility copy `netbird-installer.exe`, `SHA256SUMS.txt`, and `version.json`) in `infra/downloads/`:
+   ```bash
+   ./infra/scripts/build-vpn-client.sh --dry-run
+   ./infra/scripts/build-vpn-client.sh
+   ```
+   *(Unsigned-first `"Run anyway"` test-drive workflow per [ADR-0006](../docs/adr/0006-full-surface-mango-branding.md): `lab/windows/Install-MangoVpnLab.ps1` verifies `SHA256SUMS.txt` before silent installation and permits unsigned test-drive builds unless `-RequireAuthenticode` is passed; manual browser installers verify `SHA256SUMS.txt` and choose Windows SmartScreen `"More info" -> "Run anyway"`.)*
+3. Uncomment the Phase 2 HTTPS block in `infra/.env`:
    ```dotenv
    MANGO_ADMIN_HOST=admin.mango.local
    MANGO_PORTAL_HOST=portal.mango.local
@@ -254,15 +260,16 @@ docker compose -f infra/docker-compose.yml --profile companion up -d --build
    ADMIN_PUBLIC_URL=https://admin.mango.local
    APP_PUBLIC_URL=https://portal.mango.local
    OIDC_ISSUER_URL=https://admin.mango.local/oauth2
-   WINDOWS_CLIENT_DOWNLOAD_URL=https://admin.mango.local/downloads/netbird-installer.exe
+   WINDOWS_CLIENT_DOWNLOAD_URL=https://admin.mango.local/downloads/mango-vpn-setup.exe
    ```
-3. Launch the stack with the TLS overlay:
+4. Launch the stack with the TLS overlay:
    ```bash
    docker compose -f infra/docker-compose.yml -f infra/docker-compose.tls.yml --profile companion up -d --build
    ```
    - **Companion Portal**: `https://portal.mango.local`
    - **Admin Dashboard**: `https://admin.mango.local`
-   - **Offline Downloads**: `https://admin.mango.local/downloads/`
+   - **AGPLv3 Source Offer**: `https://admin.mango.local/downloads/mango-dashboard-source.tar.gz`
+   - **Offline Client Downloads**: `https://admin.mango.local/downloads/mango-vpn-setup.exe` (`SHA256SUMS.txt`, `version.json`)
 
 ---
 
@@ -320,9 +327,12 @@ environment variables (including `MANGO_PROXY_CONNECT_HOST`):
 
 Run the non-destructive end-to-end smoke checks against a running stack. The
 output is a Markdown table suitable for a PR Peer Verification or capstone
-evidence comment. Authenticated policy, Posture Check, Audit Event, and
-Routing Peer checks run only when `NETBIRD_API_TOKEN` is present; the token is
-never printed.
+evidence comment, verifying Companion health, `/mango-theme/theme.css` live
+injection, the AGPLv3 Section 13 Corresponding Source archive
+(`/downloads/mango-dashboard-source.tar.gz`), CSP/security headers, OIDC
+discovery, and API auth boundaries. Authenticated policy, Posture Check, Audit
+Event, and Routing Peer checks run only when `NETBIRD_API_TOKEN` is present; the
+token is never printed.
 
 ```bash
 ./infra/scripts/smoke-e2e.sh --mode http

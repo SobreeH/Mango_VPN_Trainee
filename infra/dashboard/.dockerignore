@@ -1,0 +1,10 @@
+# Build context hygiene: only the brand kit and the Dockerfile are needed.
+# The clone happens inside the builder stage, so no source tree is sent.
+*
+!Dockerfile
+!apply-mango-skin.sh
+!apply-mango-skin.mjs
+!assets/
+!brand-override/
+!README.md
+!MANGO-MODIFICATIONS.md

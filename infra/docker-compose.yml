@@ -27,10 +27,15 @@ services:
       - mango-net
 
   # ---------------------------------------------------------------------------
-  # Unmodified NetBird Admin Dashboard (AGPLv3 — zero source modification)
+  # Mango-Branded Admin Dashboard (ADR-0006 — pinned build + AGPLv3 Section 13 source offer)
   # ---------------------------------------------------------------------------
   dashboard:
-    image: netbirdio/dashboard:${NETBIRD_DASHBOARD_TAG:-v2.100.0}
+    image: ${MANGO_DASHBOARD_IMAGE:-mango-vpn-dashboard:local}
+    build:
+      context: ..
+      dockerfile: infra/dashboard/Dockerfile
+      args:
+        DASHBOARD_TAG: ${DASHBOARD_TAG:-${NETBIRD_DASHBOARD_TAG:-v2.100.0}}
     restart: unless-stopped
     environment:
       NETBIRD_MGMT_API_ENDPOINT: ${ADMIN_PUBLIC_URL:-http://admin.mango.localhost:${NGINX_HTTP_PORT:-8080}}

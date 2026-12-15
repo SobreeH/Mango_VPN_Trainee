@@ -5,7 +5,8 @@
 
 .DESCRIPTION
     Idempotently prepares a Windows 10/11 lab VM for the Phase 2 GNS3 topology
-    (see docs/adr/0004-phase2-gns3-lab-architecture.md):
+    (see docs/adr/0004-phase2-gns3-lab-architecture.md and
+    docs/adr/0006-full-surface-mango-branding.md):
 
       1. Verifies the session is elevated (Administrator).
       2. Forces TLS 1.2 (plus TLS 1.3 when the host/.NET build supports it) so
@@ -15,8 +16,12 @@
       4. Imports the internal MANGO Root CA into Cert:\LocalMachine\Root,
          verifying the SHA256 of the downloaded certificate before importing.
       5. Verifies trusted HTTPS against the Admin Dashboard (/api/instance).
-      6. Installs the official BSD-3-Clause NetBird Windows VPN Client if it is
-         missing, then ensures the 'NetBird' Windows service is running.
+      6. Installs the Mango-branded Windows VPN Client (mango-vpn-setup.exe,
+         falling back to legacy netbird-installer.exe) after strict SHA-256
+         verification against SHA256SUMS.txt or -ExpectedInstallerSha256,
+         allowing unsigned test-drive builds by default (equivalent to Windows
+         SmartScreen "More info -> Run anyway") unless -RequireAuthenticode is
+         set, then ensures the 'NetBird' Windows service is running.
       7. Launches the browser OIDC + TOTP MFA onboarding flow via 'netbird up'.
 
     This script MUST run from an elevated Windows PowerShell session.
@@ -38,7 +43,25 @@
     https://<AdminHost>/downloads/mango-root-ca.crt. Verified BEFORE import.
 
 .PARAMETER InstallerPath
-    Local path to the NetBird Windows installer (.exe or .msi).
+    Local path to the MANGO VPN Windows installer (.exe or .msi).
+
+.PARAMETER ExpectedInstallerSha256
+    Optional expected 64-char hex SHA256 of the installer (otherwise verified
+    against SHA256SUMS.txt matching the installer filename).
+
+.PARAMETER RequireAuthenticode
+    Require a valid trusted Authenticode code-signing signature on the installer
+    (disables default unsigned test-drive mode).
+
+.PARAMETER SkipAuthenticodeCheck
+    Backward-compatible alias retained so legacy invocations continue working
+    (unsigned test-drive mode with mandatory SHA-256 verification is now the
+    default when -RequireAuthenticode is not set).
+
+.PARAMETER TrustLabCodeSigning
+    When an installer is signed by a certificate chaining to the imported MANGO
+    internal Root CA, also add the signer certificate to
+    Cert:\LocalMachine\TrustedPublisher before checking Authenticode.
 
 .PARAMETER EnsureHostsFallback
     Always write AdminHost/PortalHost hosts-file entries, even if DNS resolves.
@@ -50,7 +73,7 @@
     .\Install-MangoVpnLab.ps1 -ExpectedCaSha256 'a1b2...64-hex...'
 
 .EXAMPLE
-    .\Install-MangoVpnLab.ps1 -CaCertPath .\ca.crt -InstallerPath .\netbird-installer.exe -SkipConnect
+    .\Install-MangoVpnLab.ps1 -CaCertPath .\ca.crt -InstallerPath .\mango-vpn-setup.exe -SkipConnect
 #>
 [CmdletBinding()]
 param(
@@ -61,7 +84,9 @@ param(
     [string]$ExpectedCaSha256 = '',
     [string]$InstallerPath = '',
     [string]$ExpectedInstallerSha256 = '',
+    [switch]$RequireAuthenticode,
     [switch]$SkipAuthenticodeCheck,
+    [switch]$TrustLabCodeSigning,
     [switch]$EnsureHostsFallback,
     [switch]$SkipConnect
 )
@@ -154,11 +179,25 @@ function Set-HostsEntry {
     Write-Ok "Hosts fallback: $($Names -join ', ') -> $Address"
 }
 
-function Install-NetBirdClient {
+function Get-Sha256EntryFromSumsText {
+    param(
+        [Parameter(Mandatory = $true)][string]$SumsText,
+        [Parameter(Mandatory = $true)][string]$FileName
+    )
+
+    $escapedName = [Regex]::Escape($FileName)
+    $sumMatch = [Regex]::Match($SumsText, "(?im)^([A-Fa-f0-9]{64})\s+\*?${escapedName}\s*$")
+    if ($sumMatch.Success) {
+        return $sumMatch.Groups[1].Value
+    }
+    return ''
+}
+
+function Install-MangoVpnClient {
     param([Parameter(Mandatory = $true)][string]$Installer)
 
     if (-not (Test-Path -LiteralPath $Installer -PathType Leaf)) {
-        throw "NetBird installer not found: $Installer"
+        throw "MANGO VPN installer not found: $Installer"
     }
 
     $resolvedInstaller = (Resolve-Path -LiteralPath $Installer).Path
@@ -171,7 +210,7 @@ function Install-NetBirdClient {
             -Wait -PassThru
     }
     elseif ($extension -eq '.exe') {
-        Write-Host "    Running silent install (/S)"
+        Write-Host "    Running silent MANGO VPN Client install (/S)"
         $process = Start-Process -FilePath $resolvedInstaller -ArgumentList '/S' -Wait -PassThru
         if ($process.ExitCode -notin @(0, 3010, 1641)) {
             Write-Warn "Silent '/S' install returned $($process.ExitCode); retrying via msiexec /qn."
@@ -181,11 +220,11 @@ function Install-NetBirdClient {
         }
     }
     else {
-        throw "NetBird installer must be an .exe or .msi file: $resolvedInstaller"
+        throw "MANGO VPN installer must be an .exe or .msi file: $resolvedInstaller"
     }
 
     if ($process.ExitCode -notin @(0, 3010, 1641)) {
-        throw "NetBird installation failed with exit code $($process.ExitCode)."
+        throw "MANGO VPN Client installation failed with exit code $($process.ExitCode)."
     }
 }
 
@@ -199,6 +238,11 @@ if (-not (Test-IsAdministrator)) {
     exit 1
 }
 Write-Ok 'Running elevated.'
+
+if ($RequireAuthenticode -and $SkipAuthenticodeCheck) {
+    Write-Host 'ERROR: Cannot combine -RequireAuthenticode and -SkipAuthenticodeCheck.' -ForegroundColor Red
+    exit 1
+}
 
 try {
     Write-Step 'Enabling TLS 1.2 (and TLS 1.3 when supported)'
@@ -271,7 +315,7 @@ try {
             throw 'Provide -CaCertPath or -ExpectedCaSha256 to establish trust for the lab Root CA.'
         }
 
-        Import-Certificate -FilePath $caPathToImport -CertStoreLocation 'Cert:\LocalMachine\Root' | Out-Null
+        $importedCaCert = Import-Certificate -FilePath $caPathToImport -CertStoreLocation 'Cert:\LocalMachine\Root'
         Write-Ok 'Root CA imported into Cert:\LocalMachine\Root.'
     }
     finally {
@@ -285,62 +329,131 @@ try {
     Invoke-WebRequest -Uri $instanceUrl -UseBasicParsing -ErrorAction Stop | Out-Null
     Write-Ok "Trusted HTTPS verified: $instanceUrl"
 
-    Write-Step 'Checking NetBird Windows VPN Client'
+    Write-Step 'Checking MANGO VPN Client'
     if (Test-Path -LiteralPath $NetBirdExePath -PathType Leaf) {
-        Write-Ok "NetBird already installed: $NetBirdExePath"
+        Write-Ok "MANGO VPN Client already installed: $NetBirdExePath"
     }
     else {
         $installerToRun = $InstallerPath
         $downloadedInstaller = $false
+        $installerFileName = ''
         if ([string]::IsNullOrWhiteSpace($installerToRun)) {
-            $installerToRun = Join-Path $env:TEMP ('netbird-installer-' + [Guid]::NewGuid().ToString('N') + '.exe')
-            Write-Host "    Downloading https://$AdminHost/downloads/netbird-installer.exe"
-            Invoke-WebRequest -Uri "https://$AdminHost/downloads/netbird-installer.exe" `
-                -OutFile $installerToRun -UseBasicParsing -ErrorAction Stop
-            $downloadedInstaller = $true
+            $primaryUrl = "https://$AdminHost/downloads/mango-vpn-setup.exe"
+            $fallbackUrl = "https://$AdminHost/downloads/netbird-installer.exe"
+            $tempGuid = [Guid]::NewGuid().ToString('N')
+            $primaryTemp = Join-Path $env:TEMP ("mango-vpn-setup-$tempGuid.exe")
+
+            try {
+                Write-Host "    Downloading $primaryUrl"
+                Invoke-WebRequest -Uri $primaryUrl -OutFile $primaryTemp -UseBasicParsing -ErrorAction Stop
+                $installerToRun = $primaryTemp
+                $installerFileName = 'mango-vpn-setup.exe'
+                $downloadedInstaller = $true
+            }
+            catch {
+                if (Test-Path -LiteralPath $primaryTemp) {
+                    Remove-Item -LiteralPath $primaryTemp -Force
+                }
+                Write-Warn "mango-vpn-setup.exe not staged on $AdminHost; falling back to $fallbackUrl"
+                $fallbackTemp = Join-Path $env:TEMP ("netbird-installer-$tempGuid.exe")
+                Write-Host "    Downloading $fallbackUrl"
+                Invoke-WebRequest -Uri $fallbackUrl -OutFile $fallbackTemp -UseBasicParsing -ErrorAction Stop
+                $installerToRun = $fallbackTemp
+                $installerFileName = 'netbird-installer.exe'
+                $downloadedInstaller = $true
+            }
+        }
+        else {
+            if (-not (Test-Path -LiteralPath $installerToRun -PathType Leaf)) {
+                throw "MANGO VPN installer not found: $installerToRun"
+            }
+            $installerFileName = [IO.Path]::GetFileName((Resolve-Path -LiteralPath $installerToRun).Path)
         }
 
         try {
             if (-not (Test-Path -LiteralPath $installerToRun -PathType Leaf)) {
-                throw "NetBird installer not found: $installerToRun"
+                throw "MANGO VPN installer not found: $installerToRun"
             }
 
             $expectedHash = $ExpectedInstallerSha256.Trim()
-            if ([string]::IsNullOrWhiteSpace($expectedHash) -and $downloadedInstaller) {
-                $sumsResponse = Invoke-WebRequest -Uri "https://$AdminHost/downloads/SHA256SUMS.txt" -UseBasicParsing -ErrorAction Stop
-                $sumsText = [string]$sumsResponse.Content
-                $sumMatch = [Regex]::Match($sumsText, '(?im)^([A-Fa-f0-9]{64})\s+\*?netbird-installer\.exe\s*$')
-                if (-not $sumMatch.Success) {
-                    throw 'SHA256SUMS.txt did not contain a valid SHA-256 entry for netbird-installer.exe.'
+            if ([string]::IsNullOrWhiteSpace($expectedHash) -and -not $downloadedInstaller) {
+                $localSumsPath = Join-Path (Split-Path -Parent (Resolve-Path -LiteralPath $installerToRun).Path) 'SHA256SUMS.txt'
+                if (Test-Path -LiteralPath $localSumsPath -PathType Leaf) {
+                    $localSumsText = Get-Content -LiteralPath $localSumsPath -Raw
+                    $expectedHash = Get-Sha256EntryFromSumsText -SumsText $localSumsText -FileName $installerFileName
                 }
-                $expectedHash = $sumMatch.Groups[1].Value
             }
-            if (-not [string]::IsNullOrWhiteSpace($expectedHash)) {
-                if ($expectedHash -notmatch '^[A-Fa-f0-9]{64}$') {
-                    throw '-ExpectedInstallerSha256 must be exactly 64 hexadecimal characters.'
+            if ([string]::IsNullOrWhiteSpace($expectedHash)) {
+                try {
+                    $sumsResponse = Invoke-WebRequest -Uri "https://$AdminHost/downloads/SHA256SUMS.txt" -UseBasicParsing -ErrorAction Stop
+                    if ($sumsResponse.Content -is [byte[]]) {
+                        $sumsText = [System.Text.Encoding]::UTF8.GetString($sumsResponse.Content)
+                    }
+                    else {
+                        $sumsText = [string]$sumsResponse.Content
+                    }
+                    $expectedHash = Get-Sha256EntryFromSumsText -SumsText $sumsText -FileName $installerFileName
                 }
-                $installerHash = (Get-FileHash -LiteralPath $installerToRun -Algorithm SHA256).Hash
-                if (-not [string]::Equals($installerHash, $expectedHash, [StringComparison]::OrdinalIgnoreCase)) {
-                    throw "NetBird installer SHA256 mismatch (expected $expectedHash; got $installerHash)."
+                catch {
+                    if ($downloadedInstaller) {
+                        throw
+                    }
                 }
-                Write-Ok "Installer SHA256 verified: $installerHash"
+            }
+            if ([string]::IsNullOrWhiteSpace($expectedHash)) {
+                throw "SHA-256 verification required before running $installerFileName. Provide -ExpectedInstallerSha256 or ensure SHA256SUMS.txt contains an entry for $installerFileName."
+            }
+            if ($expectedHash -notmatch '^[A-Fa-f0-9]{64}$') {
+                throw '-ExpectedInstallerSha256 must be exactly 64 hexadecimal characters.'
             }
 
-            if ($SkipAuthenticodeCheck) {
-                if ([string]::IsNullOrWhiteSpace($expectedHash)) {
-                    throw '-SkipAuthenticodeCheck requires -ExpectedInstallerSha256 (or a verified SHA256SUMS.txt download) so installer integrity is still verified.'
-                }
-                Write-Warn 'Skipping Authenticode check (-SkipAuthenticodeCheck); SHA256 hash was verified.'
+            $installerHash = (Get-FileHash -LiteralPath $installerToRun -Algorithm SHA256).Hash
+            if (-not [string]::Equals($installerHash, $expectedHash, [StringComparison]::OrdinalIgnoreCase)) {
+                throw "MANGO VPN installer SHA256 mismatch for $installerFileName (expected $expectedHash; got $installerHash)."
             }
-            else {
-                $sig = Get-AuthenticodeSignature -LiteralPath $installerToRun
-                if ($sig.Status -ne [Management.Automation.SignatureStatus]::Valid) {
-                    throw "NetBird installer Authenticode signature is not valid ($($sig.Status))."
+            Write-Ok "Installer SHA256 verified ($installerFileName): $installerHash"
+
+            $sig = Get-AuthenticodeSignature -LiteralPath $installerToRun
+            if ($TrustLabCodeSigning -and $sig.Status -ne [Management.Automation.SignatureStatus]::Valid -and $null -ne $sig.SignerCertificate -and $null -ne $importedCaCert) {
+                $chain = New-Object System.Security.Cryptography.X509Certificates.X509Chain
+                try {
+                    $chain.ChainPolicy.RevocationMode = [System.Security.Cryptography.X509Certificates.X509RevocationMode]::NoCheck
+                    [void]$chain.Build($sig.SignerCertificate)
+                    if ($chain.ChainElements.Count -gt 0) {
+                        $rootCert = $chain.ChainElements[$chain.ChainElements.Count - 1].Certificate
+                        if ([string]::Equals($rootCert.Thumbprint, $importedCaCert.Thumbprint, [StringComparison]::OrdinalIgnoreCase)) {
+                            $pubStore = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPublisher', 'LocalMachine')
+                            $pubStore.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
+                            try {
+                                $pubStore.Add($sig.SignerCertificate)
+                            }
+                            finally {
+                                $pubStore.Close()
+                            }
+                            Write-Ok "Trusted lab code-signing certificate in Cert:\LocalMachine\TrustedPublisher ($($sig.SignerCertificate.Subject))."
+                            $sig = Get-AuthenticodeSignature -LiteralPath $installerToRun
+                        }
+                    }
                 }
+                finally {
+                    $chain.Dispose()
+                }
+            }
+
+            if ($sig.Status -eq [Management.Automation.SignatureStatus]::Valid) {
                 Write-Ok "Installer Authenticode signature verified ($($sig.SignerCertificate.Subject))."
             }
+            elseif ($sig.Status -eq [Management.Automation.SignatureStatus]::HashMismatch) {
+                throw "MANGO VPN installer has a corrupted Authenticode signature ($($sig.Status)). Aborting."
+            }
+            elseif ($RequireAuthenticode) {
+                throw "MANGO VPN installer Authenticode signature is not valid ($($sig.Status)) and -RequireAuthenticode was specified."
+            }
+            else {
+                Write-Warn 'Unsigned test-drive installer allowed (SHA-256 verified; equivalent to Windows SmartScreen "More info -> Run anyway"). Pass -RequireAuthenticode to enforce commercial/CA code signing.'
+            }
 
-            Install-NetBirdClient -Installer $installerToRun
+            Install-MangoVpnClient -Installer $installerToRun
         }
         finally {
             if ($downloadedInstaller -and (Test-Path -LiteralPath $installerToRun)) {
@@ -349,12 +462,12 @@ try {
         }
 
         if (-not (Test-Path -LiteralPath $NetBirdExePath -PathType Leaf)) {
-            throw "NetBird installation did not create the expected client: $NetBirdExePath"
+            throw "MANGO VPN Client installation did not create the expected binary: $NetBirdExePath"
         }
-        Write-Ok "NetBird installed: $NetBirdExePath"
+        Write-Ok "MANGO VPN Client installed: $NetBirdExePath"
     }
 
-    Write-Step "Ensuring the 'NetBird' Windows service is running"
+    Write-Step "Ensuring the MANGO VPN ('NetBird') Windows service is running"
     $netbirdService = Get-Service -Name 'NetBird' -ErrorAction SilentlyContinue
     if ($null -eq $netbirdService) {
         & $NetBirdExePath service install
@@ -368,22 +481,24 @@ try {
         $netbirdService = Get-Service -Name 'NetBird' -ErrorAction Stop
         $netbirdService.WaitForStatus([ServiceProcess.ServiceControllerStatus]::Running, [TimeSpan]::FromSeconds(30))
     }
-    Write-Ok "NetBird service status: $($netbirdService.Status)"
+    Write-Ok "MANGO VPN ('NetBird') service status: $($netbirdService.Status)"
 
     if (-not $SkipConnect) {
-        Write-Step 'Starting NetBird onboarding (browser OIDC + TOTP MFA)'
+        Write-Step 'Starting MANGO VPN Client onboarding (browser OIDC + TOTP MFA)'
         & $NetBirdExePath up --management-url "https://${AdminHost}:443"
         if ($LASTEXITCODE -ne 0) {
             throw "netbird up failed with exit code $LASTEXITCODE."
         }
-        Write-Ok 'NetBird connect requested.'
+        Write-Ok 'MANGO VPN Client connect requested.'
     }
     else {
-        Write-Step 'Skipping NetBird connect (-SkipConnect).'
+        Write-Step 'Skipping MANGO VPN Client connect (-SkipConnect).'
     }
 
     Write-Host ''
-    Write-Host "Companion Portal: https://$PortalHost" -ForegroundColor Green
+    Write-Host "Companion Portal : https://$PortalHost" -ForegroundColor Green
+    Write-Host "Windows Installer: https://$AdminHost/downloads/mango-vpn-setup.exe" -ForegroundColor Cyan
+    Write-Host 'Tip (manual browser download): Verify SHA256SUMS.txt, then if Windows SmartScreen prompts on an unsigned test-drive build choose "More info" -> "Run anyway".' -ForegroundColor DarkGray
 }
 catch {
     Write-Host ''

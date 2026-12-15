@@ -1,6 +1,6 @@
 # Phase 2 GNS3 Lab — Mango-VPN-Lab (5-zone WAN)
 
-This lab exercises the MANGO VPN Phase 2 architecture in a dedicated GNS3 project, **`Mango-VPN-Lab`**, with an in-topology NetBird control plane, internal HTTPS PKI, a realistic **5-zone WAN** layout (Cloud + Remote WFH + Mango HQ + Customer Branch A + Customer Branch B), three headless Routing Peers, Windows Devices plus a Chromium Admin Browser, and three isolated private target subnets. The pre-existing pure **`NetBird-Lab`** project is left untouched. Keep the NetBird server and dashboard containers unmodified upstream images; use the NetBird HTTP API and supported configuration only.
+This lab exercises the MANGO VPN Phase 2 architecture in a dedicated GNS3 project, **`Mango-VPN-Lab`**, with an in-topology NetBird control plane (`netbird-server` unmodified upstream image), Mango-branded **Admin Dashboard** ([ADR-0006](../docs/adr/0006-full-surface-mango-branding.md), serving its AGPLv3 Section 13 Corresponding Source at `/downloads/mango-dashboard-source.tar.gz`), internal HTTPS PKI, a realistic **5-zone WAN** layout (Cloud + Remote WFH + Mango HQ + Customer Branch A + Customer Branch B), three headless Routing Peers, Windows Devices running the Mango-branded Windows **VPN Client** (`mango-vpn-setup.exe`, `BSD-3-Clause`) plus a Chromium Admin Browser, and three isolated private target subnets. The pre-existing pure **`NetBird-Lab`** project is left untouched.
 
 ## Topology
 
@@ -101,9 +101,11 @@ Run from the repository root unless a step specifies otherwise. Never commit run
    lab/scripts/configure-alpine-gw.sh --role wan-core --container <wan-core-gw-container-id>
    lab/scripts/wan-mode.sh on --container <wan-core-gw-container-id>
    lab/scripts/stage-offline-bundle.sh
+   # Optional fallback if skipping the Docker cross-build:
+   # lab/scripts/stage-offline-bundle.sh --stock-fallback
    ```
 
-   `--role wan-core` (the default) assigns `192.168.50.1/24` / `192.168.60.1/24` / `198.51.100.1/24` / `192.168.61.1/24` / `192.168.62.1/24` to `eth1`/`eth2`/`eth3`/`eth4`/`eth5`, enables forwarding + MASQUERADE on `eth0`, and starts `dnsmasq` on all five LAN/transit interfaces resolving `admin.mango.local` and `portal.mango.local` to `192.168.50.10` with no route to `10.10.0.0/16`. Verify the Root CA, Windows installer, and NetBird GeoIP/geonames data needed by the offline lab are available in their documented staging locations before proceeding.
+   `--role wan-core` (the default) assigns `192.168.50.1/24` / `192.168.60.1/24` / `198.51.100.1/24` / `192.168.61.1/24` / `192.168.62.1/24` to `eth1`/`eth2`/`eth3`/`eth4`/`eth5`, enables forwarding + MASQUERADE on `eth0`, and starts `dnsmasq` on all five LAN/transit interfaces resolving `admin.mango.local` and `portal.mango.local` to `192.168.50.10` with no route to `10.10.0.0/16`. `stage-offline-bundle.sh` stages `infra/downloads/mango-vpn-setup.exe` (reusing an existing build or invoking `infra/scripts/build-vpn-client.sh` by default, or fetching upstream `pkgs.netbird.io` with `--stock-fallback`) alongside compatibility copy `netbird-installer.exe`, `SHA256SUMS.txt`, and `version.json`. Verify the Root CA, Windows installer artifacts, and NetBird GeoIP/geonames data needed by the offline lab are available before proceeding.
 
 3. Configure **`Remote-NAT-GW`** (the Zone 2 NAT/DHCP router) against its container:
 
@@ -151,13 +153,17 @@ Run from the repository root unless a step specifies otherwise. Never commit run
      --custb-container <custb-target-container-id>
    ```
 
-6. On both Windows 11 (Remote WFH) and Windows 10 (Mango HQ) Devices (elevated Administrator PowerShell), install the Root CA and official NetBird Windows VPN Client, configure the Management URL, and run the policy smoke tests:
+6. On both Windows 11 (Remote WFH) and Windows 10 (Mango HQ) Devices (elevated Administrator PowerShell), install the Root CA and Mango-branded Windows **VPN Client** (`mango-vpn-setup.exe`, falling back to `netbird-installer.exe` if only legacy is staged), verify `SHA256SUMS.txt`, configure the Management URL, and run the policy smoke tests:
 
    ```powershell
+   # Fast-path unsigned "Run anyway" test-drive mode (default: strict SHA-256 verified, logs [WARN] if unsigned)
    .\lab\windows\Install-MangoVpnLab.ps1 -CaCertPath C:\Lab\mango-root-ca.crt
+   # Optional: enforce Authenticode signature (-RequireAuthenticode) or trust lab-CA signing (-TrustLabCodeSigning)
    .\lab\windows\Test-MangoVpnPolicies.ps1 -ExpectedRole User
    .\lab\windows\Test-MangoVpnPolicies.ps1 -ExpectedRole Admin
    ```
+
+   *(If installing `mango-vpn-setup.exe` manually via browser in test-drive mode, verify its hash against `https://admin.mango.local/downloads/SHA256SUMS.txt` and choose Windows SmartScreen **"More info" -> "Run anyway"**.)*
 
 7. Use the **Admin-Browser** (Chromium Docker node on `HQ-LAN-Switch`) for fast, scriptable UI and OIDC checks without waiting for Windows boot: open `https://admin.mango.local` (Admin Dashboard) and `https://portal.mango.local` (Companion Portal), confirm the internal Root CA is trusted, and complete an OIDC login. Then verify the User and Admin VPN Policies while WAN remains available. User access should be limited to the allowed web subnets/ports; Admin access should include all private subnets.
 
@@ -173,4 +179,4 @@ Run from the repository root unless a step specifies otherwise. Never commit run
    lab/scripts/wan-mode.sh on --container <wan-core-gw-container-id>
    ```
 
-Review `docs/adr/0004-phase2-gns3-lab-architecture.md` and `infra/README.md` as the architectural source of truth for implementation details and expected policy behavior.
+Review `docs/adr/0004-phase2-gns3-lab-architecture.md`, `docs/adr/0006-full-surface-mango-branding.md`, and `infra/README.md` as the architectural source of truth for implementation details and expected policy behavior.

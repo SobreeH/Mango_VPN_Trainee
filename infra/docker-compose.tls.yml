@@ -31,5 +31,6 @@ services:
   companion:
     environment:
       NODE_EXTRA_CA_CERTS: /etc/ssl/mango/ca.crt
+      WINDOWS_CLIENT_DOWNLOAD_URL: ${WINDOWS_CLIENT_DOWNLOAD_URL:-https://${MANGO_ADMIN_HOST:-admin.mango.local}/downloads/mango-vpn-setup.exe}
     volumes:
       - ${MANGO_CERTS_DIR:-./.certs}/ca.crt:/etc/ssl/mango/ca.crt:ro
