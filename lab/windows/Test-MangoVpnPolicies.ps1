@@ -5,9 +5,12 @@
 
 .DESCRIPTION
     Validates the Phase 2 GNS3 lab VPN Policy matrix directly from a Windows
-    10/11 Device. The observed results are compared against the expectations of
-    the supplied -ExpectedRole; the script exits 0 only when every assertion
-    matches, and 1 otherwise.
+    10/11 Device running the Mango-branded Windows VPN Client
+    (mango-vpn-setup.exe -> C:\Program Files\NetBird\netbird.exe, see
+    docs/adr/0006-full-surface-mango-branding.md; supports unsigned "Run anyway"
+    test-drive onboarding verified via SHA256SUMS.txt). The observed results are
+    compared against the expectations of the supplied -ExpectedRole; the script
+    exits 0 only when every assertion matches, and 1 otherwise.
 
     Checks performed (deterministic, bounded by -TimeoutMs):
       * HTTPS reachability + internal CA trust for the Companion Portal and the
@@ -204,9 +207,9 @@ Write-Host ''
 Write-Host '===== MANGO VPN Phase 2 - Windows VPN Policy Verification =====' -ForegroundColor Cyan
 Write-Host ("Device (Device) : {0}" -f $deviceName)
 Write-Host ("Enrolled role   : {0}" -f $ExpectedRole)
-Write-Host ("NetBird version : {0}" -f $netbirdVersion)
+Write-Host ("MANGO Client    : {0} ({1})" -f $netbirdVersion, $NetBirdExePath)
 Write-Host ("VPN Peer IP     : {0}" -f $vpnPeerIp)
-Write-Host ("NetBird status  : {0}" -f $netbirdStatus)
+Write-Host ("Client status   : {0}" -f $netbirdStatus)
 Write-Host ''
 Write-Host ((($results | Format-Table -Property Check, Expected, Actual, Result -AutoSize | Out-String -Width 200).TrimEnd()))
 Write-Host ''

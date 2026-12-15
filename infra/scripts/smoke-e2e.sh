@@ -34,7 +34,8 @@ usage() {
   cat <<'EOF'
 Usage: smoke-e2e.sh [options]
 
-Checks Companion health, Admin Dashboard theme/CSP/security headers, OIDC
+Checks Companion health, Admin Dashboard theme/CSP/security headers, AGPLv3
+Section 13 source offer (/downloads/mango-dashboard-source.tar.gz), OIDC
 discovery, the unauthenticated NetBird API boundary, and optional authenticated
 VPN Policy, Posture Check, Audit Event, and Routing Peer invariants.
 
@@ -107,7 +108,7 @@ fi
 if [[ "${DRY_RUN}" -eq 1 ]]; then
   echo "MANGO end-to-end smoke dry run"
   echo "Mode: ${MODE:-from environment/defaults}"
-  echo "Checks: Companion health; theme overlay/CSP/security headers; OIDC discovery; unauthenticated API boundary."
+  echo "Checks: Companion health; theme overlay/AGPLv3 source offer/CSP/security headers; OIDC discovery; unauthenticated API boundary."
   echo "Optional checks: VPN Policies, Posture Check, Audit Event, and Device/Routing Peer filtering when a token is configured."
   exit 0
 fi
@@ -164,11 +165,13 @@ check_health() {
 
 check_dashboard() {
   local body="${TMP_DIR}/dashboard" headers="${TMP_DIR}/dashboard.headers" theme_body="${TMP_DIR}/theme" theme_headers="${TMP_DIR}/theme.headers"
+  local src_body="${TMP_DIR}/dashboard-source.tar.gz" src_headers="${TMP_DIR}/dashboard-source.headers"
   if ! curl_request "${ADMIN_URL}/" "${body}" "${headers}" none 200; then
     record "Admin Dashboard readiness" FAIL "dashboard did not return HTTP 200"; return
   fi
   if grep -Fq '/mango-theme/theme.css' "${body}"; then record "Admin theme injection" PASS "stylesheet overlay link present"; else record "Admin theme injection" FAIL "stylesheet overlay link missing"; fi
   if curl_request "${ADMIN_URL}/mango-theme/theme.css" "${theme_body}" "${theme_headers}" none 200 && [[ -s "${theme_body}" ]]; then record "Admin theme asset" PASS "theme.css served over proxy"; else record "Admin theme asset" FAIL "theme.css was not served"; fi
+  if curl_request "${ADMIN_URL}/downloads/mango-dashboard-source.tar.gz" "${src_body}" "${src_headers}" none 200 && [[ -s "${src_body}" ]]; then record "AGPLv3 source offer" PASS "/downloads/mango-dashboard-source.tar.gz returned HTTP 200"; else record "AGPLv3 source offer" FAIL "/downloads/mango-dashboard-source.tar.gz was not served"; fi
   if grep -qi '^content-security-policy:' "${headers}" && grep -qi '^x-content-type-options:' "${headers}"; then record "CSP/security headers" PASS "CSP and X-Content-Type-Options present"; else record "CSP/security headers" FAIL "CSP or X-Content-Type-Options missing"; fi
 }
 
