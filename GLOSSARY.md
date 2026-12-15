@@ -8,6 +8,10 @@ A self-hosted WireGuard VPN management system that lets authorized users authent
 A physical or virtual Windows machine registered to a user with the VPN Client installed.
 _Avoid_: Client, endpoint, machine, host, Client Agent
 
+**VPN Client**:
+The company-branded Windows desktop tray application and background WireGuard tunnel service installed on a Device to authenticate and connect to the VPN.
+_Avoid_: Peer client, Client Agent, NetBird client, WG client
+
 **VPN Peer**:
 The WireGuard cryptographic identity (public key and assigned VPN IP address) bound one-to-one to a registered Device.
 _Avoid_: Tunnel key, WG client, node

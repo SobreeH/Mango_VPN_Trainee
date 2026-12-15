@@ -1,6 +1,6 @@
 # MANGO VPN — Shared Integration Contract (Track A ↔ Track B)
 
-> **Status**: Active (Phase 2 & Phase 3 — Rolling Window Ready; see [ADR-0004](../docs/adr/0004-phase2-gns3-lab-architecture.md) & [ADR-0005](../docs/adr/0005-phase3-aws-and-sso-architecture.md))  
+> **Status**: Active (Phase 2, Phase 3 & Full-Surface Mango Branding — Rolling Window Ready; see [ADR-0004](../docs/adr/0004-phase2-gns3-lab-architecture.md), [ADR-0005](../docs/adr/0005-phase3-aws-and-sso-architecture.md) & [ADR-0006](../docs/adr/0006-full-surface-mango-branding.md))  
 > **Owners**: Shared (`@Muhammadfarid09` Rain + `@SobreeH` Sobree)  
 > **Rule**: Any breaking change to this file requires the `shared-contract` PR label and review from both developers.
 
@@ -10,27 +10,31 @@ This contract defines the exact boundaries between **Track A (Rain: `apps/compan
 
 ## 1. Reverse-Proxy Routing & URL Contract (`infra/nginx/nginx.conf`)
 
-Sobree owns `infra/nginx/nginx.conf`. Because unmodified `netbirdio/dashboard` uses root-relative SPA asset paths (`/_next/*`, `/api/*`, `/oauth2/*`), we use **separate hostnames** rather than subpaths. In Phase 1 local dev, `*.localhost` resolves to `127.0.0.1` automatically on Linux, Windows, and macOS with zero `/etc/hosts` edits:
+Sobree owns `infra/nginx/nginx.conf`. Because `mango-dashboard` (`netbirdio/dashboard:v2.100.0` base) uses root-relative SPA asset paths (`/_next/*`, `/api/*`, `/oauth2/*`), we use **separate hostnames** rather than subpaths. In Phase 1 local dev, `*.localhost` resolves to `127.0.0.1` automatically on Linux, Windows, and macOS with zero `/etc/hosts` edits:
 
 | Host & Path | Upstream Target | Owner | Notes |
 | :--- | :--- | :--- | :--- |
 | `http://portal.mango.localhost:8080/` (and `/api/companion/*`) | `companion:3000` (`apps/companion/`) | Track A (Rain) | End-user **Companion Portal** UI (Thai + English i18n) & Companion API |
-| `http://admin.mango.localhost:8080/` | `dashboard:80` (`netbirdio/dashboard`) | Track B (Sobree) | Unmodified NetBird **Admin Dashboard** with Nginx `sub_filter` injecting `/mango-theme/theme.css` |
-| `http://admin.mango.localhost:8080/mango-theme/*` | Static mount of repo `theme/` (read-only) | Track A (Rain) | Mounted at `/usr/share/nginx/html/mango-theme:ro`; served from `'self'` (CSP-compatible) |
+| `http://admin.mango.localhost:8080/` | `dashboard:80` (`mango-dashboard`, `infra/dashboard/`) | Track B (Sobree) | Mango-branded **Admin Dashboard** (`AGPL-3.0`, pinned `netbirdio/dashboard:v2.100.0` + ~5-file visual overlay + prominent source link) with Nginx `sub_filter` injecting `/mango-theme/theme.css` |
+| `http://admin.mango.localhost:8080/mango-theme/*` | Static mount of repo `theme/` (read-only) | Track A (Rain) | Mounted at `/usr/share/nginx/html/mango-theme:ro`; served from `'self'` (CSP-compatible) for live runtime CSS overrides |
+| `http://admin.mango.localhost:8080/downloads/*` | Static `/downloads/` artifacts (`infra/`) | Track B (Sobree) | Serves `/downloads/mango-dashboard-source.tar.gz` (`AGPL-3.0` Sec. 13 Corresponding Source), `/downloads/mango-vpn-setup.exe` (`BSD-3-Clause` Mango Windows `VPN Client`), `/downloads/SHA256SUMS.txt`, and `/downloads/version.json` |
 | `http://admin.mango.localhost:8080/oauth2/*` | `netbird-server:80` (embedded Dex IdP) | Track B (Sobree) | OIDC Discovery: `http://admin.mango.localhost:8080/oauth2/.well-known/openid-configuration` |
-| `http://admin.mango.localhost:8080/api/*` | `netbird-server:80` (NetBird Management API) | Track B (Sobree) | NetBird REST API (also reachable internally at `http://netbird-server:80/api`) |
+| `http://admin.mango.localhost:8080/api/*` | `netbird-server:80` (NetBird Management API) | Track B (Sobree) | Unmodified NetBird REST API (also reachable internally at `http://netbird-server:80/api`) |
 
-*(In Phase 2 GNS3 and Phase 3 AWS, the same two-host pattern maps directly to `https://portal.mango.local` / `https://admin.mango.local` via `infra/docker-compose.tls.yml` + `infra/nginx/nginx.tls.conf`, and `https://portal.<company>` / `https://admin.<company>` in production. In Phase 2 offline labs, `https://admin.mango.local/downloads/*` also serves the cached Windows VPN Client installer.)*
+*(In Phase 2 GNS3 and Phase 3 AWS, the same two-host pattern maps directly to `https://portal.mango.local` / `https://admin.mango.local` via `infra/docker-compose.tls.yml` + `infra/nginx/nginx.tls.conf`, and `https://portal.<company>` / `https://admin.<company>` in production, including `/downloads/mango-dashboard-source.tar.gz`, `/downloads/mango-vpn-setup.exe`, `/downloads/SHA256SUMS.txt`, and `/downloads/version.json`.)*
 
 ### Internal PKI / Custom CA Trust (`NODE_EXTRA_CA_CERTS`)
 - When `OIDC_ISSUER_URL` uses an internal Root CA in Phase 2 (`https://admin.mango.local/oauth2`), Track B's `infra/docker-compose.tls.yml` mounts the Root CA certificate read-only into the `companion` container (`/etc/ssl/mango/ca.crt:ro`) and sets `NODE_EXTRA_CA_CERTS=/etc/ssl/mango/ca.crt` so Node.js `fetch` trusts the OIDC issuer without disabling TLS verification (`NODE_TLS_REJECT_UNAUTHORIZED` must **never** be set to `0`).
 
-### `/mango-theme/` Asset Contract
-- Sobree's Nginx injects **one** stylesheet tag into `netbirdio/dashboard` HTML via `sub_filter`:
-  ```html
-  <link rel="stylesheet" href="/mango-theme/theme.css">
-  ```
-- Rain owns all files inside `theme/` (`theme/tokens.css`, `theme/theme.css`, `theme/logo.svg`, etc.) and never needs to edit `infra/nginx/nginx.conf`.
+### `/mango-theme/` Runtime Hook & Optional `theme/` Brand-Asset Overrides
+- **Runtime CSS Hook (`/mango-theme/theme.css`)**: Sobree's Nginx continues injecting `<link rel="stylesheet" href="/mango-theme/theme.css">` into `mango-dashboard` HTML via `sub_filter`, so Rain can hot-tune CSS rules in `theme/tokens.css` and `theme/theme.css` without rebuilding Docker images or editing `infra/nginx/nginx.conf`.
+- **Optional Build-Time Brand-Asset Directories (`theme/dashboard/` & `theme/vpn-client/`)**:
+  - Rain (`track:a`) may optionally place refined Mango brand assets in `theme/dashboard/` (SVG/PNG logos, `favicon.ico`) and `theme/vpn-client/` (desktop/tray `.ico` & SVG icons, optional `locales/th/common.json` Thai copy overrides).
+  - Sobree's (`track:b`) `infra/dashboard/` and `infra/vpn-client/` build scripts overlay files from `theme/dashboard/` and `theme/vpn-client/` when present and fall back cleanly to built-in Mango defaults when absent, keeping Track A and Track B 100% non-blocking.
+
+### Windows `VPN Client` (`mango-vpn-setup.exe`) & SmartScreen Verification Contract
+- **Binary, Service & SemVer Compatibility**: Built from pinned `netbirdio/netbird:v0.84.1` (`client/` + `client/ui/`, `BSD-3-Clause`) with `pkgs.netbird.io` auto-updates neutralized/redirected to `/downloads/` and Management URL pre-seeded (`https://admin.mango.<domain>:443`). Retains `C:\Program Files\NetBird\netbird.exe`, the `NetBird` Windows service name, and standard SemVer peer `version` reporting in `GET /api/peers` so `nb_version_check` `Posture Check` comparison requires zero changes in `apps/companion/`.
+- **Unsigned-First Test-Drive & SHA-256 Flow**: When `mango-vpn-setup.exe` is built without a commercial Authenticode `.pfx` certificate (local dev, Phase 2 GNS3 lab, capstone test-drive), end-user onboarding guides instruct users to verify `Get-FileHash .\mango-vpn-setup.exe -Algorithm SHA256` against `/downloads/SHA256SUMS.txt` and proceed past Windows SmartScreen via **`More info` → `Run anyway`** *(optional Authenticode `.pfx` / `TrustedPublisher` signing is supported in `infra/vpn-client/` for production)*.
 
 ---
 
@@ -50,7 +54,7 @@ Rain's Companion App reads configuration exclusively from these environment vari
 | `APP_PUBLIC_URL` | `http://portal.mango.localhost:8080` | Public Companion Portal origin used for OIDC redirect URI (`/api/auth/callback`) |
 | `SESSION_SECRET` | `<32+ byte random hex>` | Secret for signing HTTP-only OIDC session cookies (never committed) |
 | `SESSION_POLL_INTERVAL_SECONDS` | `30` | Interval for the standalone `npm run poller` worker |
-| `WINDOWS_CLIENT_DOWNLOAD_URL` | `https://pkgs.netbird.io/windows/x64` *(or `https://admin.mango.local/downloads/...` in offline lab)* | Official NetBird Windows VPN Client installer link shown in Companion Portal |
+| `WINDOWS_CLIENT_DOWNLOAD_URL` | `https://admin.mango.local/downloads/mango-vpn-setup.exe` *(or `http://admin.mango.localhost:8080/downloads/mango-vpn-setup.exe` locally / `https://admin.<company>/downloads/mango-vpn-setup.exe` in prod)* | Mango-branded Windows **`VPN Client`** installer (`mango-vpn-setup.exe`) download link shown in `Companion Portal` (paired with `/downloads/SHA256SUMS.txt` & Windows SmartScreen `"More info → Run anyway"` test-drive hint) |
 | `NODE_EXTRA_CA_CERTS` | `/etc/ssl/mango/ca.crt` *(Phase 2 TLS overlay only)* | Optional Node.js runtime env var injected by `infra/docker-compose.tls.yml` so `companion` trusts the internal lab Root CA |
 | `MIN_WINDOWS_CLIENT_VERSION` | `0.35.0` *(optional fallback)* | Fallback minimum Windows VPN Client version used when `GET /api/posture-checks` has no `nb_version_check` entry |
 | `AUTH_PROVIDER_LABEL` | `""` *(optional, e.g. `"Microsoft Entra ID"`)* | Optional custom identity provider label shown on the Companion Portal sign-in CTA during Phase 3 corporate OIDC SSO cutover |
@@ -62,7 +66,7 @@ Rain's Companion App reads configuration exclusively from these environment vari
 - **OIDC Flow**: Standard **OIDC Authorization Code + PKCE** (`Auth.js v5` or `openid-client`) with an HTTP-only session cookie against `OIDC_ISSUER_URL` (redirect URI: `${APP_PUBLIC_URL}/api/auth/callback`).
 - **Role Resolution (`Admin` vs `User`)**: Resolved by matching the authenticated OIDC user's `email` against NetBird `GET /api/users` (cached briefly server-side) so no custom Dex claim mapping is required and Phase 3 company SSO cutover works seamlessly. If a newly authenticated external OIDC/SSO user's `email` does not yet appear in `GET /api/users`, `apps/companion/` must default safely to least-privilege `user` role (never throwing a `500` or granting `Admin`).
 - **Local Mock Mode (`NETBIRD_API_MODE=mock`)**: Provides a dev-only user switcher (`Admin` / `User`) and deterministic NetBird fixtures so Rain can run `apps/companion/` + `apps/companion/docker-compose.dev.yml` (Postgres-only) completely offline.
-- **Multilingual UI (Thai + English)**: Companion Portal supports **`th` and `en`** via JSON dictionaries (`apps/companion/messages/th.json`, `apps/companion/messages/en.json`) with a language toggle. NetBird's **Admin Dashboard** remains unmodified upstream English.
+- **Multilingual UI (Thai + English)**: Companion Portal supports **`th` and `en`** via JSON dictionaries (`apps/companion/messages/th.json`, `apps/companion/messages/en.json`) with a language toggle, and the Mango Windows **`VPN Client`** (`mango-vpn-setup.exe`) ships native **`th` and `en`** desktop/tray localization (`locales/th/common.json`). The Mango-branded **Admin Dashboard** (`mango-dashboard`) retains upstream English IT Admin UI labels for conflict-free upgrades.
 
 ---
 
