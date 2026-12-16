@@ -74,7 +74,7 @@ describe("Companion Portal UI rendering (Deep Forest Sidebar Console, th / en & 
     expect(html).toContain("DESKTOP-WIN11-01");
     expect(html).toContain("100.64.0.12");
     expect(html).toContain("https://pkgs.netbird.io/windows/x64");
-    expect(html).toContain("Download Windows VPN Client");
+    expect(html).toContain("Download MANGO VPN Client (mango-vpn-setup.exe)");
     expect(html).not.toContain("http://admin.mango.localhost:8080");
   });
 
@@ -120,7 +120,7 @@ describe("Companion Portal UI rendering (Deep Forest Sidebar Console, th / en & 
       <PortalClient {...outdatedProps} initialLocale="th" />
     );
     expect(thHtml).toContain("posture-banner");
-    expect(thHtml).toContain("ตรวจพบ Windows VPN Client เวอร์ชันเก่ากว่าเกณฑ์");
+    expect(thHtml).toContain("ตรวจพบ MANGO VPN Client เวอร์ชันเก่ากว่าเกณฑ์");
     expect(thHtml).toContain("LAPTOP-WIN11-02 (v0.32.1)");
     expect(thHtml).toContain("ดาวน์โหลดเวอร์ชันล่าสุด");
 
@@ -128,7 +128,7 @@ describe("Companion Portal UI rendering (Deep Forest Sidebar Console, th / en & 
       <PortalClient {...outdatedProps} initialLocale="en" />
     );
     expect(enHtml).toContain("posture-banner");
-    expect(enHtml).toContain("Windows VPN Client Update Required");
+    expect(enHtml).toContain("MANGO VPN Client Update Required");
     expect(enHtml).toContain("Download latest client");
   });
 

@@ -1,5 +1,9 @@
 import { cookies } from "next/headers";
 import { PortalClient } from "@/components/PortalClient";
+import {
+  DEFAULT_ADMIN_DASHBOARD_ORIGIN,
+  resolveWindowsDownloadUrl,
+} from "@/lib/download-url";
 import { LOCALE_COOKIE_NAME, resolveLocale } from "@/lib/i18n";
 import { createLogger } from "@/lib/logger";
 import { createNetBirdClient, getNetBirdApiMode } from "@/lib/netbird/client";
@@ -9,25 +13,6 @@ import { loadPortalData } from "@/lib/portal/load-portal-data";
 const logger = createLogger("companion-page");
 
 export const dynamic = "force-dynamic";
-
-const DEFAULT_WINDOWS_DOWNLOAD_URL = "https://pkgs.netbird.io/windows/x64";
-
-function resolveWindowsDownloadUrl(raw: string | undefined): string {
-  const trimmed = raw?.trim();
-  if (!trimmed) return DEFAULT_WINDOWS_DOWNLOAD_URL;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol === "https:") {
-      return parsed.toString();
-    }
-  } catch {
-    // fall through to safe default
-  }
-  logger.warn(
-    "Ignoring invalid or non-HTTPS WINDOWS_CLIENT_DOWNLOAD_URL; using default."
-  );
-  return DEFAULT_WINDOWS_DOWNLOAD_URL;
-}
 
 function deriveAdminDashboardUrl(): string {
   const issuer = process.env.OIDC_ISSUER_URL;
@@ -39,7 +24,7 @@ function deriveAdminDashboardUrl(): string {
       // fall through
     }
   }
-  return "http://admin.mango.localhost:8080";
+  return DEFAULT_ADMIN_DASHBOARD_ORIGIN;
 }
 
 export default async function HomePage() {
@@ -60,8 +45,10 @@ export default async function HomePage() {
     logger,
   });
 
+  const adminDashboardUrl = deriveAdminDashboardUrl();
   const windowsDownloadUrl = resolveWindowsDownloadUrl(
-    process.env.WINDOWS_CLIENT_DOWNLOAD_URL
+    process.env.WINDOWS_CLIENT_DOWNLOAD_URL,
+    adminDashboardUrl
   );
   const authProviderLabel = process.env.AUTH_PROVIDER_LABEL?.trim() || "";
 
@@ -83,7 +70,7 @@ export default async function HomePage() {
       netbirdDegraded={portalData.netbirdDegraded}
       authProviderLabel={authProviderLabel}
       windowsDownloadUrl={windowsDownloadUrl}
-      adminDashboardUrl={deriveAdminDashboardUrl()}
+      adminDashboardUrl={adminDashboardUrl}
     />
   );
 }

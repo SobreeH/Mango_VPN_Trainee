@@ -94,8 +94,8 @@
     "statusExpired": "ต้องยืนยัน MFA ใหม่"
   },
   "posture": {
-    "bannerTitle": "ตรวจพบ Windows VPN Client เวอร์ชันเก่ากว่าเกณฑ์ (Posture Check)",
-    "bannerBody": "กรุณาอัปเดตโปรแกรม NetBird Windows Client เพื่อให้เชื่อมต่อเครือข่ายภายในบริษัทได้อย่างต่อเนื่อง",
+    "bannerTitle": "ตรวจพบ MANGO VPN Client เวอร์ชันเก่ากว่าเกณฑ์ (Posture Check)",
+    "bannerBody": "กรุณาอัปเดตโปรแกรม MANGO VPN Client (mango-vpn-setup.exe) เพื่อให้เชื่อมต่อเครือข่ายภายในบริษัทได้อย่างต่อเนื่อง",
     "minVersionLabel": "เวอร์ชันขั้นต่ำ",
     "affectedDevicesLabel": "Device ที่ต้องอัปเดต",
     "upgradeCta": "ดาวน์โหลดเวอร์ชันล่าสุด",
@@ -104,17 +104,17 @@
   },
   "reauth": {
     "badge": "ต้องยืนยันตัวตนใหม่ (ครบ 8 ชม.)",
-    "bannerTitle": "Session หมดอายุ — กรุณายืนยันตัวตนใหม่ใน Windows VPN Client",
+    "bannerTitle": "Session หมดอายุ — กรุณายืนยันตัวตนใหม่ใน MANGO VPN Client",
     "bannerBody": "เพื่อความปลอดภัย ระบบกำหนดอายุการเชื่อมต่อ VPN ไว้ 8 ชั่วโมง กรุณาทำตามขั้นตอนด้านล่างเพื่อเชื่อมต่อใหม่:",
     "affectedLabel": "Device ที่ต้องยืนยันใหม่",
-    "step1": "เปิดแอป NetBird บนเครื่อง Windows (ไอคอนมุมขวาล่าง System Tray)",
+    "step1": "เปิดแอป MANGO VPN Client บนเครื่อง Windows (ไอคอนมุมขวาล่าง System Tray)",
     "step2": "กดปุ่ม Connect / Sign in แล้วล็อกอินด้วยบัญชีบริษัทพร้อมรหัส MFA",
     "step3": "กลับมากดปุ่มรีเฟรชด้านบนเพื่อยืนยันสถานะเชื่อมต่อแล้ว"
   },
   "unprovisioned": {
     "badge": "รอยืนยันสิทธิ์บัญชี",
     "bannerTitle": "เข้าสู่ระบบ SSO สำเร็จแล้ว — บัญชีของคุณยังไม่เชื่อมต่อกับ NetBird",
-    "bannerBody": "ระบบยังไม่พบประวัติ Device หรือบัญชีของคุณใน NetBird กรุณาติดตั้งและล็อกอินผ่านแอป NetBird Windows Client ครั้งแรก หรือติดต่อฝ่ายไอทีเพื่อเปิดสิทธิ์การใช้งาน VPN Policy",
+    "bannerBody": "ระบบยังไม่พบประวัติ Device หรือบัญชีของคุณใน NetBird กรุณาติดตั้งและล็อกอินผ่านแอป MANGO VPN Client (mango-vpn-setup.exe) ครั้งแรก หรือติดต่อฝ่ายไอทีเพื่อเปิดสิทธิ์การใช้งาน VPN Policy",
     "setupCta": "ดูคู่มือติดตั้งโปรแกรม"
   },
   "degraded": {
@@ -124,17 +124,20 @@
     "retryCta": "ลองเชื่อมต่อใหม่"
   },
   "onboarding": {
-    "title": "ติดตั้งและเชื่อมต่อ Windows VPN Client",
-    "subtitle": "คู่มือเริ่มต้นใช้งานสำหรับเครื่อง Windows 10 / 11 ของบริษัท",
-    "downloadButton": "ดาวน์โหลด Windows VPN Client",
+    "title": "ติดตั้งและเชื่อมต่อ MANGO VPN Client",
+    "subtitle": "คู่มือเริ่มต้นใช้งานสำหรับเครื่อง Windows 10 / 11 ของบริษัท (รองรับภาษาไทย/อังกฤษ)",
+    "downloadButton": "ดาวน์โหลด MANGO VPN Client (mango-vpn-setup.exe)",
+    "sha256LinkLabel": "ดูไฟล์ตรวจสอบแฮช (SHA256SUMS.txt)",
     "step1Title": "ติดตั้งโปรแกรม",
-    "step1": "ดาวน์โหลดและติดตั้งโปรแกรม NetBird Windows Client อย่างเป็นทางการ",
+    "step1": "ดาวน์โหลดและติดตั้งไฟล์ mango-vpn-setup.exe (MANGO VPN Client สำหรับ Windows ซึ่งตั้งค่าเซิร์ฟเวอร์บริษัทไว้ให้พร้อมใช้งานแล้ว)",
     "step2Title": "ยืนยันตัวตน + TOTP MFA",
     "step2": "เปิดโปรแกรมแล้วกด Connect เพื่อล็อกอินด้วยบัญชีบริษัทและกรอกรหัส TOTP 6 หลัก",
     "step3Title": "ตรวจสอบสถานะ",
     "step3": "เมื่อเชื่อมต่อสำเร็จ เครื่องของคุณจะปรากฏในรายการ Device พร้อม Static VPN Peer IP",
     "connectHintTitle": "วิธีกดเชื่อมต่อ / ตัดการเชื่อมต่อ VPN",
-    "connectHintBody": "ปุ่ม Connect / Disconnect อยู่ในแอป NetBird บนเครื่อง Windows (ไอคอนมุมขวาล่าง System Tray) ไม่ใช่บนหน้าเว็บ Browser — หากล็อกอินครั้งแรกให้สแกน QR Code ด้วยแอป Authenticator (Microsoft / Google Authenticator) เพื่อรับรหัส 6 หลัก",
+    "connectHintBody": "ปุ่ม Connect / Disconnect อยู่ในแอป MANGO VPN Client บนเครื่อง Windows (ไอคอนมุมขวาล่าง System Tray) ไม่ใช่บนหน้าเว็บ Browser — หากล็อกอินครั้งแรกให้สแกน QR Code ด้วยแอป Authenticator (Microsoft / Google Authenticator) เพื่อรับรหัส 6 หลัก",
+    "smartScreenTitle": "หมายเหตุ Windows SmartScreen (ช่วงทดสอบ Test-Drive)",
+    "smartScreenBody": "หาก Windows แสดงหน้าต่างเตือน SmartScreen ตอนรัน mango-vpn-setup.exe ให้ตรวจสอบค่าแฮชกับ SHA256SUMS.txt แล้วกด \"More info\" → \"Run anyway\" เพื่อดำเนินการติดตั้งต่อ",
     "requirementsTitle": "ข้อกำหนดระบบ",
     "reqOs": "ระบบปฏิบัติการ: Windows 10 / 11 (64-bit)",
     "reqVersion": "เวอร์ชันขั้นต่ำ: v0.35.0 ขึ้นไป",
