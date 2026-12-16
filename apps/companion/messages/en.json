@@ -126,7 +126,7 @@
   "onboarding": {
     "title": "Install & Connect MANGO VPN Client",
     "subtitle": "Setup guide for company Windows 10 / 11 workstations (Thai / English UI included)",
-    "downloadButton": "Download MANGO VPN Client (mango-vpn-setup.exe)",
+    "downloadButton": "Download MANGO VPN Client",
     "sha256LinkLabel": "Verify checksum (SHA256SUMS.txt)",
     "step1Title": "Install client",
     "step1": "Download and install mango-vpn-setup.exe (MANGO VPN Client for Windows, pre-configured with Mango's Management URL).",

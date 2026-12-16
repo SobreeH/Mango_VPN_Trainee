@@ -1844,11 +1844,27 @@ export function PortalClient({
                     target="_blank"
                     rel="noreferrer"
                     className="btn btn-teal"
-                    style={{ width: "100%" }}
+                    style={{
+                      width: "100%",
+                      whiteSpace: "normal",
+                      textAlign: "center",
+                      lineHeight: 1.35,
+                    }}
                   >
                     <DownloadIcon size={15} />
                     <span>{t.onboarding.downloadButton}</span>
                   </a>
+                  <p
+                    className="mono-code"
+                    style={{
+                      fontSize: "0.75rem",
+                      opacity: 0.72,
+                      textAlign: "center",
+                      margin: "0.45rem 0 0",
+                    }}
+                  >
+                    mango-vpn-setup.exe
+                  </p>
                   {(() => {
                     const sha256Url = deriveSha256SumsUrl(windowsDownloadUrl);
                     if (!sha256Url) return null;

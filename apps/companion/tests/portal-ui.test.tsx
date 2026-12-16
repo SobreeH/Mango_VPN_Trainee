@@ -74,7 +74,7 @@ describe("Companion Portal UI rendering (Deep Forest Sidebar Console, th / en & 
     expect(html).toContain("DESKTOP-WIN11-01");
     expect(html).toContain("100.64.0.12");
     expect(html).toContain("https://pkgs.netbird.io/windows/x64");
-    expect(html).toContain("Download MANGO VPN Client (mango-vpn-setup.exe)");
+    expect(html).toContain("Download MANGO VPN Client");
     expect(html).not.toContain("http://admin.mango.localhost:8080");
   });
 

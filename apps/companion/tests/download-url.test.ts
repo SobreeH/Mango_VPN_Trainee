@@ -74,7 +74,8 @@ describe("ADR-0006 Windows VPN Client download URL & SmartScreen copy", () => {
     for (const locale of ["th", "en"] as const) {
       const t = getMessages(locale);
       expect(t.onboarding.title).toContain("MANGO VPN Client");
-      expect(t.onboarding.downloadButton).toContain("mango-vpn-setup.exe");
+      expect(t.onboarding.downloadButton).toContain("MANGO VPN Client");
+      expect(t.onboarding.step1).toContain("mango-vpn-setup.exe");
       expect(t.onboarding.smartScreenBody).toContain("More info");
       expect(t.onboarding.smartScreenBody).toContain("Run anyway");
       expect(t.onboarding.smartScreenBody).toContain("SHA256SUMS.txt");
