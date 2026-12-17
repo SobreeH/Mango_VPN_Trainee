@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { AuthenticatedUser } from "@/lib/auth/request-user";
+import { deriveSha256SumsUrl } from "@/lib/download-url";
 import { getMessages, type Locale } from "@/lib/i18n";
 import type {
   NetBirdApiMode,
@@ -1793,7 +1794,7 @@ export function PortalClient({
                 </ol>
                 <div
                   style={{
-                    margin: "0 1.25rem 1.25rem",
+                    margin: "0 1.25rem 0.85rem",
                     padding: "0.85rem 1rem",
                     borderRadius: "10px",
                     background: "var(--surface-panel-inner)",
@@ -1805,6 +1806,23 @@ export function PortalClient({
                   </div>
                   <div className="step-body">
                     {t.onboarding.connectHintBody}
+                  </div>
+                </div>
+                <div
+                  data-testid="smartscreen-hint"
+                  style={{
+                    margin: "0 1.25rem 1.25rem",
+                    padding: "0.85rem 1rem",
+                    borderRadius: "10px",
+                    background: "var(--surface-panel-inner)",
+                    border: "1px solid var(--surface-border)",
+                  }}
+                >
+                  <div className="step-title">
+                    {t.onboarding.smartScreenTitle}
+                  </div>
+                  <div className="step-body">
+                    {t.onboarding.smartScreenBody}
                   </div>
                 </div>
               </div>
@@ -1826,11 +1844,43 @@ export function PortalClient({
                     target="_blank"
                     rel="noreferrer"
                     className="btn btn-teal"
-                    style={{ width: "100%" }}
+                    style={{
+                      width: "100%",
+                      whiteSpace: "normal",
+                      textAlign: "center",
+                      lineHeight: 1.35,
+                    }}
                   >
                     <DownloadIcon size={15} />
                     <span>{t.onboarding.downloadButton}</span>
                   </a>
+                  <p
+                    className="mono-code"
+                    style={{
+                      fontSize: "0.75rem",
+                      opacity: 0.72,
+                      textAlign: "center",
+                      margin: "0.45rem 0 0",
+                    }}
+                  >
+                    mango-vpn-setup.exe
+                  </p>
+                  {(() => {
+                    const sha256Url = deriveSha256SumsUrl(windowsDownloadUrl);
+                    if (!sha256Url) return null;
+                    return (
+                      <a
+                        href={sha256Url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn btn-ghost"
+                        style={{ width: "100%", marginTop: "0.5rem" }}
+                      >
+                        <ExternalIcon size={14} />
+                        <span>{t.onboarding.sha256LinkLabel}</span>
+                      </a>
+                    );
+                  })()}
                 </div>
               </aside>
             </section>

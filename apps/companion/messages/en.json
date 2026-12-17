@@ -94,8 +94,8 @@
     "statusExpired": "MFA Re-auth Required"
   },
   "posture": {
-    "bannerTitle": "Windows VPN Client Update Required (Posture Check)",
-    "bannerBody": "Please upgrade your NetBird Windows Client to keep uninterrupted access to private company networks.",
+    "bannerTitle": "MANGO VPN Client Update Required (Posture Check)",
+    "bannerBody": "Please upgrade your MANGO VPN Client (mango-vpn-setup.exe) to keep uninterrupted access to private company networks.",
     "minVersionLabel": "Minimum version",
     "affectedDevicesLabel": "Outdated Devices",
     "upgradeCta": "Download latest client",
@@ -104,17 +104,17 @@
   },
   "reauth": {
     "badge": "Re-Authentication Required (8h TTL)",
-    "bannerTitle": "VPN Session Expired — Re-Authenticate in Windows VPN Client",
+    "bannerTitle": "VPN Session Expired — Re-Authenticate in MANGO VPN Client",
     "bannerBody": "For security, VPN peer sessions expire every 8 hours. Follow these steps to reconnect:",
     "affectedLabel": "Devices requiring re-authentication",
-    "step1": "Open the NetBird Windows Client app (bottom-right System Tray icon)",
+    "step1": "Open the MANGO VPN Client app (bottom-right System Tray icon)",
     "step2": "Click Connect / Sign in and authenticate with your corporate account and MFA",
     "step3": "Return here and click Refresh above to confirm Connected status"
   },
   "unprovisioned": {
     "badge": "Pending Provisioning",
     "bannerTitle": "Signed in via SSO — Account Not Yet Provisioned in NetBird",
-    "bannerBody": "Your corporate SSO sign-in succeeded, but no NetBird user record or Devices are linked yet. Sign in once from the NetBird Windows VPN Client or contact IT Admin to assign your VPN Policy.",
+    "bannerBody": "Your corporate SSO sign-in succeeded, but no NetBird user record or Devices are linked yet. Sign in once from the MANGO VPN Client (mango-vpn-setup.exe) or contact IT Admin to assign your VPN Policy.",
     "setupCta": "Open Windows Setup Guide"
   },
   "degraded": {
@@ -124,17 +124,20 @@
     "retryCta": "Retry connection"
   },
   "onboarding": {
-    "title": "Install & Connect Windows VPN Client",
-    "subtitle": "Setup guide for company Windows 10 / 11 workstations",
-    "downloadButton": "Download Windows VPN Client",
+    "title": "Install & Connect MANGO VPN Client",
+    "subtitle": "Setup guide for company Windows 10 / 11 workstations (Thai / English UI included)",
+    "downloadButton": "Download MANGO VPN Client",
+    "sha256LinkLabel": "Verify checksum (SHA256SUMS.txt)",
     "step1Title": "Install client",
-    "step1": "Download and install the official NetBird Windows VPN Client.",
+    "step1": "Download and install mango-vpn-setup.exe (MANGO VPN Client for Windows, pre-configured with Mango's Management URL).",
     "step2Title": "Sign in with TOTP MFA",
     "step2": "Open the client, click Connect, and authenticate with your company account and 6-digit TOTP code.",
     "step3Title": "Verify VPN Peer IP",
     "step3": "Once connected, your Device and static VPN Peer IP appear under Devices.",
     "connectHintTitle": "Where to Connect / Disconnect VPN",
-    "connectHintBody": "The Connect / Disconnect button lives in the NetBird Windows Client app (bottom-right System Tray), not in this web portal. On first sign-in, scan the TOTP QR code with Microsoft or Google Authenticator to generate 6-digit MFA codes.",
+    "connectHintBody": "The Connect / Disconnect button lives in the MANGO VPN Client app (bottom-right System Tray), not in this web portal. On first sign-in, scan the TOTP QR code with Microsoft or Google Authenticator to generate 6-digit MFA codes.",
+    "smartScreenTitle": "Windows SmartScreen Note (Test-Drive Build)",
+    "smartScreenBody": "If Windows SmartScreen warns when running mango-vpn-setup.exe during test-drive rollout, verify the file hash against SHA256SUMS.txt and click \"More info\" → \"Run anyway\" to continue.",
     "requirementsTitle": "System Requirements",
     "reqOs": "Operating System: Windows 10 / 11 (64-bit)",
     "reqVersion": "Minimum Client: v0.35.0 or newer",

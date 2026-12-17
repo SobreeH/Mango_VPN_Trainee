@@ -361,7 +361,7 @@ describe("Issue #132 — Capstone Demo Scenarios (Track A Companion Portal, API,
     );
     expect(enOutdatedHtml).toContain("posture-banner");
     expect(enOutdatedHtml).toContain(
-      "Windows VPN Client Update Required (Posture Check)"
+      "MANGO VPN Client Update Required (Posture Check)"
     );
     expect(enOutdatedHtml).toContain("Download latest client");
     expect(enOutdatedHtml).toContain(WINDOWS_DOWNLOAD_URL);
@@ -375,7 +375,7 @@ describe("Issue #132 — Capstone Demo Scenarios (Track A Companion Portal, API,
     );
     expect(thOutdatedHtml).toContain("posture-banner");
     expect(thOutdatedHtml).toContain(
-      "ตรวจพบ Windows VPN Client เวอร์ชันเก่ากว่าเกณฑ์ (Posture Check)"
+      "ตรวจพบ MANGO VPN Client เวอร์ชันเก่ากว่าเกณฑ์ (Posture Check)"
     );
     expect(thOutdatedHtml).toContain("ดาวน์โหลดเวอร์ชันล่าสุด");
     expect(thOutdatedHtml).toContain(WINDOWS_DOWNLOAD_URL);
