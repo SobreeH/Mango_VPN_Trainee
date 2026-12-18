@@ -121,3 +121,12 @@ aside a[aria-current="page"] {
 ::-webkit-scrollbar-thumb:hover {
   background-color: var(--mango-primary);
 }
+
+/* ---------------------------------------------------------------------------
+ * 6. Hide Upstream Self-Hosted Upgrade CTA in Sidebar Footer
+ *    MANGO VPN pins container versions via infra/ (ADR-0006) rather than
+ *    ad-hoc upstream upgrades; AGPLv3 attribution notices remain untouched.
+ * --------------------------------------------------------------------------- */
+a[href="https://docs.netbird.io/selfhosted/maintenance/upgrade"] {
+  display: none !important;
+}
