@@ -130,3 +130,67 @@ aside a[aria-current="page"] {
 a[href="https://docs.netbird.io/selfhosted/maintenance/upgrade"] {
   display: none !important;
 }
+
+/* ---------------------------------------------------------------------------
+ * 7. Scale Official Mango Leaf Wordmark in Admin Dashboard Header
+ *    NetBirdLogo renders with height=20px by default; give the stacked
+ *    "mango + Grow your success" lockup comfortable visual weight (~147x38px)
+ *    while preserving mobile icon sizing.
+ * --------------------------------------------------------------------------- */
+span.relative > img[alt="MANGO VPN Admin"] {
+  height: 38px !important;
+  width: auto !important;
+  max-height: 42px;
+}
+
+/* ---------------------------------------------------------------------------
+ * 8. Profile Dropdown & Theme Switcher Usability Polish
+ *    Removes the blue upstream "New: Light Mode" promo pill and enlarges
+ *    dropdown menu rows & Light/Dark/System theme buttons for easier clicking.
+ * --------------------------------------------------------------------------- */
+[data-testid="user-dropdown"] > :first-child {
+  display: none !important;
+}
+
+[data-testid="user-dropdown"] {
+  border-radius: var(--mango-radius-full);
+  padding: 2px;
+  transition: box-shadow 150ms ease;
+}
+
+[data-testid="user-dropdown"]:hover {
+  box-shadow: 0 0 0 2px var(--mango-primary);
+}
+
+[data-radix-menu-content] {
+  min-width: 248px;
+  padding: 6px;
+}
+
+[data-radix-menu-content] [role="menuitem"] {
+  min-height: 38px;
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+
+button[aria-label$=" theme"] {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 7px !important;
+  border-radius: 8px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+button[aria-label$=" theme"] svg {
+  width: 16px;
+  height: 16px;
+}
+
+button[aria-label$=" theme"][aria-pressed="true"] {
+  background-color: var(--mango-primary-subtle) !important;
+  color: var(--mango-primary) !important;
+  box-shadow: inset 0 0 0 1px var(--mango-primary);
+}
