@@ -71,6 +71,10 @@ describe("Companion Portal UI rendering (Deep Forest Sidebar Console, th / en & 
     expect(html).toContain('href="#main-content"');
     expect(html).toContain('aria-current="page"');
     expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain("hero-protection-card");
+    expect(html).toContain("You&#x27;re protected");
+    expect(html).toContain("Static VPN IPs");
+    expect(html).toContain("Manage devices");
     expect(html).toContain("DESKTOP-WIN11-01");
     expect(html).toContain("100.64.0.12");
     expect(html).toContain("https://pkgs.netbird.io/windows/x64");

@@ -163,3 +163,40 @@ export function AuditIcon({ size = 16 }: IconProps) {
     </svg>
   );
 }
+
+export function ShieldCheckIcon({ size = 22 }: IconProps) {
+  return (
+    <svg {...baseProps(size)}>
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+      <path d="m9 12 2 2 4-4" />
+    </svg>
+  );
+}
+
+export function AlertTriangleIcon({ size = 16 }: IconProps) {
+  return (
+    <svg {...baseProps(size)}>
+      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+      <path d="M12 9v4" />
+      <path d="M12 17h.01" />
+    </svg>
+  );
+}
+
+export function LockIcon({ size = 13 }: IconProps) {
+  return (
+    <svg {...baseProps(size)}>
+      <rect x="4" y="11" width="16" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
+  );
+}
+
+export function ArrowRightIcon({ size = 15 }: IconProps) {
+  return (
+    <svg {...baseProps(size)}>
+      <path d="M5 12h14" />
+      <path d="m12 5 7 7-7 7" />
+    </svg>
+  );
+}

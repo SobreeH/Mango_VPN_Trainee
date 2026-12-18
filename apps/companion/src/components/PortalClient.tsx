@@ -18,6 +18,8 @@ import {
   isWindowsDevice,
 } from "@/lib/netbird/version";
 import {
+  AlertTriangleIcon,
+  ArrowRightIcon,
   AuditIcon,
   CheckIcon,
   CloseIcon,
@@ -26,10 +28,12 @@ import {
   DownloadIcon,
   ExternalIcon,
   HistoryIcon,
+  LockIcon,
   MenuIcon,
   MoonIcon,
   OverviewIcon,
   RefreshIcon,
+  ShieldCheckIcon,
   SunIcon,
   UsersIcon,
 } from "./Icons";
@@ -1275,97 +1279,215 @@ export function PortalClient({
 
           {activeTab === "overview" && (
             <>
-              <section className="metrics-grid" aria-label="Summary metrics">
-                {isAdmin ? (
-                  <div className="metric-card">
-                    <span className="metric-label">{t.summary.usersLabel}</span>
-                    <span className="metric-value tabular">{users.length}</span>
+              <section
+                className={`hero-protection-card ${connectedDevices.length > 0 ? "hero-protected" : "hero-idle"}`}
+                aria-label="VPN protection status"
+              >
+                <div className="hero-protection-left">
+                  <div className="hero-shield-badge" aria-hidden="true">
+                    <ShieldCheckIcon size={24} />
                   </div>
-                ) : (
-                  <div className="metric-card">
-                    <span className="metric-label">
-                      {t.devices.columnVpnIp}
-                    </span>
-                    <span
-                      className="metric-value mono-code tabular"
-                      style={{ fontSize: "1.15rem" }}
-                    >
-                      {primaryDevice ? primaryDevice.ip : "—"}
-                    </span>
+                  <div className="hero-protection-copy">
+                    <h2 className="hero-protection-title">
+                      {connectedDevices.length > 0
+                        ? t.summary.heroProtectedTitle
+                        : t.summary.heroUnprotectedTitle}
+                    </h2>
+                    <p className="hero-protection-sub">
+                      {devices.length > 0
+                        ? `${connectedDevices.length} ${t.summary.heroConnectedOf} ${devices.length} ${t.summary.heroConnectedThrough}`
+                        : t.summary.heroNoDevicesBody}
+                    </p>
+                    <div className="hero-pills">
+                      <span className="hero-pill">
+                        <LockIcon size={12} />
+                        <span>{t.summary.heroPillWireGuard}</span>
+                      </span>
+                      <span className="hero-pill">
+                        <CheckIcon size={12} />
+                        <span>{t.summary.heroPillMfa}</span>
+                      </span>
+                      <span className="hero-pill">
+                        <HistoryIcon size={12} />
+                        <span>{t.summary.heroPillTtl}</span>
+                      </span>
+                    </div>
                   </div>
-                )}
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-hero-white"
+                  onClick={() => selectTab("devices")}
+                >
+                  <ArrowRightIcon size={15} />
+                  <span>{t.summary.heroManageCta}</span>
+                </button>
+              </section>
 
+              <section className="metrics-grid" aria-label="Summary metrics">
                 <div className="metric-card">
-                  <span className="metric-label">
-                    {t.summary.connectedDevices}
+                  <span className="metric-label metric-label-icon">
+                    <DeviceIcon size={14} />
+                    <span>
+                      {isAdmin ? t.nav.devicesAll : t.nav.devices}
+                    </span>
                   </span>
-                  <span className="metric-value tabular">
-                    {connectedDevices.length} / {devices.length}
+                  <span className="metric-value tabular">{devices.length}</span>
+                  <span className="metric-sub">
+                    {connectedDevices.length} {t.summary.connectedCountLabel} ·{" "}
+                    {Math.max(0, devices.length - connectedDevices.length)}{" "}
+                    {t.summary.offlineCountLabel}
                   </span>
                 </div>
 
                 <div className="metric-card">
-                  <span className="metric-label">
-                    {t.summary.recentSessions}
+                  <span className="metric-label metric-label-icon">
+                    <HistoryIcon size={14} />
+                    <span>{t.summary.recentSessions}</span>
                   </span>
                   <span className="metric-value tabular">
                     {pagination.total}
                   </span>
+                  <span className="metric-sub">
+                    {isAdmin
+                      ? `${t.summary.usersLabel}: ${users.length}`
+                      : primaryDevice
+                        ? `${t.devices.columnVpnIp}: ${primaryDevice.ip}`
+                        : t.summary.activeSessionsSub}
+                  </span>
                 </div>
 
                 <div className="metric-card">
-                  <span className="metric-label">
-                    {t.summary.actionRequired}
+                  <span className="metric-label metric-label-icon">
+                    <AlertTriangleIcon size={14} />
+                    <span>{t.summary.postureWarningsLabel}</span>
+                  </span>
+                  <span
+                    className={`metric-value tabular ${outdatedDevices.length > 0 ? "metric-value-warn" : ""}`}
+                  >
+                    {outdatedDevices.length}
+                  </span>
+                  <span className="metric-sub">
+                    {outdatedDevices.length > 0
+                      ? t.summary.postureOutdatedSub
+                      : t.summary.postureCompliantSub}
+                  </span>
+                </div>
+
+                <div className="metric-card">
+                  <span className="metric-label metric-label-icon">
+                    <AuditIcon size={14} />
+                    <span>
+                      {expiredDevices.length > 0
+                        ? t.summary.actionRequired
+                        : t.summary.accessScopeLabel}
+                    </span>
                   </span>
                   <span
                     className={`metric-value tabular ${expiredDevices.length > 0 ? "metric-value-warn" : ""}`}
                   >
-                    {expiredDevices.length}
+                    {expiredDevices.length > 0
+                      ? expiredDevices.length
+                      : isAdmin
+                        ? t.summary.accessScopeAdmin
+                        : t.summary.accessScopeUser}
+                  </span>
+                  <span className="metric-sub">
+                    {expiredDevices.length > 0
+                      ? t.summary.actionBadge
+                      : isAdmin
+                        ? t.summary.accessScopeAdminSub
+                        : t.summary.accessScopeUserSub}
                   </span>
                 </div>
               </section>
 
-              <section className="two-col-cards">
+              <section className="overview-split-grid">
                 <div className="glass-panel">
                   <div className="panel-head">
                     <div>
                       <h2 className="panel-title">
-                        {t.summary.actionRequired}
+                        {isAdmin ? t.nav.devicesAll : t.nav.devices}
                       </h2>
-                      <p className="panel-sub">
-                        {t.summary.actionRequiredSubtitle}
-                      </p>
+                      <p className="panel-sub">{t.devices.subtitle}</p>
                     </div>
-                    {expiredDevices.length > 0 && (
-                      <button
-                        type="button"
-                        className="btn-link"
-                        onClick={() => selectTab("devices")}
-                      >
-                        {t.summary.viewAll}
-                      </button>
-                    )}
+                    <span className="status-pill pill-teal">
+                      <span className="status-dot" aria-hidden="true" />
+                      {t.summary.staticVpnIpsBadge}
+                    </span>
                   </div>
                   <div className="compact-list">
-                    {expiredDevices.length === 0 ? (
-                      <div className="empty-state">
-                        {t.summary.actionRequiredEmpty}
-                      </div>
+                    {devices.length === 0 ? (
+                      <div className="empty-state">{t.devices.empty}</div>
                     ) : (
-                      expiredDevices.map((dev) => (
-                        <div className="stack-row" key={dev.id}>
-                          <div className="stack-row-info">
-                            <span className="stack-row-title">{dev.name}</span>
-                            <span className="stack-row-sub">
-                              {userEmailById.get(dev.user_id) ?? dev.ip}
-                            </span>
+                      devices.slice(0, 5).map((dev) => {
+                        const outdated =
+                          isWindowsDevice(dev.os) &&
+                          isDeviceVersionOutdated(
+                            dev.version,
+                            minClientVersion
+                          );
+                        const pillClass = dev.login_expired
+                          ? "pill-warning"
+                          : outdated
+                            ? "pill-warning"
+                            : dev.connected
+                              ? "pill-connected"
+                              : "pill-disconnected";
+                        const pillLabel = dev.login_expired
+                          ? t.summary.actionBadge
+                          : outdated
+                            ? t.posture.badgeOutdated
+                            : dev.connected
+                              ? t.devices.statusConnected
+                              : t.devices.statusDisconnected;
+                        return (
+                          <div className="device-overview-row" key={dev.id}>
+                            <div className="device-overview-left">
+                              <span
+                                className="device-icon-box"
+                                aria-hidden="true"
+                              >
+                                <DeviceIcon size={16} />
+                              </span>
+                              <div className="stack-row-info">
+                                <span className="stack-row-title">
+                                  {dev.name}
+                                </span>
+                                <span className="stack-row-sub">
+                                  {dev.os || "Windows"} · Client{" "}
+                                  {formatVersionTag(dev.version)}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="device-overview-right">
+                              <span className="mono-code device-overview-ip">
+                                {dev.ip}
+                              </span>
+                              <button
+                                type="button"
+                                className="copy-btn"
+                                title={t.summary.copyIp}
+                                aria-label={`${t.summary.copyIp} ${dev.ip}`}
+                                onClick={() => void handleCopyIp(dev.ip)}
+                              >
+                                {copiedIp === dev.ip ? (
+                                  <CheckIcon size={13} />
+                                ) : (
+                                  <CopyIcon size={13} />
+                                )}
+                              </button>
+                              <span className={`status-pill ${pillClass}`}>
+                                <span
+                                  className="status-dot"
+                                  aria-hidden="true"
+                                />
+                                {pillLabel}
+                              </span>
+                            </div>
                           </div>
-                          <span className="status-pill pill-warning">
-                            <span className="status-dot" aria-hidden="true" />
-                            {t.summary.actionBadge}
-                          </span>
-                        </div>
-                      ))
+                        );
+                      })
                     )}
                   </div>
                 </div>
@@ -1409,10 +1531,16 @@ export function PortalClient({
                           <div className="stack-row" key={s.id}>
                             <div className="stack-row-info">
                               <span className="stack-row-title">
-                                {shortUserName(s.userEmail)}
-                              </span>
-                              <span className="stack-row-sub mono-code">
                                 {s.deviceName}
+                              </span>
+                              <span className="stack-row-sub">
+                                {shortUserName(s.userEmail)} ·{" "}
+                                {formatDuration(
+                                  s.connectedAt,
+                                  s.disconnectedAt,
+                                  locale,
+                                  t.sessions.stillActive
+                                )}
                               </span>
                             </div>
                             <span className={`status-pill ${pillClass}`}>
