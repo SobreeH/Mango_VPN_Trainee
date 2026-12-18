@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 248 64" fill="none" role="img" aria-label="Mango Consultant — MANGO VPN">
+  <defs>
+    <linearGradient id="mangoLeafTopDark" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#86C341" />
+      <stop offset="55%" stop-color="#68BB45" />
+      <stop offset="100%" stop-color="#4E9F36" />
+    </linearGradient>
+    <linearGradient id="mangoLeafSideDark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#86C341" />
+      <stop offset="100%" stop-color="#4E9F36" />
+    </linearGradient>
+  </defs>
+
+  <!-- Wordmark "mango" (Dark Mode: White) -->
+  <text
+    x="6"
+    y="42"
+    font-family="'Segoe UI', Inter, system-ui, -apple-system, Helvetica, Arial, sans-serif"
+    font-size="40"
+    font-weight="800"
+    letter-spacing="-0.04em"
+    fill="#FFFFFF"
+  >mango</text>
+
+  <!-- Tagline "Grow your success" -->
+  <text
+    x="8"
+    y="57"
+    font-family="'Segoe UI', Inter, system-ui, -apple-system, Helvetica, Arial, sans-serif"
+    font-size="11.5"
+    font-weight="600"
+    letter-spacing="-0.01em"
+    fill="#CBD5E1"
+  >Grow your success</text>
+
+  <!-- Signature Mango Leaves sprouting top-right of 'o' -->
+  <path
+    d="M153 26 C150 14, 161 5, 174 3 C176 14, 169 26, 155 27 Z"
+    fill="url(#mangoLeafTopDark)"
+  />
+  <path
+    d="M159 29 C168 25, 180 30, 184 39 C174 41, 162 38, 159 29 Z"
+    fill="url(#mangoLeafSideDark)"
+  />
+
+  <!-- Compact VPN Pill Badge -->
+  <rect x="192" y="19" width="48" height="24" rx="7" fill="#1E3A1E" stroke="#86C341" stroke-width="1.4" />
+  <text
+    x="216"
+    y="35.5"
+    text-anchor="middle"
+    font-family="'Segoe UI', Inter, system-ui, -apple-system, sans-serif"
+    font-size="13"
+    font-weight="800"
+    letter-spacing="0.06em"
+    fill="#86C341"
+  >VPN</text>
+</svg>
