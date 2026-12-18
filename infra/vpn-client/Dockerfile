@@ -117,11 +117,25 @@ RUN mkdir -p /tmp/dl /tmp/nsis_plugins \
  && curl -fsSL "https://pkgs.netbird.io/nsis/ShellExecAsUser_amd64-Unicode.7z" -o /tmp/dl/shellexec.7z \
  && echo "${SHELLEXEC_SHA256}  /tmp/dl/shellexec.7z" | sha256sum -c - \
  && 7z x -y -o/tmp/nsis_plugins /tmp/dl/shellexec.7z >/dev/null \
- && NSIS_PLUGIN_DEST="$(dirname "$(find /usr/share/nsis -name 'nsDialogs.dll' | grep -i unicode | head -n 1)")" \
- && test -n "${NSIS_PLUGIN_DEST}" \
- && cp -f "$(find /tmp/nsis_plugins -ipath '*x86-unicode*/EnVar.dll' -o -iname 'EnVar.dll' | head -n 1)" "${NSIS_PLUGIN_DEST}/EnVar.dll" \
- && cp -f "$(find /tmp/nsis_plugins -iname 'ShellExecAsUser.dll' | head -n 1)" "${NSIS_PLUGIN_DEST}/ShellExecAsUser.dll" \
- && ls -la "${NSIS_PLUGIN_DEST}/EnVar.dll" "${NSIS_PLUGIN_DEST}/ShellExecAsUser.dll" \
+ && NSIS_X86_DLL="$(find /usr/share/nsis -name 'nsDialogs.dll' | grep -i 'x86-unicode' | head -n 1)" \
+ && test -n "${NSIS_X86_DLL}" \
+ && NSIS_X86_DIR="$(dirname "${NSIS_X86_DLL}")" \
+ && test -d "${NSIS_X86_DIR}" \
+ && NSIS_X86_ENVAR="$(find /tmp/nsis_plugins -ipath '*x86-unicode*/EnVar.dll' | head -n 1)" \
+ && { [ -n "${NSIS_X86_ENVAR}" ] || NSIS_X86_ENVAR="$(find /tmp/nsis_plugins -iname 'EnVar.dll' | head -n 1)"; } \
+ && cp -f "${NSIS_X86_ENVAR}" "${NSIS_X86_DIR}/EnVar.dll" \
+ && cp -f "$(find /tmp/nsis_plugins -iname 'ShellExecAsUser.dll' | head -n 1)" "${NSIS_X86_DIR}/ShellExecAsUser.dll" \
+ && test -s "${NSIS_X86_DIR}/EnVar.dll" && test -s "${NSIS_X86_DIR}/ShellExecAsUser.dll" \
+ && NSIS_AMD64_DLL="$(find /usr/share/nsis -name 'nsDialogs.dll' | grep -i 'amd64-unicode' | head -n 1)" \
+ && if [ -n "${NSIS_AMD64_DLL}" ] && [ -d "$(dirname "${NSIS_AMD64_DLL}")" ]; then \
+      NSIS_AMD64_DIR="$(dirname "${NSIS_AMD64_DLL}")" \
+      && NSIS_AMD64_ENVAR="$(find /tmp/nsis_plugins -ipath '*amd64-unicode*/EnVar.dll' | head -n 1)" \
+      && { [ -n "${NSIS_AMD64_ENVAR}" ] || NSIS_AMD64_ENVAR="$(find /tmp/nsis_plugins -iname 'EnVar.dll' | head -n 1)"; } \
+      && cp -f "${NSIS_AMD64_ENVAR}" "${NSIS_AMD64_DIR}/EnVar.dll" \
+      && cp -f "$(find /tmp/nsis_plugins -iname 'ShellExecAsUser.dll' | head -n 1)" "${NSIS_AMD64_DIR}/ShellExecAsUser.dll" \
+      && test -s "${NSIS_AMD64_DIR}/EnVar.dll" && test -s "${NSIS_AMD64_DIR}/ShellExecAsUser.dll"; \
+    fi \
+ && ls -la "${NSIS_X86_DIR}/EnVar.dll" "${NSIS_X86_DIR}/ShellExecAsUser.dll" \
  && wails3 generate webview2bootstrapper -dir /work/src/client \
  && rm -rf /tmp/dl /tmp/nsis_plugins
 
