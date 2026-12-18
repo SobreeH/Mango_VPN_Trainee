@@ -1146,6 +1146,7 @@ export function PortalClient({
             </div>
           </header>
 
+          <div className="console-content">
           {netbirdDegraded && (
             <section
               className="degraded-banner"
@@ -2013,6 +2014,7 @@ export function PortalClient({
               </aside>
             </section>
           )}
+          </div>
         </main>
       </div>
 
