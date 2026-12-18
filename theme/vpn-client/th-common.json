@@ -1,0 +1,1499 @@
+{
+    "tray.tooltip": {
+        "message": "MANGO VPN"
+    },
+    "tray.status.disconnected": {
+        "message": "ไม่ได้เชื่อมต่อ"
+    },
+    "tray.status.daemonUnavailable": {
+        "message": "ไม่ทำงาน"
+    },
+    "tray.status.daemonAccessDenied": {
+        "message": "ไม่มีสิทธิ์เข้าถึง"
+    },
+    "tray.status.error": {
+        "message": "เกิดข้อผิดพลาด"
+    },
+    "tray.status.connected": {
+        "message": "เชื่อมต่อแล้ว"
+    },
+    "tray.status.connecting": {
+        "message": "กำลังเชื่อมต่อ"
+    },
+    "tray.status.needsLogin": {
+        "message": "ต้องเข้าสู่ระบบ"
+    },
+    "tray.status.loginFailed": {
+        "message": "เข้าสู่ระบบไม่สำเร็จ"
+    },
+    "tray.status.sessionExpired": {
+        "message": "เซสชันหมดอายุ"
+    },
+    "tray.session.expiresIn": {
+        "message": "เซสชันจะหมดอายุใน {remaining}"
+    },
+    "tray.session.unit.lessThanMinute": {
+        "message": "น้อยกว่าหนึ่งนาที"
+    },
+    "tray.session.unit.minute": {
+        "message": "1 นาที"
+    },
+    "tray.session.unit.minutes": {
+        "message": "{count} นาที"
+    },
+    "tray.session.unit.hour": {
+        "message": "1 ชั่วโมง"
+    },
+    "tray.session.unit.hours": {
+        "message": "{count} ชั่วโมง"
+    },
+    "tray.session.unit.day": {
+        "message": "1 วัน"
+    },
+    "tray.session.unit.days": {
+        "message": "{count} วัน"
+    },
+    "tray.menu.open": {
+        "message": "เปิด MANGO VPN"
+    },
+    "tray.menu.connect": {
+        "message": "เชื่อมต่อ"
+    },
+    "tray.menu.disconnect": {
+        "message": "ยกเลิกการเชื่อมต่อ"
+    },
+    "tray.menu.exitNode": {
+        "message": "โหนดทางออก"
+    },
+    "tray.menu.networks": {
+        "message": "ทรัพยากร"
+    },
+    "tray.menu.profiles": {
+        "message": "โปรไฟล์"
+    },
+    "tray.menu.manageProfiles": {
+        "message": "จัดการโปรไฟล์"
+    },
+    "tray.menu.settings": {
+        "message": "การตั้งค่า..."
+    },
+    "tray.menu.debugBundle": {
+        "message": "สร้างชุดข้อมูลดีบั๊ก"
+    },
+    "tray.menu.about": {
+        "message": "ช่วยเหลือและสนับสนุน"
+    },
+    "tray.menu.github": {
+        "message": "GitHub"
+    },
+    "tray.menu.documentation": {
+        "message": "เอกสารประกอบ"
+    },
+    "tray.menu.troubleshoot": {
+        "message": "แก้ไขปัญหา"
+    },
+    "tray.menu.downloadLatest": {
+        "message": "ดาวน์โหลดเวอร์ชันล่าสุด"
+    },
+    "tray.menu.installVersion": {
+        "message": "ติดตั้งเวอร์ชัน {version}"
+    },
+    "tray.menu.guiVersion": {
+        "message": "GUI: {version}"
+    },
+    "tray.menu.daemonVersion": {
+        "message": "Daemon: {version}"
+    },
+    "tray.menu.versionUnknown": {
+        "message": "—"
+    },
+    "tray.menu.quit": {
+        "message": "ออกจาก MANGO VPN"
+    },
+    "notify.daemonOutdated.title": {
+        "message": "MANGO VPN เวอร์ชันเก่ากว่าเกณฑ์"
+    },
+    "notify.daemonOutdated.body": {
+        "message": "อัปเดตบริการ MANGO VPN เพื่อใช้แอปนี้"
+    },
+    "notify.update.title": {
+        "message": "มีอัปเดต MANGO VPN"
+    },
+    "notify.update.body": {
+        "message": "มี MANGO VPN {version} พร้อมให้ใช้งาน"
+    },
+    "notify.update.enforcedSuffix": {
+        "message": " ผู้ดูแลระบบของคุณกำหนดให้ต้องอัปเดตนี้"
+    },
+    "notify.error.title": {
+        "message": "เกิดข้อผิดพลาด"
+    },
+    "notify.error.connect": {
+        "message": "เชื่อมต่อไม่สำเร็จ"
+    },
+    "notify.error.disconnect": {
+        "message": "ยกเลิกการเชื่อมต่อไม่สำเร็จ"
+    },
+    "notify.error.switchProfile": {
+        "message": "สลับไปยัง {profile} ไม่สำเร็จ"
+    },
+    "notify.error.exitNode": {
+        "message": "อัปเดตโหนดทางออก {name} ไม่สำเร็จ"
+    },
+    "notify.sessionExpired.title": {
+        "message": "เซสชัน MANGO VPN หมดอายุ"
+    },
+    "notify.sessionExpired.body": {
+        "message": "เซสชัน MANGO VPN ของคุณหมดอายุแล้ว กรุณาเข้าสู่ระบบอีกครั้ง"
+    },
+    "notify.sessionWarning.title": {
+        "message": "เซสชันจะหมดอายุในไม่ช้า"
+    },
+    "notify.sessionWarning.body": {
+        "message": "เซสชัน MANGO VPN ของคุณจะหมดอายุใน {remaining} คลิก \"ต่ออายุเลย\" เพื่อต่ออายุ"
+    },
+    "notify.sessionWarning.bodyGeneric": {
+        "message": "เซสชัน MANGO VPN ของคุณกำลังจะหมดอายุ คลิก \"ต่ออายุเลย\" เพื่อต่ออายุ"
+    },
+    "notify.sessionWarning.extend": {
+        "message": "ต่ออายุเลย"
+    },
+    "notify.sessionWarning.dismiss": {
+        "message": "ปิด"
+    },
+    "notify.sessionWarning.failed": {
+        "message": "ต่ออายุเซสชัน MANGO VPN ไม่สำเร็จ"
+    },
+    "notify.sessionWarning.successTitle": {
+        "message": "ต่ออายุเซสชัน MANGO VPN แล้ว"
+    },
+    "notify.sessionWarning.successBody": {
+        "message": "เซสชันของคุณได้รับการรีเฟรชแล้ว"
+    },
+    "notify.sessionDeadlineRejected.title": {
+        "message": "กำหนดเวลาสิ้นสุดเซสชันถูกปฏิเสธ"
+    },
+    "notify.sessionDeadlineRejected.body": {
+        "message": "เซิร์ฟเวอร์ส่งกำหนดเวลาสิ้นสุดเซสชันที่ไม่ถูกต้อง กรุณาเข้าสู่ระบบอีกครั้ง"
+    },
+    "notify.mdm.policyApplied.title": {
+        "message": "อัปเดตการตั้งค่า MANGO VPN แล้ว"
+    },
+    "notify.mdm.policyApplied.body": {
+        "message": "การกำหนดค่า MANGO VPN ของคุณถูกอัปเดตโดยนโยบายไอทีของคุณ"
+    },
+    "common.cancel": {
+        "message": "ยกเลิก"
+    },
+    "common.save": {
+        "message": "บันทึก"
+    },
+    "common.saveChanges": {
+        "message": "บันทึกการเปลี่ยนแปลง"
+    },
+    "common.saving": {
+        "message": "กำลังบันทึก…"
+    },
+    "common.close": {
+        "message": "ปิด"
+    },
+    "common.copy": {
+        "message": "คัดลอก"
+    },
+    "common.togglePasswordVisibility": {
+        "message": "สลับการแสดงรหัสผ่าน"
+    },
+    "common.increase": {
+        "message": "เพิ่ม"
+    },
+    "common.decrease": {
+        "message": "ลด"
+    },
+    "common.delete": {
+        "message": "ลบ"
+    },
+    "common.create": {
+        "message": "สร้าง"
+    },
+    "common.add": {
+        "message": "เพิ่ม"
+    },
+    "common.remove": {
+        "message": "นำออก"
+    },
+    "common.refresh": {
+        "message": "รีเฟรช"
+    },
+    "common.loading": {
+        "message": "กำลังโหลด…"
+    },
+    "common.netbird": {
+        "message": "MANGO VPN"
+    },
+    "common.noResults.title": {
+        "message": "ไม่พบผลลัพธ์ใด ๆ"
+    },
+    "common.noResults.description": {
+        "message": "เราไม่พบผลลัพธ์ใด ๆ กรุณาลองใช้คำค้นหาอื่นหรือเปลี่ยนตัวกรองของคุณ"
+    },
+    "notConnected.title": {
+        "message": "ไม่ได้เชื่อมต่อ"
+    },
+    "notConnected.description": {
+        "message": "เชื่อมต่อกับ MANGO VPN ก่อนเพื่อดูข้อมูลโดยละเอียดเกี่ยวกับเพียร์ ทรัพยากรเครือข่าย และโหนดทางออกของคุณ"
+    },
+    "connect.status.disconnected": {
+        "message": "ไม่ได้เชื่อมต่อ"
+    },
+    "connect.status.connecting": {
+        "message": "กำลังเชื่อมต่อ..."
+    },
+    "connect.status.connected": {
+        "message": "เชื่อมต่อแล้ว"
+    },
+    "connect.status.disconnecting": {
+        "message": "กำลังยกเลิกการเชื่อมต่อ..."
+    },
+    "connect.status.daemonUnavailable": {
+        "message": "Daemon ไม่พร้อมใช้งาน"
+    },
+    "connect.status.loginRequired": {
+        "message": "ต้องเข้าสู่ระบบ"
+    },
+    "connect.error.loginTitle": {
+        "message": "เข้าสู่ระบบไม่สำเร็จ"
+    },
+    "connect.error.connectTitle": {
+        "message": "เชื่อมต่อไม่สำเร็จ"
+    },
+    "connect.error.disconnectTitle": {
+        "message": "ยกเลิกการเชื่อมต่อไม่สำเร็จ"
+    },
+    "nav.peers.title": {
+        "message": "เพียร์"
+    },
+    "nav.peers.description": {
+        "message": "เชื่อมต่อแล้ว {connected} จาก {total}"
+    },
+    "nav.resources.title": {
+        "message": "ทรัพยากร"
+    },
+    "nav.resources.description": {
+        "message": "{active} จาก {total} ที่ใช้งานอยู่"
+    },
+    "nav.exitNode.title": {
+        "message": "โหนดทางออก"
+    },
+    "nav.exitNode.none": {
+        "message": "ไม่ใช้งาน"
+    },
+    "nav.exitNode.using": {
+        "message": "ผ่าน {name}"
+    },
+    "header.openSettings": {
+        "message": "เปิดการตั้งค่า"
+    },
+    "header.togglePanel": {
+        "message": "สลับแผงด้านข้าง"
+    },
+    "profile.selector.loading": {
+        "message": "กำลังโหลด..."
+    },
+    "profile.selector.noProfile": {
+        "message": "ไม่มีโปรไฟล์"
+    },
+    "profile.selector.searchPlaceholder": {
+        "message": "ค้นหาโปรไฟล์ตามชื่อ..."
+    },
+    "profile.selector.emptyTitle": {
+        "message": "ไม่พบโปรไฟล์"
+    },
+    "profile.selector.emptyDescription": {
+        "message": "ลองใช้คำค้นหาอื่นหรือสร้างโปรไฟล์ใหม่"
+    },
+    "profile.selector.newProfile": {
+        "message": "โปรไฟล์ใหม่"
+    },
+    "profile.selector.moreOptions": {
+        "message": "ตัวเลือกเพิ่มเติม"
+    },
+    "profile.selector.deregister": {
+        "message": "ยกเลิกการลงทะเบียน"
+    },
+    "profile.selector.delete": {
+        "message": "ลบ"
+    },
+    "profile.selector.switchTo": {
+        "message": "สลับไปยังโปรไฟล์นี้"
+    },
+    "profile.selector.edit": {
+        "message": "แก้ไข"
+    },
+    "profile.edit.title": {
+        "message": "แก้ไขโปรไฟล์"
+    },
+    "profile.edit.submit": {
+        "message": "บันทึกการเปลี่ยนแปลง"
+    },
+    "profile.dialog.title": {
+        "message": "ป้อนชื่อโปรไฟล์"
+    },
+    "profile.dialog.nameLabel": {
+        "message": "ชื่อโปรไฟล์"
+    },
+    "profile.dialog.description": {
+        "message": "ตั้งชื่อที่จดจำได้ง่ายสำหรับโปรไฟล์ของคุณ"
+    },
+    "profile.dialog.placeholder": {
+        "message": "เช่น งาน"
+    },
+    "profile.dialog.submit": {
+        "message": "เพิ่มโปรไฟล์"
+    },
+    "profile.dialog.required": {
+        "message": "กรุณาป้อนชื่อโปรไฟล์ เช่น งาน, บ้าน"
+    },
+    "profile.dialog.managementHelp": {
+        "message": "ใช้ MANGO VPN Cloud หรือเซิร์ฟเวอร์ของคุณเอง"
+    },
+    "profile.dialog.urlUnreachable": {
+        "message": "ไม่สามารถเข้าถึงเซิร์ฟเวอร์นี้ได้ ตรวจสอบ URL หรือเพิ่มโปรไฟล์ต่อไปหากคุณแน่ใจว่าถูกต้อง"
+    },
+    "header.menu.settings": {
+        "message": "การตั้งค่า..."
+    },
+    "header.menu.defaultView": {
+        "message": "มุมมองเริ่มต้น"
+    },
+    "header.menu.advancedView": {
+        "message": "มุมมองขั้นสูง"
+    },
+    "header.menu.updateAvailable": {
+        "message": "มีอัปเดต"
+    },
+    "header.menu.open": {
+        "message": "เปิดเมนู"
+    },
+    "header.profile.switch": {
+        "message": "สลับโปรไฟล์"
+    },
+    "connect.toggle.label": {
+        "message": "สลับการเชื่อมต่อ MANGO VPN"
+    },
+    "connect.localIp.label": {
+        "message": "ที่อยู่ IP ภายใน"
+    },
+    "common.search": {
+        "message": "ค้นหา"
+    },
+    "common.filter": {
+        "message": "ตัวกรอง"
+    },
+    "exitNodes.dropdown.trigger": {
+        "message": "เลือกโหนดทางออก"
+    },
+    "peers.row.label": {
+        "message": "เปิดรายละเอียดสำหรับ {name}, {status}"
+    },
+    "peers.dialog.title": {
+        "message": "รายละเอียดเพียร์"
+    },
+    "networks.row.toggle": {
+        "message": "สลับ {name}"
+    },
+    "networks.bulk.label": {
+        "message": "สลับทรัพยากรที่มองเห็นทั้งหมด"
+    },
+    "profile.switch.title": {
+        "message": "สลับโปรไฟล์ไปยัง \"{name}\"?"
+    },
+    "profile.switch.message": {
+        "message": "คุณแน่ใจหรือไม่ว่าต้องการสลับโปรไฟล์?\nโปรไฟล์ปัจจุบันของคุณจะถูกยกเลิกการเชื่อมต่อ"
+    },
+    "profile.switch.confirm": {
+        "message": "ยืนยัน"
+    },
+    "profile.deregister.title": {
+        "message": "ยกเลิกการลงทะเบียนโปรไฟล์ \"{name}\"?"
+    },
+    "profile.deregister.message": {
+        "message": "คุณแน่ใจหรือไม่ว่าต้องการยกเลิกการลงทะเบียนโปรไฟล์นี้?\nคุณจะต้องเข้าสู่ระบบอีกครั้งเพื่อใช้งาน"
+    },
+    "profile.deregister.confirm": {
+        "message": "ยกเลิกการลงทะเบียน"
+    },
+    "profile.delete.title": {
+        "message": "ลบโปรไฟล์ \"{name}\"?"
+    },
+    "profile.delete.message": {
+        "message": "คุณแน่ใจหรือไม่ว่าต้องการลบโปรไฟล์นี้?\nการดำเนินการนี้ไม่สามารถย้อนกลับได้"
+    },
+    "profile.delete.disabledActive": {
+        "message": "ไม่สามารถลบโปรไฟล์ที่ใช้งานอยู่ได้ สลับไปใช้โปรไฟล์อื่นก่อนลบโปรไฟล์นี้"
+    },
+    "profile.delete.disabledDefault": {
+        "message": "ไม่สามารถลบโปรไฟล์เริ่มต้นได้"
+    },
+    "profile.error.switchTitle": {
+        "message": "สลับโปรไฟล์ไม่สำเร็จ"
+    },
+    "profile.error.deregisterTitle": {
+        "message": "ยกเลิกการลงทะเบียนโปรไฟล์ไม่สำเร็จ"
+    },
+    "profile.error.deleteTitle": {
+        "message": "ลบโปรไฟล์ไม่สำเร็จ"
+    },
+    "profile.error.createTitle": {
+        "message": "สร้างโปรไฟล์ไม่สำเร็จ"
+    },
+    "profile.error.editTitle": {
+        "message": "แก้ไขโปรไฟล์ไม่สำเร็จ"
+    },
+    "profile.error.loadTitle": {
+        "message": "โหลดโปรไฟล์ไม่สำเร็จ"
+    },
+    "profile.dropdown.activeProfile": {
+        "message": "โปรไฟล์ที่ใช้งานอยู่"
+    },
+    "profile.dropdown.switchProfile": {
+        "message": "สลับโปรไฟล์"
+    },
+    "profile.dropdown.noEmail": {
+        "message": "อื่น ๆ"
+    },
+    "profile.dropdown.addProfile": {
+        "message": "เพิ่มโปรไฟล์"
+    },
+    "profile.dropdown.manageProfiles": {
+        "message": "จัดการโปรไฟล์"
+    },
+    "profile.dropdown.settings": {
+        "message": "การตั้งค่า"
+    },
+    "settings.profiles.section.profiles": {
+        "message": "โปรไฟล์"
+    },
+    "settings.profiles.intro": {
+        "message": "เก็บอัตลักษณ์ MANGO VPN แยกจากกันไว้เคียงข้างกัน เช่น บัญชีงานและบัญชีส่วนตัว หรือเซิร์ฟเวอร์จัดการที่ต่างกัน เพิ่ม ยกเลิกการลงทะเบียน หรือลบโปรไฟล์ด้านล่าง"
+    },
+    "settings.profiles.addProfile": {
+        "message": "เพิ่มโปรไฟล์"
+    },
+    "settings.profiles.active": {
+        "message": "ใช้งานอยู่"
+    },
+    "settings.profiles.emptyTitle": {
+        "message": "ไม่มีโปรไฟล์"
+    },
+    "settings.profiles.emptyDescription": {
+        "message": "สร้างโปรไฟล์เพื่อเชื่อมต่อกับเซิร์ฟเวอร์จัดการ MANGO VPN"
+    },
+    "settings.error.loadTitle": {
+        "message": "โหลดการตั้งค่าไม่สำเร็จ"
+    },
+    "settings.error.saveTitle": {
+        "message": "บันทึกการตั้งค่าไม่สำเร็จ"
+    },
+    "settings.error.debugBundleTitle": {
+        "message": "สร้างชุดข้อมูลดีบั๊กไม่สำเร็จ"
+    },
+    "settings.nav.label": {
+        "message": "ส่วนการตั้งค่า"
+    },
+    "settings.tabs.general": {
+        "message": "ทั่วไป"
+    },
+    "settings.tabs.network": {
+        "message": "เครือข่าย"
+    },
+    "settings.tabs.security": {
+        "message": "ความปลอดภัย"
+    },
+    "settings.tabs.profiles": {
+        "message": "โปรไฟล์"
+    },
+    "settings.tabs.ssh": {
+        "message": "SSH"
+    },
+    "settings.tabs.vnc": {
+        "message": "VNC"
+    },
+    "settings.tabs.advanced": {
+        "message": "ขั้นสูง"
+    },
+    "settings.tabs.troubleshooting": {
+        "message": "แก้ไขปัญหา"
+    },
+    "settings.tabs.about": {
+        "message": "เกี่ยวกับ"
+    },
+    "settings.tabs.updateAvailable": {
+        "message": "มีอัปเดต"
+    },
+    "settings.general.section.general": {
+        "message": "ทั่วไป"
+    },
+    "settings.general.section.connection": {
+        "message": "การเชื่อมต่อ"
+    },
+    "settings.general.connectOnStartup.label": {
+        "message": "เชื่อมต่อเมื่อเริ่มระบบ"
+    },
+    "settings.general.connectOnStartup.help": {
+        "message": "สร้างการเชื่อมต่อโดยอัตโนมัติเมื่อบริการเริ่มทำงาน"
+    },
+    "settings.general.notifications.label": {
+        "message": "การแจ้งเตือนบนเดสก์ท็อป"
+    },
+    "settings.general.notifications.help": {
+        "message": "แสดงการแจ้งเตือนบนเดสก์ท็อปสำหรับอัปเดตใหม่และเหตุการณ์การเชื่อมต่อ"
+    },
+    "settings.general.autostart.label": {
+        "message": "เปิด UI ของ MANGO VPN เมื่อเข้าสู่ระบบ"
+    },
+    "settings.general.autostart.help": {
+        "message": "เริ่มอินเทอร์เฟซ MANGO VPN โดยอัตโนมัติเมื่อคุณเข้าสู่ระบบ ซึ่งมีผลกับอินเทอร์เฟซแบบกราฟิกเท่านั้น ไม่ใช่บริการเบื้องหลัง"
+    },
+    "settings.general.autostart.errorTitle": {
+        "message": "เปลี่ยนการเริ่มทำงานอัตโนมัติไม่สำเร็จ"
+    },
+    "settings.general.keepConnectedOnQuit.label": {
+        "message": "เชื่อมต่อต่อไปหลังจากออกจากโปรแกรม"
+    },
+    "settings.general.keepConnectedOnQuit.help": {
+        "message": "การเชื่อมต่อจะคงอยู่เบื้องหลังหลังจากคุณปิด MANGO VPN และจะหยุดก็ต่อเมื่อคุณยกเลิกการเชื่อมต่อด้วยตนเอง"
+    },
+    "settings.general.language.label": {
+        "message": "ภาษาที่แสดง"
+    },
+    "settings.general.language.help": {
+        "message": "เลือกภาษาสำหรับอินเทอร์เฟซ MANGO VPN"
+    },
+    "settings.general.language.search": {
+        "message": "ค้นหาภาษา…"
+    },
+    "settings.general.language.empty": {
+        "message": "ไม่มีภาษาที่ตรงกัน"
+    },
+    "settings.general.theme.label": {
+        "message": "ธีม"
+    },
+    "settings.general.theme.help": {
+        "message": "เลือกสว่างหรือมืด หรือตามรูปลักษณ์ของระบบของคุณ"
+    },
+    "settings.general.theme.system": {
+        "message": "ระบบ"
+    },
+    "settings.general.theme.light": {
+        "message": "สว่าง"
+    },
+    "settings.general.theme.dark": {
+        "message": "มืด"
+    },
+    "settings.general.management.label": {
+        "message": "เซิร์ฟเวอร์จัดการ"
+    },
+    "settings.general.management.help": {
+        "message": "เชื่อมต่อกับ MANGO VPN Cloud หรือเซิร์ฟเวอร์จัดการที่โฮสต์เองของคุณ การเปลี่ยนแปลงจะเชื่อมต่อไคลเอนต์ใหม่"
+    },
+    "settings.general.management.cloud": {
+        "message": "Cloud"
+    },
+    "settings.general.management.selfHosted": {
+        "message": "โฮสต์เอง"
+    },
+    "settings.general.management.urlPlaceholder": {
+        "message": "https://admin.mango.local:443"
+    },
+    "settings.general.management.urlError": {
+        "message": "กรุณาป้อน URL ที่ถูกต้อง เช่น https://admin.mango.local:443"
+    },
+    "settings.general.management.urlUnreachable": {
+        "message": "ไม่สามารถเข้าถึงเซิร์ฟเวอร์นี้ได้ ตรวจสอบ URL หรือบันทึกต่อไปหากคุณแน่ใจว่าถูกต้อง"
+    },
+    "settings.general.management.switchCloudTitle": {
+        "message": "สลับไปใช้ MANGO VPN Cloud?"
+    },
+    "settings.general.management.switchCloudMessage": {
+        "message": "การดำเนินการนี้จะยกเลิกการเชื่อมต่อเซิร์ฟเวอร์ที่โฮสต์เองของคุณ\nคุณอาจต้องเข้าสู่ระบบอีกครั้ง"
+    },
+    "settings.general.management.switchCloudConfirm": {
+        "message": "สลับไปใช้ Cloud"
+    },
+    "settings.network.section.connectivity": {
+        "message": "การเชื่อมต่อ"
+    },
+    "settings.network.section.routingDns": {
+        "message": "การกำหนดเส้นทางและ DNS"
+    },
+    "settings.network.monitor.label": {
+        "message": "เชื่อมต่อใหม่เมื่อเครือข่ายเปลี่ยน"
+    },
+    "settings.network.monitor.help": {
+        "message": "ตรวจสอบเครือข่ายและเชื่อมต่อใหม่โดยอัตโนมัติเมื่อมีการเปลี่ยนแปลง เช่น การสลับ Wi-Fi การเปลี่ยนแปลงอีเทอร์เน็ต หรือการกลับจากโหมดสลีป"
+    },
+    "settings.network.dns.label": {
+        "message": "เปิดใช้งาน DNS"
+    },
+    "settings.network.dns.help": {
+        "message": "ใช้การตั้งค่า DNS ที่จัดการโดย MANGO VPN กับตัวแก้ไขชื่อของโฮสต์"
+    },
+    "settings.network.clientRoutes.label": {
+        "message": "เปิดใช้งานเส้นทางไคลเอนต์"
+    },
+    "settings.network.clientRoutes.help": {
+        "message": "ยอมรับเส้นทางจากเพียร์อื่นเพื่อเข้าถึงเครือข่ายของพวกมัน"
+    },
+    "settings.network.serverRoutes.label": {
+        "message": "เปิดใช้งานเส้นทางเซิร์ฟเวอร์"
+    },
+    "settings.network.serverRoutes.help": {
+        "message": "ประกาศเส้นทางภายในของโฮสต์นี้ให้เพียร์อื่น"
+    },
+    "settings.network.ipv6.label": {
+        "message": "เปิดใช้งาน IPv6"
+    },
+    "settings.network.ipv6.help": {
+        "message": "ใช้ที่อยู่ IPv6 สำหรับเครือข่ายโอเวอร์เลย์ของ MANGO VPN"
+    },
+    "settings.security.section.firewall": {
+        "message": "ไฟร์วอลล์"
+    },
+    "settings.security.section.encryption": {
+        "message": "การเข้ารหัส"
+    },
+    "settings.security.blockInbound.label": {
+        "message": "บล็อกทราฟฟิกขาเข้า"
+    },
+    "settings.security.blockInbound.help": {
+        "message": "ปฏิเสธการเชื่อมต่อที่ไม่ได้ร้องขอจากเพียร์มายังอุปกรณ์นี้และเครือข่ายใด ๆ ที่มันกำหนดเส้นทาง ทราฟฟิกขาออกไม่ได้รับผลกระทบ"
+    },
+    "settings.security.blockLan.label": {
+        "message": "บล็อกการเข้าถึง LAN"
+    },
+    "settings.security.blockLan.help": {
+        "message": "ป้องกันเพียร์เข้าถึงเครือข่ายภายในของคุณหรืออุปกรณ์ของมันเมื่ออุปกรณ์นี้กำหนดเส้นทางทราฟฟิกของพวกมัน"
+    },
+    "settings.security.rosenpass.label": {
+        "message": "เปิดใช้งานการต้านทานควอนตัม"
+    },
+    "settings.security.rosenpass.help": {
+        "message": "เพิ่มการแลกเปลี่ยนคีย์หลังควอนตัมผ่าน Rosenpass บน WireGuard®"
+    },
+    "settings.security.rosenpass.deprecated": {
+        "message": "เลิกใช้แล้ว: การรองรับ Rosenpass อาจถูกนำออกในเวอร์ชันในอนาคต"
+    },
+    "settings.security.rosenpassPermissive.label": {
+        "message": "เปิดใช้งานโหมดผ่อนปรน"
+    },
+    "settings.security.rosenpassPermissive.help": {
+        "message": "อนุญาตการเชื่อมต่อกับเพียร์ที่ไม่รองรับการต้านทานควอนตัม"
+    },
+    "settings.ssh.section.server": {
+        "message": "เซิร์ฟเวอร์"
+    },
+    "settings.ssh.section.capabilities": {
+        "message": "ความสามารถ"
+    },
+    "settings.ssh.section.authentication": {
+        "message": "การรับรองความถูกต้อง"
+    },
+    "settings.ssh.server.label": {
+        "message": "เปิดใช้งานเซิร์ฟเวอร์ SSH"
+    },
+    "settings.ssh.server.help": {
+        "message": "เรียกใช้เซิร์ฟเวอร์ SSH ของ MANGO VPN บนโฮสต์นี้เพื่อให้เพียร์อื่นเชื่อมต่อได้"
+    },
+    "settings.ssh.root.label": {
+        "message": "อนุญาตการเข้าสู่ระบบเป็น root"
+    },
+    "settings.ssh.root.help": {
+        "message": "ให้เพียร์เข้าสู่ระบบในฐานะผู้ใช้ root ปิดใช้งานเพื่อบังคับให้ใช้บัญชีที่ไม่มีสิทธิ์พิเศษ"
+    },
+    "settings.ssh.sftp.label": {
+        "message": "อนุญาต SFTP"
+    },
+    "settings.ssh.sftp.help": {
+        "message": "ถ่ายโอนไฟล์อย่างปลอดภัยโดยใช้ไคลเอนต์ SFTP หรือ SCP แบบเนทีฟ"
+    },
+    "settings.ssh.localForward.label": {
+        "message": "การส่งต่อพอร์ตภายใน"
+    },
+    "settings.ssh.localForward.help": {
+        "message": "ให้เพียร์ที่เชื่อมต่อทำอุโมงค์พอร์ตภายในไปยังบริการที่เข้าถึงได้จากโฮสต์นี้"
+    },
+    "settings.ssh.remoteForward.label": {
+        "message": "การส่งต่อพอร์ตระยะไกล"
+    },
+    "settings.ssh.remoteForward.help": {
+        "message": "ให้เพียร์ที่เชื่อมต่อเปิดเผยพอร์ตบนโฮสต์นี้กลับไปยังเครื่องของพวกมันเอง"
+    },
+    "settings.ssh.jwt.label": {
+        "message": "เปิดใช้งานการรับรองความถูกต้องด้วย JWT"
+    },
+    "settings.ssh.jwt.help": {
+        "message": "ตรวจสอบแต่ละเซสชัน SSH กับ IdP ของคุณเพื่อยืนยันตัวตนผู้ใช้และตรวจสอบ ปิดใช้งานเพื่อพึ่งพานโยบาย ACL ของเครือข่ายเท่านั้น มีประโยชน์เมื่อไม่มี IdP ให้ใช้"
+    },
+    "settings.ssh.jwtTtl.label": {
+        "message": "TTL ของแคช JWT"
+    },
+    "settings.ssh.jwtTtl.help": {
+        "message": "ระยะเวลาที่ไคลเอนต์นี้แคช JWT ก่อนขอใหม่บนการเชื่อมต่อ SSH ขาออก ตั้งเป็น 0 เพื่อปิดการแคชและรับรองความถูกต้องทุกครั้งที่เชื่อมต่อ"
+    },
+    "settings.ssh.jwtTtl.suffix": {
+        "message": "วินาที"
+    },
+    "settings.vnc.section.server": {
+        "message": "เซิร์ฟเวอร์"
+    },
+    "settings.vnc.section.approval": {
+        "message": "การอนุมัติ"
+    },
+    "settings.vnc.server.label": {
+        "message": "เปิดใช้งานเซิร์ฟเวอร์ VNC"
+    },
+    "settings.vnc.server.help": {
+        "message": "เรียกใช้เซิร์ฟเวอร์ VNC ของ MANGO VPN บนโฮสต์นี้เพื่อให้เพียร์ที่ได้รับอนุญาตดูหรือควบคุมหน้าจอของมันได้"
+    },
+    "settings.vnc.approval.label": {
+        "message": "ต้องได้รับการอนุมัติการเชื่อมต่อ"
+    },
+    "settings.vnc.approval.help": {
+        "message": "แสดงข้อความแจ้งบนโฮสต์นี้ที่ต้องได้รับการยอมรับก่อนอนุญาตการเชื่อมต่อ VNC ขาเข้า"
+    },
+    "settings.advanced.section.interface": {
+        "message": "อินเทอร์เฟซ"
+    },
+    "settings.advanced.section.security": {
+        "message": "ความปลอดภัย"
+    },
+    "settings.advanced.interfaceName.label": {
+        "message": "ชื่อ"
+    },
+    "settings.advanced.interfaceName.error": {
+        "message": "ใช้ตัวอักษร ตัวเลข จุด ขีดกลาง หรือขีดล่าง 1-15 ตัวอักษร"
+    },
+    "settings.advanced.interfaceName.errorMac": {
+        "message": "ต้องขึ้นต้นด้วย \"utun\" ตามด้วยตัวเลข (เช่น utun100)"
+    },
+    "settings.advanced.port.label": {
+        "message": "พอร์ต"
+    },
+    "settings.advanced.port.error": {
+        "message": "ป้อนพอร์ตระหว่าง {min} ถึง {max}"
+    },
+    "settings.advanced.port.help": {
+        "message": "หากตั้งเป็น 0 จะใช้พอร์ตว่างแบบสุ่ม"
+    },
+    "settings.advanced.mtu.label": {
+        "message": "MTU"
+    },
+    "settings.advanced.mtu.error": {
+        "message": "ป้อนค่า MTU ระหว่าง {min} ถึง {max}"
+    },
+    "settings.advanced.psk.label": {
+        "message": "คีย์ที่ใช้ร่วมกันล่วงหน้า"
+    },
+    "settings.advanced.psk.help": {
+        "message": "PSK ของ WireGuard แบบไม่บังคับสำหรับการเข้ารหัสสมมาตรเพิ่มเติม ไม่เหมือนกับ Setup Key ของ MANGO VPN คุณจะสื่อสารกับเพียร์ที่ใช้คีย์ที่ใช้ร่วมกันล่วงหน้าเดียวกันเท่านั้น"
+    },
+    "settings.troubleshooting.section.title": {
+        "message": "ชุดข้อมูลดีบั๊ก"
+    },
+    "settings.troubleshooting.anonymize.label": {
+        "message": "ทำให้ข้อมูลที่ละเอียดอ่อนไม่ระบุตัวตน"
+    },
+    "settings.troubleshooting.anonymize.help": {
+        "message": "ซ่อนที่อยู่ IP โดเมน และค่าที่ละเอียดอ่อนอื่น ๆ"
+    },
+    "settings.troubleshooting.anonymize.info": {
+        "message": "ค่าเริ่มต้นจะคงที่อยู่ IPv4 ภายในและชื่อเพียร์ให้อ่านได้เพื่อการสนับสนุน ส่วนโหมดเข้มงวดจะทำให้ที่อยู่ IP แบบส่วนตัว (RFC 1918), CGNAT และ link-local, ชื่อเพียร์ และคีย์สาธารณะ WireGuard ไม่ระบุตัวตนเพิ่มเติม ค่าที่เกิดซ้ำจะแมปไปยังตัวแทนเดียวกัน ดังนั้นเพียร์จึงยังแยกแยะได้ ใช้โหมดเข้มงวดเมื่อแชร์ชุดข้อมูลนอกองค์กรของคุณ"
+    },
+    "settings.troubleshooting.anonymize.none": {
+        "message": "ไม่มี"
+    },
+    "settings.troubleshooting.anonymize.default": {
+        "message": "ค่าเริ่มต้น"
+    },
+    "settings.troubleshooting.anonymize.strict": {
+        "message": "เข้มงวด"
+    },
+    "settings.troubleshooting.systemInfo.label": {
+        "message": "รวมข้อมูลระบบ"
+    },
+    "settings.troubleshooting.systemInfo.help": {
+        "message": "รวมระบบปฏิบัติการ เคอร์เนล อินเทอร์เฟซเครือข่าย และตารางการกำหนดเส้นทาง"
+    },
+    "settings.troubleshooting.upload.label": {
+        "message": "อัปโหลดชุดข้อมูลไปยังเซิร์ฟเวอร์ MANGO VPN"
+    },
+    "settings.troubleshooting.upload.help": {
+        "message": "คืนค่าคีย์การอัปโหลดเพื่อแชร์กับฝ่ายสนับสนุน MANGO VPN"
+    },
+    "settings.troubleshooting.trace.label": {
+        "message": "เปิดใช้งานบันทึกการติดตาม"
+    },
+    "settings.troubleshooting.trace.help": {
+        "message": "เพิ่มระดับบันทึกเป็น TRACE และคืนค่าเดิมหลังจากนั้น"
+    },
+    "settings.troubleshooting.capture.label": {
+        "message": "เซสชันการจับข้อมูล"
+    },
+    "settings.troubleshooting.capture.help": {
+        "message": "เชื่อมต่อใหม่และรอเพื่อให้คุณสามารถจำลองปัญหาซ้ำได้"
+    },
+    "settings.troubleshooting.packets.label": {
+        "message": "จับแพ็กเก็ตเครือข่าย"
+    },
+    "settings.troubleshooting.packets.help": {
+        "message": "บันทึกไฟล์ .pcap ของทราฟฟิกเครือข่ายในช่วงเวลาที่จับข้อมูล"
+    },
+    "settings.troubleshooting.duration.label": {
+        "message": "ระยะเวลาการจับข้อมูล"
+    },
+    "settings.troubleshooting.duration.help": {
+        "message": "ระยะเวลาที่เซสชันการจับข้อมูลทำงาน"
+    },
+    "settings.troubleshooting.duration.suffix": {
+        "message": "นาที"
+    },
+    "settings.troubleshooting.create": {
+        "message": "สร้างชุดข้อมูล"
+    },
+    "settings.troubleshooting.progress.description": {
+        "message": "กำลังรวบรวมบันทึก รายละเอียดระบบ และสถานะการเชื่อมต่อ ซึ่งโดยปกติใช้เวลาสักครู่ คุณสามารถใช้ MANGO VPN ต่อไปหรือปิดการตั้งค่าในระหว่างที่ดำเนินการได้"
+    },
+    "settings.troubleshooting.cancelling": {
+        "message": "กำลังยกเลิก…"
+    },
+    "settings.troubleshooting.done.uploadedTitle": {
+        "message": "อัปโหลดชุดข้อมูลดีบั๊กสำเร็จแล้ว!"
+    },
+    "settings.troubleshooting.done.savedTitle": {
+        "message": "บันทึกชุดข้อมูลแล้ว"
+    },
+    "settings.troubleshooting.done.uploadedDescription": {
+        "message": "แชร์คีย์การอัปโหลดด้านล่างกับ <docs>ฝ่ายสนับสนุน MANGO VPN</docs> สำเนาท้องถิ่นยังถูกบันทึกไว้ในอุปกรณ์ของคุณด้วย"
+    },
+    "settings.troubleshooting.done.savedDescription": {
+        "message": "ชุดข้อมูลดีบั๊กของคุณถูกบันทึกไว้ในเครื่องแล้ว"
+    },
+    "settings.troubleshooting.done.copyKey": {
+        "message": "คัดลอกคีย์"
+    },
+    "settings.troubleshooting.done.openFolder": {
+        "message": "เปิดโฟลเดอร์"
+    },
+    "settings.troubleshooting.done.openFileLocation": {
+        "message": "เปิดตำแหน่งไฟล์"
+    },
+    "settings.troubleshooting.uploadFailedWithReason": {
+        "message": "อัปโหลดไม่สำเร็จ: {reason} ชุดข้อมูลยังคงถูกบันทึกไว้ในเครื่อง"
+    },
+    "settings.troubleshooting.uploadFailed": {
+        "message": "อัปโหลดไม่สำเร็จ ชุดข้อมูลยังคงถูกบันทึกไว้ในเครื่อง"
+    },
+    "settings.troubleshooting.stage.reconnecting": {
+        "message": "กำลังเชื่อมต่อ MANGO VPN ใหม่…"
+    },
+    "settings.troubleshooting.stage.capturing": {
+        "message": "กำลังจับบันทึกดีบั๊ก"
+    },
+    "settings.troubleshooting.stage.bundling": {
+        "message": "กำลังสร้างชุดข้อมูลดีบั๊ก…"
+    },
+    "settings.troubleshooting.stage.uploading": {
+        "message": "กำลังอัปโหลดไปยัง MANGO VPN…"
+    },
+    "settings.troubleshooting.stage.cancelling": {
+        "message": "กำลังยกเลิก…"
+    },
+    "settings.about.client": {
+        "message": "MANGO VPN Client v{version}"
+    },
+    "settings.about.clientName": {
+        "message": "MANGO VPN Client"
+    },
+    "settings.about.development": {
+        "message": "[Development]"
+    },
+    "settings.about.gui": {
+        "message": "GUI v{version}"
+    },
+    "settings.about.guiName": {
+        "message": "GUI"
+    },
+    "settings.about.copyright": {
+        "message": "© {year} Mango Consultant • ขับเคลื่อนด้วย NetBird (BSD-3-Clause)"
+    },
+    "settings.about.links.imprint": {
+        "message": "ข้อมูลทางกฎหมาย"
+    },
+    "settings.about.links.privacy": {
+        "message": "ความเป็นส่วนตัว"
+    },
+    "settings.about.links.cla": {
+        "message": "CLA"
+    },
+    "settings.about.links.terms": {
+        "message": "ข้อกำหนดการให้บริการ"
+    },
+    "settings.about.community.github": {
+        "message": "GitHub"
+    },
+    "settings.about.community.discord": {
+        "message": "Discord"
+    },
+    "settings.about.community.forum": {
+        "message": "ฟอรัม"
+    },
+    "settings.about.community.documentation": {
+        "message": "เอกสารประกอบ"
+    },
+    "settings.about.community.feedback": {
+        "message": "ข้อเสนอแนะ"
+    },
+    "update.banner.message": {
+        "message": "MANGO VPN {version} พร้อมติดตั้งแล้ว"
+    },
+    "update.banner.later": {
+        "message": "ไว้ทีหลัง"
+    },
+    "update.banner.installNow": {
+        "message": "ติดตั้งเลย"
+    },
+    "update.card.versionAvailableDownload": {
+        "message": "เวอร์ชัน {version} พร้อมให้ดาวน์โหลด"
+    },
+    "update.card.versionAvailableInstall": {
+        "message": "เวอร์ชัน {version} พร้อมให้ติดตั้ง"
+    },
+    "update.card.whatsNew": {
+        "message": "มีอะไรใหม่?"
+    },
+    "update.card.installNow": {
+        "message": "ติดตั้งเลย"
+    },
+    "update.card.getInstaller": {
+        "message": "ดาวน์โหลด"
+    },
+    "update.card.autoCheckInterval": {
+        "message": "MANGO VPN ตรวจสอบอัปเดตในเบื้องหลัง"
+    },
+    "update.card.changelog": {
+        "message": "บันทึกการเปลี่ยนแปลง"
+    },
+    "update.card.onLatestVersion": {
+        "message": "คุณใช้เวอร์ชันล่าสุดอยู่แล้ว"
+    },
+    "update.header.tooltip": {
+        "message": "มีอัปเดต"
+    },
+    "update.overlay.updatingVersion": {
+        "message": "กำลังอัปเดต MANGO VPN เป็น v{version}"
+    },
+    "update.overlay.updating": {
+        "message": "กำลังอัปเดต MANGO VPN"
+    },
+    "update.overlay.description": {
+        "message": "มีเวอร์ชันใหม่พร้อมใช้งานและกำลังติดตั้ง MANGO VPN จะรีสตาร์ทโดยอัตโนมัติเมื่อการอัปเดตเสร็จสิ้น"
+    },
+    "update.overlay.error.timeoutTitle": {
+        "message": "การอัปเดตใช้เวลานานเกินไป"
+    },
+    "update.overlay.error.timeoutDescription": {
+        "message": "การติดตั้ง {target} ใช้เวลานานเกินไปและไม่เสร็จสิ้น"
+    },
+    "update.overlay.error.canceledTitle": {
+        "message": "การอัปเดตถูกหยุด"
+    },
+    "update.overlay.error.canceledDescription": {
+        "message": "การอัปเดตเป็น {target} ถูกยกเลิกก่อนเสร็จสิ้น"
+    },
+    "update.overlay.error.failTitle": {
+        "message": "ไม่สามารถติดตั้งการอัปเดตได้"
+    },
+    "update.overlay.error.failDescription": {
+        "message": "ไม่สามารถติดตั้ง {target} ได้"
+    },
+    "update.overlay.error.unknownMessage": {
+        "message": "ข้อผิดพลาดที่ไม่ทราบสาเหตุ"
+    },
+    "update.overlay.error.targetVersion": {
+        "message": "v{version}"
+    },
+    "update.overlay.error.targetFallback": {
+        "message": "เวอร์ชันใหม่"
+    },
+    "update.error.loadStateTitle": {
+        "message": "โหลดสถานะการอัปเดตไม่สำเร็จ"
+    },
+    "update.error.triggerTitle": {
+        "message": "เริ่มการอัปเดตไม่สำเร็จ"
+    },
+    "update.page.versionLine": {
+        "message": "กำลังอัปเดตไคลเอนต์เป็น: {version}"
+    },
+    "update.page.versionLineGeneric": {
+        "message": "กำลังอัปเดตไคลเอนต์"
+    },
+    "update.page.outdated": {
+        "message": "เวอร์ชันไคลเอนต์ของคุณเก่ากว่าเวอร์ชันอัปเดตอัตโนมัติที่ตั้งไว้ใน Management"
+    },
+    "update.page.status.running": {
+        "message": "กำลังอัปเดต"
+    },
+    "update.page.status.timeout": {
+        "message": "การอัปเดตหมดเวลา กรุณาลองอีกครั้ง"
+    },
+    "update.page.status.canceled": {
+        "message": "การอัปเดตถูกยกเลิก"
+    },
+    "update.page.status.failed": {
+        "message": "การอัปเดตล้มเหลว: {message}"
+    },
+    "update.page.status.unknownError": {
+        "message": "ข้อผิดพลาดการอัปเดตที่ไม่ทราบสาเหตุ"
+    },
+    "update.page.failedTitle": {
+        "message": "การอัปเดตล้มเหลว"
+    },
+    "update.page.timeoutMessage": {
+        "message": "การอัปเดตหมดเวลา"
+    },
+    "update.page.dontClose": {
+        "message": "กรุณาอย่าปิดหน้าต่างนี้"
+    },
+    "update.page.updating": {
+        "message": "กำลังอัปเดต…"
+    },
+    "update.page.complete": {
+        "message": "อัปเดตเสร็จสิ้น"
+    },
+    "update.page.failed": {
+        "message": "การอัปเดตล้มเหลว"
+    },
+    "window.title.settings": {
+        "message": "การตั้งค่า"
+    },
+    "window.title.signIn": {
+        "message": "เข้าสู่ระบบ"
+    },
+    "window.title.sessionExpiration": {
+        "message": "เซสชันกำลังจะหมดอายุ"
+    },
+    "window.title.approval": {
+        "message": "คำขอเชื่อมต่อ"
+    },
+    "approval.title.vnc": {
+        "message": "อนุญาตการเชื่อมต่อ VNC?"
+    },
+    "approval.title.ssh": {
+        "message": "อนุญาตการเชื่อมต่อ SSH?"
+    },
+    "approval.title.default": {
+        "message": "อนุญาตการเชื่อมต่อขาเข้า?"
+    },
+    "approval.field.user": {
+        "message": "จากผู้ใช้"
+    },
+    "approval.field.keyFingerprint": {
+        "message": "ลายนิ้วมือคีย์"
+    },
+    "approval.field.peer": {
+        "message": "ผ่านเพียร์"
+    },
+    "approval.field.sourceIp": {
+        "message": "IP ต้นทาง"
+    },
+    "approval.field.osUser": {
+        "message": "ผู้ใช้ OS"
+    },
+    "approval.countdown": {
+        "message": "ปฏิเสธอัตโนมัติใน {seconds} วินาที"
+    },
+    "approval.action.allow": {
+        "message": "อนุญาต"
+    },
+    "approval.action.allowViewOnly": {
+        "message": "อนุญาต (ดูเท่านั้น)"
+    },
+    "approval.action.deny": {
+        "message": "ปฏิเสธ"
+    },
+    "window.title.updating": {
+        "message": "กำลังอัปเดต"
+    },
+    "window.title.welcome": {
+        "message": "ยินดีต้อนรับสู่ MANGO VPN"
+    },
+    "window.title.error": {
+        "message": "เกิดข้อผิดพลาด"
+    },
+    "welcome.title": {
+        "message": "เปิด MANGO VPN ได้ที่มุมขวาล่าง (System Tray)"
+    },
+    "welcome.titleMac": {
+        "message": "มองหา MANGO VPN ในแถบเมนูของคุณ"
+    },
+    "welcome.description": {
+        "message": "MANGO VPN อยู่ที่มุมขวาล่าง (System Tray) คลิกไอคอนเพื่อเชื่อมต่อ สลับโปรไฟล์ หรือเปิดการตั้งค่า"
+    },
+    "welcome.descriptionMac": {
+        "message": "MANGO VPN อยู่ในแถบเมนูของคุณ คลิกไอคอนเพื่อเชื่อมต่อ สลับโปรไฟล์ หรือเปิดการตั้งค่า"
+    },
+    "welcome.continue": {
+        "message": "ดำเนินการต่อ"
+    },
+    "welcome.back": {
+        "message": "ย้อนกลับ"
+    },
+    "welcome.management.title": {
+        "message": "ตั้งค่า MANGO VPN"
+    },
+    "welcome.management.description": {
+        "message": "คลิกดำเนินการต่อเพื่อเริ่มต้น หรือเลือกโฮสต์เองหากคุณมีเซิร์ฟเวอร์ MANGO VPN ของคุณเอง"
+    },
+    "welcome.management.cloud.title": {
+        "message": "MANGO VPN Cloud"
+    },
+    "welcome.management.cloud.description": {
+        "message": "ใช้บริการโฮสต์ของเรา ไม่ต้องตั้งค่า"
+    },
+    "welcome.management.selfHosted.title": {
+        "message": "โฮสต์เอง"
+    },
+    "welcome.management.selfHosted.description": {
+        "message": "เชื่อมต่อกับเซิร์ฟเวอร์จัดการของคุณเอง"
+    },
+    "welcome.management.urlLabel": {
+        "message": "URL เซิร์ฟเวอร์จัดการ"
+    },
+    "welcome.management.urlPlaceholder": {
+        "message": "https://admin.mango.local:443"
+    },
+    "welcome.management.urlInvalid": {
+        "message": "กรุณาป้อน URL ที่ถูกต้อง เช่น https://admin.mango.local:443"
+    },
+    "welcome.management.urlUnreachable": {
+        "message": "ไม่สามารถเข้าถึงเซิร์ฟเวอร์นี้ได้ ตรวจสอบ URL หรือเครือข่ายของคุณ แล้วดำเนินการต่อหากคุณแน่ใจว่าถูกต้อง"
+    },
+    "welcome.management.checking": {
+        "message": "กำลังตรวจสอบ…"
+    },
+    "browserLogin.title": {
+        "message": "เข้าสู่ระบบให้เสร็จสิ้นในเบราว์เซอร์ของคุณ"
+    },
+    "browserLogin.notSeeing": {
+        "message": "เราเปิดแท็บเบราว์เซอร์เพื่อให้คุณเข้าสู่ระบบให้เสร็จสิ้น ไม่เห็นแท็บหรือ?"
+    },
+    "browserLogin.tryAgain": {
+        "message": "ลองอีกครั้ง"
+    },
+    "browserLogin.openFailedTitle": {
+        "message": "เปิดเบราว์เซอร์ไม่สำเร็จ"
+    },
+    "sessionExpiration.title": {
+        "message": "เซสชันจะหมดอายุในไม่ช้า"
+    },
+    "sessionExpiration.titleLater": {
+        "message": "เซสชันของคุณจะหมดอายุ"
+    },
+    "sessionExpiration.description": {
+        "message": "อุปกรณ์นี้จะถูกตัดการเชื่อมต่อในไม่ช้า ต่ออายุด้วยการเข้าสู่ระบบผ่านเบราว์เซอร์"
+    },
+    "sessionExpiration.descriptionLater": {
+        "message": "การเข้าสู่ระบบผ่านเบราว์เซอร์จะทำให้อุปกรณ์นี้เชื่อมต่อกับเครือข่ายของคุณต่อไป"
+    },
+    "sessionExpiration.stay": {
+        "message": "ต่ออายุเซสชัน"
+    },
+    "sessionExpiration.authenticate": {
+        "message": "ยืนยันตัวตนใหม่"
+    },
+    "sessionExpiration.logout": {
+        "message": "ออกจากระบบ"
+    },
+    "sessionExpiration.expired": {
+        "message": "เซสชันหมดอายุ"
+    },
+    "sessionExpiration.expiredDescription": {
+        "message": "อุปกรณ์ถูกตัดการเชื่อมต่อ กรุณายืนยันตัวตนใหม่ผ่านเบราว์เซอร์เพื่อเชื่อมต่ออีกครั้ง"
+    },
+    "sessionExpiration.close": {
+        "message": "ปิด"
+    },
+    "sessionExpiration.extendFailedTitle": {
+        "message": "ต่ออายุเซสชันไม่สำเร็จ"
+    },
+    "sessionExpiration.logoutFailedTitle": {
+        "message": "ออกจากระบบไม่สำเร็จ"
+    },
+    "peers.search.placeholder": {
+        "message": "ค้นหาด้วยชื่อหรือ IP"
+    },
+    "peers.filter.all": {
+        "message": "ทั้งหมด"
+    },
+    "peers.filter.online": {
+        "message": "ออนไลน์"
+    },
+    "peers.filter.offline": {
+        "message": "ออฟไลน์"
+    },
+    "peers.empty.title": {
+        "message": "ไม่มีเพียร์ที่ใช้ได้"
+    },
+    "peers.empty.description": {
+        "message": "คุณไม่มีเพียร์ที่ใช้ได้ หรือไม่มีสิทธิ์เข้าถึงเพียร์ใด ๆ"
+    },
+    "peers.details.domain": {
+        "message": "โดเมน"
+    },
+    "peers.details.netbirdIp": {
+        "message": "MANGO VPN IP"
+    },
+    "peers.details.netbirdIpv6": {
+        "message": "MANGO VPN IPv6"
+    },
+    "peers.details.publicKey": {
+        "message": "คีย์สาธารณะ"
+    },
+    "peers.details.connection": {
+        "message": "การเชื่อมต่อ"
+    },
+    "peers.details.latency": {
+        "message": "ความหน่วง"
+    },
+    "peers.details.lastHandshake": {
+        "message": "Handshake ล่าสุด"
+    },
+    "peers.details.statusSince": {
+        "message": "อัปเดตการเชื่อมต่อครั้งล่าสุด"
+    },
+    "peers.details.bytes": {
+        "message": "ไบต์"
+    },
+    "peers.details.bytesSent": {
+        "message": "ส่งแล้ว"
+    },
+    "peers.details.bytesReceived": {
+        "message": "รับแล้ว"
+    },
+    "peers.details.localIce": {
+        "message": "ICE ภายใน"
+    },
+    "peers.details.remoteIce": {
+        "message": "ICE ระยะไกล"
+    },
+    "peers.details.never": {
+        "message": "ไม่เคย"
+    },
+    "peers.details.justNow": {
+        "message": "เมื่อสักครู่"
+    },
+    "peers.details.refresh": {
+        "message": "รีเฟรช"
+    },
+    "peers.status.connected": {
+        "message": "เชื่อมต่อแล้ว"
+    },
+    "peers.status.connecting": {
+        "message": "กำลังเชื่อมต่อ"
+    },
+    "peers.status.disconnected": {
+        "message": "ไม่ได้เชื่อมต่อ"
+    },
+    "peers.details.relayAddress": {
+        "message": "รีเลย์"
+    },
+    "peers.details.networks": {
+        "message": "ทรัพยากร"
+    },
+    "peers.details.relayed": {
+        "message": "ผ่านรีเลย์"
+    },
+    "peers.details.p2p": {
+        "message": "P2P"
+    },
+    "peers.details.rosenpass": {
+        "message": "เปิดใช้งาน Rosenpass"
+    },
+    "networks.search.placeholder": {
+        "message": "ค้นหาด้วยเครือข่ายหรือโดเมน"
+    },
+    "networks.filter.all": {
+        "message": "ทั้งหมด"
+    },
+    "networks.filter.active": {
+        "message": "ใช้งานอยู่"
+    },
+    "networks.filter.overlapping": {
+        "message": "ซ้อนทับ"
+    },
+    "networks.empty.title": {
+        "message": "ไม่มีทรัพยากรที่ใช้ได้"
+    },
+    "networks.empty.description": {
+        "message": "คุณไม่มีทรัพยากรเครือข่ายที่ใช้ได้ หรือไม่มีสิทธิ์เข้าถึงสิ่งใดเลย"
+    },
+    "networks.selected": {
+        "message": "เลือกแล้ว"
+    },
+    "networks.unselected": {
+        "message": "ไม่ได้เลือก"
+    },
+    "networks.ips.heading": {
+        "message": "IP ที่แปลงแล้ว"
+    },
+    "networks.bulk.selectionCount": {
+        "message": "ใช้งานอยู่ {selected} จาก {total}"
+    },
+    "networks.bulk.enableAll": {
+        "message": "เปิดใช้งานทั้งหมด"
+    },
+    "networks.bulk.disableAll": {
+        "message": "ปิดใช้งานทั้งหมด"
+    },
+    "exitNodes.search.placeholder": {
+        "message": "ค้นหาโหนดทางออก"
+    },
+    "exitNodes.none": {
+        "message": "ไม่มี"
+    },
+    "exitNodes.empty.title": {
+        "message": "ไม่มีโหนดทางออกที่ใช้ได้"
+    },
+    "exitNodes.empty.description": {
+        "message": "ไม่มีโหนดทางออกที่ถูกแชร์กับเพียร์นี้"
+    },
+    "exitNodes.card.title": {
+        "message": "โหนดทางออก"
+    },
+    "exitNodes.card.statusActive": {
+        "message": "ใช้งานอยู่"
+    },
+    "exitNodes.card.statusInactive": {
+        "message": "ไม่ใช้งาน"
+    },
+    "exitNodes.dropdown.noneTitle": {
+        "message": "ไม่มี"
+    },
+    "exitNodes.dropdown.noneDescription": {
+        "message": "การเชื่อมต่อโดยตรงโดยไม่มีโหนดทางออก"
+    },
+    "quickActions.connect": {
+        "message": "เชื่อมต่อ"
+    },
+    "quickActions.disconnect": {
+        "message": "ยกเลิกการเชื่อมต่อ"
+    },
+    "daemon.unavailable.title": {
+        "message": "บริการ MANGO VPN ไม่ได้ทำงาน"
+    },
+    "daemon.unavailable.description": {
+        "message": "แอปจะเชื่อมต่อใหม่โดยอัตโนมัติเมื่อบริการเริ่มทำงาน"
+    },
+    "daemon.unavailable.docsLink": {
+        "message": "เอกสารประกอบ"
+    },
+    "daemon.accessDenied.title": {
+        "message": "ไม่มีสิทธิ์เข้าถึงบริการ MANGO VPN"
+    },
+    "daemon.accessDenied.description": {
+        "message": "ผู้ดูแลระบบของคุณได้จำกัดบริการ MANGO VPN บนอุปกรณ์นี้ให้เฉพาะผู้ใช้หรือกลุ่มที่เลือก และบัญชีของคุณไม่ใช่หนึ่งในนั้น ติดต่อผู้ดูแลระบบของคุณเพื่อขอสิทธิ์เข้าถึง"
+    },
+    "daemon.outdated.title": {
+        "message": "ไคลเอนต์ MANGO VPN เวอร์ชันเก่ากว่าเกณฑ์"
+    },
+    "daemon.outdated.description": {
+        "message": "GUI ใหม่ไม่เข้ากันได้กับไคลเอนต์ MANGO VPN เวอร์ชันเก่า อัปเดตไคลเอนต์ของคุณเพื่อใช้แอปพลิเคชันใหม่"
+    },
+    "daemon.outdated.download": {
+        "message": "ดาวน์โหลดล่าสุด"
+    },
+    "error.jwt_clock_skew": {
+        "message": "เข้าสู่ระบบไม่สำเร็จ: นาฬิกาของอุปกรณ์นี้ไม่ตรงกับเซิร์ฟเวอร์ กรุณาซิงค์นาฬิกาของระบบแล้วลองอีกครั้ง"
+    },
+    "error.jwt_expired": {
+        "message": "โทเค็นการเข้าสู่ระบบของคุณหมดอายุแล้ว กรุณาเข้าสู่ระบบอีกครั้ง"
+    },
+    "error.jwt_signature_invalid": {
+        "message": "เข้าสู่ระบบไม่สำเร็จ: ลายเซ็นของโทเค็นไม่ถูกต้อง กรุณาติดต่อผู้ดูแลระบบของคุณ"
+    },
+    "error.session_expired": {
+        "message": "เซสชันของคุณหมดอายุแล้ว กรุณาเข้าสู่ระบบอีกครั้ง"
+    },
+    "error.invalid_setup_key": {
+        "message": "คีย์การตั้งค่าหายไปหรือไม่ถูกต้อง"
+    },
+    "error.permission_denied": {
+        "message": "เซิร์ฟเวอร์ปฏิเสธการเข้าสู่ระบบ"
+    },
+    "error.daemon_unreachable": {
+        "message": "Daemon ของ MANGO VPN ไม่ตอบสนอง กรุณาตรวจสอบว่าบริการกำลังทำงานอยู่"
+    },
+    "error.daemon_access_denied": {
+        "message": "บัญชีของคุณไม่ได้รับอนุญาตให้ใช้บริการ MANGO VPN บนอุปกรณ์นี้ ติดต่อผู้ดูแลระบบของคุณเพื่อขอสิทธิ์เข้าถึง"
+    },
+    "error.settings_locked": {
+        "message": "ไม่สามารถเปลี่ยนการตั้งค่าบนอุปกรณ์นี้ได้: ผู้ดูแลระบบได้ล็อกไว้"
+    },
+    "error.settings_managed_by_mdm": {
+        "message": "การตั้งค่านี้ถูกจัดการโดยองค์กรของคุณและไม่สามารถเปลี่ยนแปลงได้"
+    },
+    "error.unknown": {
+        "message": "การดำเนินการล้มเหลว"
+    },
+    "error.elevation_unavailable": {
+        "message": "MANGO VPN ไม่สามารถขอสิทธิ์ที่จำเป็นสำหรับการเปลี่ยนแปลงจากระบบนี้ได้ ให้รันคำสั่งนี้แทน:"
+    },
+    "error.elevation_failed": {
+        "message": "ไม่สามารถใช้การเปลี่ยนแปลงด้วยสิทธิ์ระดับสูงได้ ให้รันคำสั่งนี้แทน:"
+    },
+    "settings.privilege.actorRoot": {
+        "message": "root"
+    },
+    "settings.privilege.actorAdministrator": {
+        "message": "สิทธิ์ผู้ดูแลระบบ"
+    },
+    "settings.privilege.authorizePending": {
+        "message": "กำลังรอการอนุญาต…"
+    },
+    "connect.activeSession.badge": {
+        "message": "กำลังแชร์หน้าจอ"
+    },
+    "connect.activeSession.tooltip": {
+        "message": "หน้าจอนี้กำลังถูกดูผ่าน VNC ({sessionCount} เซสชัน) การยกเลิกการเชื่อมต่อจะยุติมัน และหากคุณเชื่อมต่อผ่าน VNC คุณจะสูญเสียการเข้าถึง"
+    },
+    "connect.activeSession.tooltipNamed": {
+        "message": "หน้าจอนี้กำลังถูกดูผ่าน VNC โดย {who} ({sessionCount} เซสชัน) การยกเลิกการเชื่อมต่อจะยุติมัน และหากคุณเชื่อมต่อผ่าน VNC คุณจะสูญเสียการเข้าถึง"
+    },
+    "settings.privilege.hint": {
+        "message": "ต้องใช้ {actor} ให้รันคำสั่งนี้แทน:"
+    },
+    "settings.privilege.oneWay": {
+        "message": "คุณสามารถปิดสิ่งนี้ได้ แต่การเปิดกลับต้องใช้ {actor}"
+    },
+    "settings.privilege.oneWayInverted": {
+        "message": "คุณสามารถเปิดสิ่งนี้ได้ แต่การปิดกลับต้องใช้ {actor}"
+    },
+    "profile.ownedByAnother.name": {
+        "message": "ผู้ใช้อื่น"
+    },
+    "profile.ownedByAnother.hint": {
+        "message": "โปรไฟล์ที่ใช้งานอยู่เป็นของผู้ใช้อื่น มีเพียงเจ้าของเท่านั้นที่สามารถเปลี่ยนแปลงหรือยกเลิกการเชื่อมต่อได้"
+    },
+    "error.privilege_required": {
+        "message": "การดำเนินการนี้ต้องใช้สิทธิ์ระดับสูง"
+    },
+    "error.session_held": {
+        "message": "ผู้ใช้อื่นกำลังเชื่อมต่อเครื่องนี้อยู่"
+    },
+    "error.not_profile_owner": {
+        "message": "โปรไฟล์นี้เป็นของผู้ใช้อื่น"
+    },
+    "error.profile_unowned": {
+        "message": "โปรไฟล์นี้ยังไม่มีเจ้าของ"
+    }
+}
