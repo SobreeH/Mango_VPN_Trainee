@@ -35,18 +35,18 @@
 
   <!-- Signature Mango Leaves sprouting top-right of 'o' -->
   <path
-    d="M153 26 C150 14, 161 5, 174 3 C176 14, 169 26, 155 27 Z"
+    d="M135 26 C132 14, 143 5, 156 3 C158 14, 151 26, 137 27 Z"
     fill="url(#mangoLeafTopLight)"
   />
   <path
-    d="M159 29 C168 25, 180 30, 184 39 C174 41, 162 38, 159 29 Z"
+    d="M141 29 C150 25, 162 30, 166 39 C156 41, 144 38, 141 29 Z"
     fill="url(#mangoLeafSideLight)"
   />
 
   <!-- Compact VPN Pill Badge -->
-  <rect x="192" y="19" width="48" height="24" rx="7" fill="#EBF7E3" stroke="#68BB45" stroke-width="1.4" />
+  <rect x="176" y="19" width="48" height="24" rx="7" fill="#EBF7E3" stroke="#68BB45" stroke-width="1.4" />
   <text
-    x="216"
+    x="200"
     y="35.5"
     text-anchor="middle"
     font-family="'Segoe UI', Inter, system-ui, -apple-system, sans-serif"
