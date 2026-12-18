@@ -188,6 +188,13 @@ replaceExact("client/internal/updater/manager.go", [
   ],
 ]);
 
+replaceExact("client/ui/frontend/src/components/empty-state/DaemonOutdatedOverlay.tsx", [
+  [
+    `const RC_RELEASES_URL = "https://pkgs.netbird.io/releases/rc";`,
+    `const RC_RELEASES_URL = ${JSON.stringify(updatesBaseUrl)};`,
+  ],
+]);
+
 // 5. English brand polish + Thai (th) locale registration
 const enPath = "client/ui/i18n/locales/en/common.json";
 const enJson = JSON.parse(readUtf8(enPath));
