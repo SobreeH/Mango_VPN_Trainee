@@ -377,6 +377,111 @@ if (!read(confRel).includes("location = /downloads/mango-dashboard-source.tar.gz
 log("docker/default.conf serves /mango-dashboard-source.tar.gz (+/downloads/)");
 
 // ---------------------------------------------------------------------------
+// 6b. header theme switcher (Light / Dark / System) — mounted in Header.tsx
+// ---------------------------------------------------------------------------
+const themeToggleRel = "src/components/MangoThemeToggle.tsx";
+write(
+  themeToggleRel,
+  `"use client";
+
+import { cn } from "@utils/helpers";
+import { MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
+import { type Theme, useTheme } from "@/contexts/ThemeProvider";
+
+const OPTIONS: {
+  value: Theme;
+  label: string;
+  icon: typeof SunIcon;
+}[] = [
+  { value: "light", label: "Light", icon: SunIcon },
+  { value: "dark", label: "Dark", icon: MoonIcon },
+  { value: "system", label: "System", icon: MonitorIcon },
+];
+
+/**
+ * Compact one-click Light / Dark / System switcher for the header bar.
+ * Each button carries aria-label "<Label> theme" and aria-pressed; the MANGO
+ * theme stylesheet (theme/theme.css) keys its active state on exactly those.
+ */
+export default function MangoThemeToggle() {
+  const { theme, setTheme } = useTheme();
+
+  return (
+    <div
+      role={"group"}
+      aria-label={"Theme"}
+      className={
+        "flex items-center gap-0.5 rounded-md border border-nb-gray-800 bg-nb-gray-930 p-0.5"
+      }
+    >
+      {OPTIONS.map(({ value, label, icon: Icon }) => (
+        <button
+          key={value}
+          type={"button"}
+          title={\`\${label} theme\`}
+          aria-label={\`\${label} theme\`}
+          aria-pressed={theme === value}
+          onClick={() => setTheme(value)}
+          className={cn(
+            "p-1.5 rounded transition-colors",
+            theme === value
+              ? "bg-nb-gray-800 text-nb-gray-100"
+              : "text-nb-gray-400 hover:text-nb-gray-100",
+          )}
+        >
+          <Icon size={14} />
+        </button>
+      ))}
+    </div>
+  );
+}
+`,
+);
+log(`${themeToggleRel} created`);
+
+replaceOnce(
+  "src/layouts/Header.tsx",
+  'import HelpAndSupportButton from "@components/ui/HelpAndSupportButton";',
+  `import HelpAndSupportButton from "@components/ui/HelpAndSupportButton";
+import MangoThemeToggle from "@components/MangoThemeToggle";`,
+  "Header.tsx import",
+);
+replaceOnce(
+  "src/layouts/Header.tsx",
+  "<HelpAndSupportButton />",
+  `<HelpAndSupportButton />
+            <MangoThemeToggle />`,
+  "Header.tsx mount",
+);
+
+// The profile trigger's "New: Light Mode" badge is an upstream launch promo;
+// the theme switcher above replaces it. Drop the Badge import only when the
+// trigger was its last user.
+const udRel = "src/components/ui/UserDropdown.tsx";
+replaceOnce(
+  udRel,
+  '\\n\\s*<Badge variant=\\{"blueDark"\\}>New: Light Mode</Badge>',
+  "",
+  "UserDropdown trigger badge",
+);
+replaceOnce(
+  udRel,
+  'aria-label=\\{"New: Light Mode - profile and theme settings"\\}',
+  'aria-label={"Profile and account settings"}',
+  "UserDropdown aria-label",
+);
+if (!/\bBadge\b/.test(read(udRel).replace('import Badge from "@components/Badge";\n', ""))) {
+  replaceOnce(
+    udRel,
+    'import Badge from "@components/Badge";\\n',
+    "",
+    "UserDropdown Badge import",
+  );
+  log("UserDropdown.tsx: unused Badge import removed");
+}
+log("Header.tsx mounts MangoThemeToggle; UserDropdown.tsx promo badge removed");
+
+// ---------------------------------------------------------------------------
 // 7. modification notice (ships in the tarball and on the web root)
 // ---------------------------------------------------------------------------
 const changed = [...new Set([...modified, ...created])].sort();
@@ -445,6 +550,12 @@ expectContains("src/app/globals.css", RAMP[600], "verify deep colour");
 expectContains(noticeRel, "AGPLv3 Source", "verify notice");
 expectContains("src/layouts/AppLayout.tsx", "<MangoComplianceNotice />", "verify mount");
 expectContains(confRel, "mango-dashboard-source.tar.gz", "verify nginx");
+expectContains("src/layouts/Header.tsx", "<MangoThemeToggle />", "verify theme toggle mount");
+expectContains(themeToggleRel, "export default function MangoThemeToggle", "verify theme toggle component");
+if (read(udRel).includes("New: Light Mode")) {
+  fail("verify: upstream 'New: Light Mode' promo survived in UserDropdown.tsx");
+}
+statSync(join(target, themeToggleRel));
 
 const css = read("src/app/globals.css");
 if (css.includes("#f68330")) fail("verify: NetBird orange #f68330 survived in globals.css");
