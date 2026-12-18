@@ -122,18 +122,25 @@ RUN mkdir -p /tmp/dl /tmp/nsis_plugins \
  && NSIS_X86_DIR="$(dirname "${NSIS_X86_DLL}")" \
  && test -d "${NSIS_X86_DIR}" \
  && NSIS_X86_ENVAR="$(find /tmp/nsis_plugins -ipath '*x86-unicode*/EnVar.dll' | head -n 1)" \
- && { [ -n "${NSIS_X86_ENVAR}" ] || NSIS_X86_ENVAR="$(find /tmp/nsis_plugins -iname 'EnVar.dll' | head -n 1)"; } \
+ && test -n "${NSIS_X86_ENVAR}" \
+ && NSIS_X86_SHELLEXEC="$(find /tmp/nsis_plugins -ipath '*x86-unicode*/ShellExecAsUser.dll' | head -n 1)" \
+ && test -n "${NSIS_X86_SHELLEXEC}" \
  && cp -f "${NSIS_X86_ENVAR}" "${NSIS_X86_DIR}/EnVar.dll" \
- && cp -f "$(find /tmp/nsis_plugins -iname 'ShellExecAsUser.dll' | head -n 1)" "${NSIS_X86_DIR}/ShellExecAsUser.dll" \
+ && cp -f "${NSIS_X86_SHELLEXEC}" "${NSIS_X86_DIR}/ShellExecAsUser.dll" \
  && test -s "${NSIS_X86_DIR}/EnVar.dll" && test -s "${NSIS_X86_DIR}/ShellExecAsUser.dll" \
+ && file "${NSIS_X86_DIR}/EnVar.dll" | grep -q 'PE32 executable' \
+ && file "${NSIS_X86_DIR}/ShellExecAsUser.dll" | grep -q 'PE32 executable' \
  && NSIS_AMD64_DLL="$(find /usr/share/nsis -name 'nsDialogs.dll' | grep -i 'amd64-unicode' | head -n 1)" \
  && if [ -n "${NSIS_AMD64_DLL}" ] && [ -d "$(dirname "${NSIS_AMD64_DLL}")" ]; then \
-      NSIS_AMD64_DIR="$(dirname "${NSIS_AMD64_DLL}")" \
-      && NSIS_AMD64_ENVAR="$(find /tmp/nsis_plugins -ipath '*amd64-unicode*/EnVar.dll' | head -n 1)" \
-      && { [ -n "${NSIS_AMD64_ENVAR}" ] || NSIS_AMD64_ENVAR="$(find /tmp/nsis_plugins -iname 'EnVar.dll' | head -n 1)"; } \
-      && cp -f "${NSIS_AMD64_ENVAR}" "${NSIS_AMD64_DIR}/EnVar.dll" \
-      && cp -f "$(find /tmp/nsis_plugins -iname 'ShellExecAsUser.dll' | head -n 1)" "${NSIS_AMD64_DIR}/ShellExecAsUser.dll" \
-      && test -s "${NSIS_AMD64_DIR}/EnVar.dll" && test -s "${NSIS_AMD64_DIR}/ShellExecAsUser.dll"; \
+       NSIS_AMD64_DIR="$(dirname "${NSIS_AMD64_DLL}")" \
+       && NSIS_AMD64_ENVAR="$(find /tmp/nsis_plugins -ipath '*amd64-unicode*/EnVar.dll' | head -n 1)" \
+       && { [ -n "${NSIS_AMD64_ENVAR}" ] || NSIS_AMD64_ENVAR="$(find /tmp/nsis_plugins -iname 'EnVar.dll' | head -n 1)"; } \
+       && NSIS_AMD64_SHELLEXEC="$(find /tmp/nsis_plugins -ipath '*amd64-unicode*/ShellExecAsUser.dll' | head -n 1)" \
+       && { [ -n "${NSIS_AMD64_SHELLEXEC}" ] || NSIS_AMD64_SHELLEXEC="$(find /tmp/nsis_plugins -iname 'ShellExecAsUser.dll' | head -n 1)"; } \
+       && test -n "${NSIS_AMD64_ENVAR}" && test -n "${NSIS_AMD64_SHELLEXEC}" \
+       && cp -f "${NSIS_AMD64_ENVAR}" "${NSIS_AMD64_DIR}/EnVar.dll" \
+       && cp -f "${NSIS_AMD64_SHELLEXEC}" "${NSIS_AMD64_DIR}/ShellExecAsUser.dll" \
+       && test -s "${NSIS_AMD64_DIR}/EnVar.dll" && test -s "${NSIS_AMD64_DIR}/ShellExecAsUser.dll"; \
     fi \
  && ls -la "${NSIS_X86_DIR}/EnVar.dll" "${NSIS_X86_DIR}/ShellExecAsUser.dll" \
  && wails3 generate webview2bootstrapper -dir /work/src/client \
@@ -144,12 +151,12 @@ RUN CLEAN_VER="${NETBIRD_CLIENT_TAG#v}" \
  && APPVER="${CLEAN_VER}.0" makensis -V3 -DARCH=amd64 client/installer.nsis \
  && test -s /work/src/mango-vpn-setup.exe \
  && file /work/src/mango-vpn-setup.exe | grep -qi "PE32" \
- && if strings /work/src/dist/netbird_windows_amd64/netbird.exe /work/src/dist/netbird_windows_amd64/netbird-ui.exe | grep -Fq "pkgs.netbird.io"; then \
+ && if grep -aFq "pkgs.netbird.io" /work/src/dist/netbird_windows_amd64/netbird.exe /work/src/dist/netbird_windows_amd64/netbird-ui.exe; then \
       echo "ERROR: unpatched pkgs.netbird.io URL still present in compiled client binaries!" >&2; \
       exit 1; \
     fi \
- && strings /work/src/dist/netbird_windows_amd64/netbird.exe | grep -Fq "${MANGO_DEFAULT_MANAGEMENT_URL}" \
- && strings /work/src/dist/netbird_windows_amd64/netbird-ui.exe | grep -Fq "MANGO VPN" \
+ && grep -aFq "${MANGO_DEFAULT_MANAGEMENT_URL}" /work/src/dist/netbird_windows_amd64/netbird.exe \
+ && grep -aFq "MANGO VPN" /work/src/dist/netbird_windows_amd64/netbird-ui.exe \
  && mkdir -p /artifacts \
  && cp -f /work/src/mango-vpn-setup.exe /artifacts/mango-vpn-setup.exe \
  && cp -f /work/src/mango-vpn-setup.exe /artifacts/netbird-installer.exe \
