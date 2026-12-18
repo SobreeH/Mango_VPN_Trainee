@@ -30,6 +30,9 @@ AMBER = (0xF5, 0x9E, 0x0B)        # #F59E0B
 RED_ERR = (0xEF, 0x44, 0x44)      # #EF4444
 TEAL_UPD = (0x14, 0xB8, 0xA6)     # #14B8A6
 WHITE = (0xFF, 0xFF, 0xFF)
+TILE_DARK = (0x1E, 0x29, 0x3B)      # #1E293B dark slate rounded tile (theme/vpn-client/logo-mark.svg)
+SLATE_DEEP = (0x47, 0x55, 0x69)     # #475569 muted leaf bottom (disconnected / error)
+STATUS_RING = (0x0F, 0x17, 0x2A)    # #0F172A crisp dark ring around status dots
 
 
 def clamp_byte(v: float) -> int:
@@ -86,6 +89,89 @@ def rounded_rect_sdf(px: float, py: float, cx: float, cy: float, hw: float, hh: 
     return out_d + in_d - r
 
 
+VIEWBOX = 32.0
+LEAF_SAMPLES = 28  # samples per cubic Bezier segment (24-32 range)
+
+# Exact Mango 2-leaf emblem geometry from theme/vpn-client/logo-mark.svg (32x32 viewBox).
+# Each leaf is two cubic Beziers: (start, ctrl1, ctrl2, end).
+LEAF_TOP_SEGMENTS = (
+    ((8.5, 19.5), (6.5, 11.5), (13.5, 5.5), (22.5, 4.2)),
+    ((22.5, 4.2), (23.8, 11.5), (19.2, 19.5), (10.0, 20.2)),
+)
+LEAF_BOTTOM_SEGMENTS = (
+    ((12.5, 21.5), (18.5, 18.8), (26.2, 21.8), (28.5, 27.5)),
+    ((28.5, 27.5), (22.0, 28.8), (14.5, 27.0), (12.5, 21.5)),
+)
+
+
+def sample_cubic(
+    p0: tuple[float, float],
+    p1: tuple[float, float],
+    p2: tuple[float, float],
+    p3: tuple[float, float],
+    n: int,
+) -> list[tuple[float, float]]:
+    pts: list[tuple[float, float]] = []
+    for i in range(n):
+        t = i / n
+        mt = 1.0 - t
+        a = mt * mt * mt
+        b = 3.0 * mt * mt * t
+        c = 3.0 * mt * t * t
+        d = t * t * t
+        pts.append((
+            a * p0[0] + b * p1[0] + c * p2[0] + d * p3[0],
+            a * p0[1] + b * p1[1] + c * p2[1] + d * p3[1],
+        ))
+    return pts
+
+
+def leaf_polygon(segments: tuple) -> list[tuple[float, float]]:
+    poly: list[tuple[float, float]] = []
+    for p0, p1, p2, p3 in segments:
+        poly.extend(sample_cubic(p0, p1, p2, p3, LEAF_SAMPLES))
+    return poly
+
+
+def polygon_edges(poly: list[tuple[float, float]]) -> list[tuple[float, float, float, float]]:
+    n = len(poly)
+    return [(poly[i][0], poly[i][1], poly[(i + 1) % n][0], poly[(i + 1) % n][1]) for i in range(n)]
+
+
+def polygon_bbox(poly: list[tuple[float, float]]) -> tuple[float, float, float, float]:
+    xs = [p[0] for p in poly]
+    ys = [p[1] for p in poly]
+    return (min(xs), min(ys), max(xs), max(ys))
+
+
+# Computed ONCE at module import (viewBox units).
+LEAF_TOP_POLY = leaf_polygon(LEAF_TOP_SEGMENTS)
+LEAF_BOTTOM_POLY = leaf_polygon(LEAF_BOTTOM_SEGMENTS)
+LEAF_TOP_EDGES = polygon_edges(LEAF_TOP_POLY)
+LEAF_BOTTOM_EDGES = polygon_edges(LEAF_BOTTOM_POLY)
+LEAF_TOP_BBOX = polygon_bbox(LEAF_TOP_POLY)
+LEAF_BOTTOM_BBOX = polygon_bbox(LEAF_BOTTOM_POLY)
+
+
+def polygon_signed_distance(
+    px: float,
+    py: float,
+    edges: list[tuple[float, float, float, float]],
+) -> float:
+    """Exact signed distance to a closed polygon (negative inside). Even-odd ray cast + min edge distance."""
+    inside = False
+    best = float("inf")
+    for ax, ay, bx, by in edges:
+        if (ay > py) != (by > py):
+            x_int = ax + (py - ay) * (bx - ax) / (by - ay)
+            if px < x_int:
+                inside = not inside
+        d = dist_to_segment(px, py, ax, ay, bx, by)
+        if d < best:
+            best = d
+    return -best if inside else best
+
+
 def render_mango_badge_rgba(
     width: int,
     height: int,
@@ -96,13 +182,15 @@ def render_mango_badge_rgba(
     badge_rgb: tuple[int, int, int] | None = None,
     monochrome: bool = False,
     dot_only: bool = False,
+    tile_rgb: tuple[int, int, int] | None = TILE_DARK,
+    border_rgb: tuple[int, int, int] | None = LEAF_MAIN,
 ) -> list[tuple[int, int, int, int]]:
     pixels: list[tuple[int, int, int, int]] = [(0, 0, 0, 0)] * (width * height)
     cx, cy = (width - 1) / 2.0, (height - 1) / 2.0
     scale = min(width, height)
-    aa = max(0.85, 1.0)
 
     if dot_only:
+        aa = max(0.85, 1.0)
         radius = scale * 0.34
         color = badge_rgb or bg_top
         for y in range(height):
@@ -113,53 +201,72 @@ def render_mango_badge_rgba(
                     pixels[y * width + x] = (color[0], color[1], color[2], clamp_byte(alpha * 255.0))
         return pixels
 
-    half = scale * 0.44
-    corner = scale * 0.24
+    # Map the square emblem (centered on non-square canvases) into the 32x32 viewBox.
+    side = float(scale)
+    ox = (width - side) / 2.0
+    oy = (height - side) / 2.0
+    k = VIEWBOX / side                 # pixel -> viewBox units
+    aa_vb = 0.85 * k                   # ~0.85px anti-alias band, in viewBox units
+    aa_px = 0.85                       # anti-alias band in pixels (badge)
 
-    # Stylized "M" strokes in normalized [-1, 1] coordinates around center
-    m_segments = [
-        (-0.46, 0.40, -0.46, -0.38),
-        (-0.46, -0.38, 0.00, 0.14),
-        (0.00, 0.14, 0.46, -0.38),
-        (0.46, -0.38, 0.46, 0.40),
-    ]
-    stroke_r = max(0.85, scale * 0.085)
+    # Status badge: bottom-right, inside the tile corner.
+    badge_cx = ox + side * 0.74
+    badge_cy = oy + side * 0.74
+    b_rad = max(2.2, side * 0.15)
+    ring_w = max(1.0, side * 0.05)
+
+    # Leaf bounding boxes (in viewBox units) + AA margin for fast culling.
+    cull = 2.0 * aa_vb
+    top_x0, top_y0, top_x1, top_y1 = LEAF_TOP_BBOX
+    bot_x0, bot_y0, bot_x1, bot_y1 = LEAF_BOTTOM_BBOX
 
     for y in range(height):
-        grad_t = y / max(1, height - 1)
-        fill_rgb = fg_rgb if monochrome else lerp_rgb(bg_top, bg_bottom, grad_t)
+        vy = (y + 0.5 - oy) * k
         for x in range(width):
+            vx = (x + 0.5 - ox) * k
             px: tuple[int, int, int, int] = (0, 0, 0, 0)
-            sdf = rounded_rect_sdf(x, y, cx, cy, half, half, corner)
-            bg_alpha = max(0.0, min(1.0, 0.5 - sdf / aa))
 
-            # Compute M glyph distance
-            nx = (x - cx) / half
-            ny = (y - cy) / half
-            min_seg_d = min(
-                dist_to_segment(nx * half, ny * half, ax * half, ay * half, bx * half, by * half)
-                for ax, ay, bx, by in m_segments
+            # Rounded tile + thin border (matches theme/vpn-client/logo-mark.svg rect, stroke 1.2)
+            if not monochrome and tile_rgb is not None:
+                t_sd = rounded_rect_sdf(vx, vy, 16.0, 16.0, 14.5, 14.5, 7.5)
+                tile_a = max(0.0, min(1.0, 0.5 - t_sd / aa_vb))
+                if tile_a > 0.0:
+                    px = blend_over(px, tile_rgb, tile_a)
+                if border_rgb is not None:
+                    band_a = max(0.0, min(1.0, 0.5 - (abs(t_sd) - 0.6) / aa_vb))
+                    if band_a > 0.0:
+                        px = blend_over(px, border_rgb, band_a)
+
+            # Two leaves, exact signed distance to each closed polygon.
+            leaves = (
+                (LEAF_TOP_EDGES, (top_x0, top_y0, top_x1, top_y1)),
+                (LEAF_BOTTOM_EDGES, (bot_x0, bot_y0, bot_x1, bot_y1)),
             )
-            m_alpha = max(0.0, min(1.0, 0.5 - (min_seg_d - stroke_r) / aa))
-
-            if monochrome:
-                # Cutout M inside monochrome silhouette for crisp macOS/Linux mono tray visibility
-                eff_alpha = bg_alpha * (1.0 - 0.88 * m_alpha)
-                px = blend_over(px, fg_rgb, eff_alpha)
-            else:
-                px = blend_over(px, fill_rgb, bg_alpha)
-                if bg_alpha > 0.05 and m_alpha > 0.0:
-                    px = blend_over(px, fg_rgb, m_alpha * bg_alpha)
+            for edges, (x0, y0, x1, y1) in leaves:
+                if vx < x0 - cull or vx > x1 + cull or vy < y0 - cull or vy > y1 + cull:
+                    continue
+                leaf_sd = polygon_signed_distance(vx, vy, edges)
+                leaf_a = max(0.0, min(1.0, 0.5 - leaf_sd / aa_vb))
+                if leaf_a <= 0.0:
+                    continue
+                if monochrome:
+                    leaf_rgb = fg_rgb
+                else:
+                    # Diagonal gradient: bottom-left light -> top-right deep (same direction as the SVG).
+                    grad_t = ((vx / VIEWBOX) + (1.0 - vy / VIEWBOX)) / 2.0
+                    leaf_rgb = lerp_rgb(bg_top, bg_bottom, grad_t)
+                px = blend_over(px, leaf_rgb, leaf_a)
 
             if badge_rgb is not None:
-                bx_c = cx + half * 0.68
-                by_c = cy + half * 0.68
-                b_rad = max(1.8, scale * 0.17)
-                bd = math.hypot(x - bx_c, y - by_c)
-                ring_a = max(0.0, min(1.0, 0.5 - (bd - (b_rad + max(0.9, scale * 0.05))) / aa))
-                dot_a = max(0.0, min(1.0, 0.5 - (bd - b_rad) / aa))
-                if not monochrome and ring_a > 0.0:
-                    px = blend_over(px, CHARCOAL, ring_a)
+                bd = math.hypot(x + 0.5 - badge_cx, y + 0.5 - badge_cy)
+                ring_a = max(0.0, min(1.0, 0.5 - (bd - (b_rad + ring_w)) / aa_px))
+                dot_a = max(0.0, min(1.0, 0.5 - (bd - b_rad) / aa_px))
+                if monochrome:
+                    # Carve a transparent gap around the dot so it stays visible on the solid silhouette.
+                    if ring_a > 0.0 and px[3] > 0:
+                        px = (px[0], px[1], px[2], clamp_byte(px[3] * (1.0 - ring_a)))
+                elif ring_a > 0.0:
+                    px = blend_over(px, STATUS_RING, ring_a)
                 if dot_a > 0.0:
                     px = blend_over(px, badge_rgb, dot_a)
 
@@ -289,15 +396,21 @@ def build_nsis_banner_bmp(width: int = 164, height: int = 314) -> bytes:
     return file_header + dib_header + bytes(pixel_data)
 
 
-LOGO_MARK_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+LOGO_MARK_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" role="img" aria-label="MANGO VPN">
   <defs>
-    <linearGradient id="mangoLeaf" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+    <linearGradient id="mangoMarkTop" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#86C341"/>
+      <stop offset="55%" stop-color="#68BB45"/>
+      <stop offset="100%" stop-color="#4E9F36"/>
+    </linearGradient>
+    <linearGradient id="mangoMarkSide" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#86C341"/>
       <stop offset="100%" stop-color="#4E9F36"/>
     </linearGradient>
   </defs>
-  <rect x="2" y="2" width="28" height="28" rx="7" fill="url(#mangoLeaf)"/>
-  <path d="M8.5 22V10L16 17.2L23.5 10V22" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="1.5" y="1.5" width="29" height="29" rx="7.5" fill="#1E293B" stroke="#68BB45" stroke-width="1.2"/>
+  <path d="M8.5 19.5 C6.5 11.5, 13.5 5.5, 22.5 4.2 C23.8 11.5, 19.2 19.5, 10 20.2 Z" fill="url(#mangoMarkTop)"/>
+  <path d="M12.5 21.5 C18.5 18.8, 26.2 21.8, 28.5 27.5 C22 28.8, 14.5 27, 12.5 21.5 Z" fill="url(#mangoMarkSide)"/>
 </svg>
 """
 
@@ -356,14 +469,14 @@ def render_tray_variant(name: str, w: int, h: int) -> list[tuple[int, int, int, 
     if "update-" in low:
         badge = TEAL_UPD
         if "disconnected" in low:
-            top, bot = SLATE_IDLE, CHARCOAL
+            top, bot = SLATE_IDLE, SLATE_DEEP
     elif "disconnected" in low:
-        top, bot = SLATE_IDLE, CHARCOAL
+        top, bot = SLATE_IDLE, SLATE_DEEP
     elif "connecting" in low:
         top, bot = LEAF_MAIN, LEAF_DEEP
         badge = AMBER
     elif "error" in low or "needs-login" in low:
-        top, bot = SLATE_IDLE, CHARCOAL
+        top, bot = SLATE_IDLE, SLATE_DEEP
         badge = RED_ERR if "error" in low else AMBER
 
     return render_mango_badge_rgba(

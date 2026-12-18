@@ -28,6 +28,9 @@ if [[ -d "${SKIN_DIR}/brand-override" ]]; then
   if [[ -s "${SKIN_DIR}/brand-override/th-common.json" ]]; then
     cp -f "${SKIN_DIR}/brand-override/th-common.json" "${SKIN_DIR}/locales/th/common.json"
   fi
+  if [[ -s "${SKIN_DIR}/brand-override/appicon.png" ]]; then
+    cp -f "${SKIN_DIR}/brand-override/appicon.png" "${SRC_ROOT}/client/ui/build/appicon.png"
+  fi
 fi
 
 echo "==> Applying source patches, Thai locale & updater protection"
