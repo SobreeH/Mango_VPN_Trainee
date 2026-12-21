@@ -86,7 +86,7 @@ server {
     try_files $uri =404;
   }
 
-  # Embedded Dex OIDC provider
+  # Embedded Dex OIDC provider (inject MANGO theme into HTML sign-in pages only; JSON endpoints untouched)
   location /oauth2/ {
     proxy_pass http://netbird_backend;
     proxy_http_version 1.1;
@@ -95,6 +95,12 @@ server {
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
+
+    # Disable upstream compression so sub_filter can inject the stylesheet link into HTML;
+    # sub_filter_types defaults to text/html, leaving OIDC JSON/JWKS endpoints untouched.
+    proxy_set_header Accept-Encoding "";
+    sub_filter_once on;
+    sub_filter '</head>' '<link rel="stylesheet" href="/mango-theme/theme.css"></head>';
   }
 
   # NetBird Management REST API
