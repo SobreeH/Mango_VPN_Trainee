@@ -96,7 +96,7 @@ export async function handleGetAuditEvents(
       mode: client.mode,
     });
     return NextResponse.json(
-      { error: "Failed to load Audit Events from NetBird." },
+      { error: "Failed to load Audit Events from MANGO VPN API." },
       { status: 502, headers: { "Cache-Control": "no-store" } }
     );
   }

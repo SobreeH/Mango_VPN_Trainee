@@ -66,7 +66,7 @@ const BASE_PROPS: PortalClientProps = {
     },
   ],
   initialPagination: { page: 1, pageSize: 10, total: 1, totalPages: 1 },
-  windowsDownloadUrl: "https://pkgs.netbird.io/windows/x64",
+  windowsDownloadUrl: "/downloads/mango-vpn-setup.exe",
   adminDashboardUrl: "https://admin.mango.local",
 };
 
@@ -216,7 +216,7 @@ describe("Issue #130 — Companion Portal upstream resilience, error boundary & 
     expect(enDegraded).toContain('class="degraded-banner"');
     expect(enDegraded).toContain('role="status"');
     expect(enDegraded).toContain('aria-live="polite"');
-    expect(enDegraded).toContain("NetBird API Temporarily Unavailable");
+    expect(enDegraded).toContain("MANGO VPN API Temporarily Unavailable");
     expect(enDegraded).toContain("Retry connection");
     // Cached VPN Session history still renders on the page
     expect(enDegraded).toContain("DESKTOP-WIN11-01");
@@ -225,7 +225,7 @@ describe("Issue #130 — Companion Portal upstream resilience, error boundary & 
       <PortalClient {...BASE_PROPS} initialLocale="th" netbirdDegraded={true} />
     );
     expect(thDegraded).toContain('class="degraded-banner"');
-    expect(thDegraded).toContain("ไม่สามารถเชื่อมต่อ NetBird API ได้ชั่วคราว");
+    expect(thDegraded).toContain("ไม่สามารถเชื่อมต่อ MANGO VPN API ได้ชั่วคราว");
     expect(thDegraded).toContain("ลองเชื่อมต่อใหม่");
 
     const healthyHtml = renderToStaticMarkup(
@@ -395,7 +395,7 @@ describe("Issue #130 — Companion Portal upstream resilience, error boundary & 
     expect(logLines.join("\n")).toContain("Failed to initialize NetBird API client");
   });
 
-  it("renders bilingual NETBIRD_API_TOKEN guidance banner while preserving header, language toggle, and Sign out", () => {
+  it("renders bilingual MANGO VPN API guidance banner without leaking env vars while preserving header, language toggle, and Sign out", () => {
     const enNotFound = renderToStaticMarkup(
       <PortalClient
         {...BASE_PROPS}
@@ -406,7 +406,9 @@ describe("Issue #130 — Companion Portal upstream resilience, error boundary & 
     );
     expect(enNotFound).toContain('class="degraded-banner"');
     expect(enNotFound).toContain("HTTP 404");
-    expect(enNotFound).toContain("NETBIRD_API_TOKEN");
+    expect(enNotFound).toContain("MANGO VPN API");
+    expect(enNotFound).not.toContain("NETBIRD_API_TOKEN");
+    expect(enNotFound).not.toContain("NETBIRD_API_BASE_URL");
     expect(enNotFound).toContain('aria-label="Language switcher"');
     expect(enNotFound).toContain("Sign out");
 
@@ -420,7 +422,8 @@ describe("Issue #130 — Companion Portal upstream resilience, error boundary & 
     );
     expect(thAuth).toContain('class="degraded-banner"');
     expect(thAuth).toContain("HTTP 401/403");
-    expect(thAuth).toContain("NETBIRD_API_TOKEN");
+    expect(thAuth).toContain("MANGO VPN API");
+    expect(thAuth).not.toContain("NETBIRD_API_TOKEN");
     expect(thAuth).toContain('aria-label="สลับภาษา"');
     expect(thAuth).toContain("ออกจากระบบ");
   });

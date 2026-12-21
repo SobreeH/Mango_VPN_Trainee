@@ -19,7 +19,7 @@
     "switchOrLogout": "Switch role / Sign out",
     "adminDashboard": "Open Admin Dashboard",
     "adminHintTitle": "Manage users, VPN Policies & permissions",
-    "adminHint": "Handled in NetBird Admin Dashboard. This portal is read-only.",
+    "adminHint": "Handled in MANGO VPN Admin Dashboard. This portal is read-only.",
     "roleAdmin": "Admin",
     "roleUser": "User",
     "mockUser": "Alice (User)",
@@ -44,7 +44,7 @@
     "signInWithProvider": "Sign in with",
     "ssoProviderBadge": "SSO Provider",
     "itHelpNote": "Accounts are managed by IT Admin. Contact IT support if you cannot sign in.",
-    "mockHint": "Local mock mode (NETBIRD_API_MODE=mock) — choose a test account below",
+    "mockHint": "Local mock mode — choose a test account below",
     "specTunnel": "WireGuard® Encrypted Tunnel",
     "specMfa": "RFC 6238 TOTP MFA Enforced",
     "specExpiry": "8-Hour Peer Session Expiration",
@@ -92,7 +92,7 @@
   },
   "users": {
     "title": "Directory Users",
-    "subtitle": "Active NetBird accounts with assigned role and registered Device count",
+    "subtitle": "Active MANGO VPN accounts with assigned role and registered Device count",
     "empty": "No users found.",
     "columnName": "Name",
     "columnEmail": "Email",
@@ -143,18 +143,18 @@
   },
   "unprovisioned": {
     "badge": "Pending Provisioning",
-    "bannerTitle": "Signed in via SSO — Account Not Yet Provisioned in NetBird",
-    "bannerBody": "Your corporate SSO sign-in succeeded, but no NetBird user record or Devices are linked yet. Sign in once from the MANGO VPN Client (mango-vpn-setup.exe) or contact IT Admin to assign your VPN Policy.",
+    "bannerTitle": "Signed in via SSO — Account Not Yet Provisioned in MANGO VPN",
+    "bannerBody": "Your corporate SSO sign-in succeeded, but no MANGO VPN user record or Devices are linked yet. Sign in once from the MANGO VPN Client (mango-vpn-setup.exe) or contact IT Admin to assign your VPN Policy.",
     "setupCta": "Open Windows Setup Guide"
   },
   "degraded": {
     "badge": "Degraded Connectivity",
-    "bannerTitle": "NetBird API Temporarily Unavailable",
-    "bannerBody": "Live Device status and directory data could not be refreshed from NetBird right now. Cached PostgreSQL VPN Session history remains available below.",
-    "adminHintAuth": "NetBird API rejected the Companion Portal credentials (HTTP 401/403). Please ask your administrator to verify NETBIRD_API_TOKEN and NetBird API access.",
-    "adminHintNotFound": "NetBird API returned HTTP 404 for the configured endpoint or token. Please ask your administrator to verify NETBIRD_API_TOKEN, NETBIRD_API_BASE_URL, and NetBird API status.",
-    "adminHintConfig": "NetBird API credentials are not configured on the server. Please ask your administrator to set NETBIRD_API_TOKEN and NETBIRD_API_BASE_URL.",
-    "adminHintUnavailable": "Please try again shortly or ask your administrator to check the NetBird API connection status.",
+    "bannerTitle": "MANGO VPN API Temporarily Unavailable",
+    "bannerBody": "Live Device status and directory data could not be refreshed from MANGO VPN right now. Cached PostgreSQL VPN Session history remains available below.",
+    "adminHintAuth": "MANGO VPN API rejected the Companion Portal credentials (HTTP 401/403). Please ask your administrator to verify the MANGO VPN API credentials and access.",
+    "adminHintNotFound": "MANGO VPN API returned HTTP 404 for the configured endpoint or credentials. Please ask your administrator to verify the MANGO VPN API endpoint, credentials, and service status.",
+    "adminHintConfig": "MANGO VPN API credentials are not configured on the server. Please ask your administrator to verify the MANGO VPN API configuration.",
+    "adminHintUnavailable": "Please try again shortly or ask your administrator to check the MANGO VPN API connection status.",
     "retryCta": "Retry connection"
   },
   "onboarding": {

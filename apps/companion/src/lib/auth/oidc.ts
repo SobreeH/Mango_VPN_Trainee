@@ -446,7 +446,7 @@ export async function handleMockSwitch(
 ): Promise<NextResponse> {
   if (getNetBirdApiMode() !== "mock") {
     return NextResponse.json(
-      { error: "Mock user switching is disabled when NETBIRD_API_MODE=live." },
+      { error: "Mock user switching is disabled in live mode." },
       { status: 403 }
     );
   }
