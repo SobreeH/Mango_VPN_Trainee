@@ -482,6 +482,29 @@ if (!/\bBadge\b/.test(read(udRel).replace('import Badge from "@components/Badge"
 log("Header.tsx mounts MangoThemeToggle; UserDropdown.tsx promo badge removed");
 
 // ---------------------------------------------------------------------------
+// 6c. empty-state headings ("Get Started with NetBird" -> "Get Started with MANGO VPN")
+// ---------------------------------------------------------------------------
+replaceOnce(
+  "src/components/NoPeersGettingStarted.tsx",
+  'title=\\{"Get Started with NetBird"\\}',
+  'title={"Get Started with MANGO VPN"}',
+  "NoPeersGettingStarted.tsx title",
+);
+replaceOnce(
+  "src/modules/activity/ActivityTable.tsx",
+  'title=\\{"Get Started with NetBird"\\}',
+  'title={"Get Started with MANGO VPN"}',
+  "ActivityTable.tsx title",
+);
+replaceOnce(
+  "src/app/(dashboard)/peers/Peers.stories.tsx",
+  'await text\\("Get Started with NetBird"\\);',
+  'await text("Get Started with MANGO VPN");',
+  "Peers.stories.tsx empty-state assertion",
+);
+log('empty-state headings -> "Get Started with MANGO VPN"');
+
+// ---------------------------------------------------------------------------
 // 7. modification notice (ships in the tarball and on the web root)
 // ---------------------------------------------------------------------------
 const changed = [...new Set([...modified, ...created])].sort();
@@ -554,6 +577,27 @@ expectContains("src/layouts/Header.tsx", "<MangoThemeToggle />", "verify theme t
 expectContains(themeToggleRel, "export default function MangoThemeToggle", "verify theme toggle component");
 if (read(udRel).includes("New: Light Mode")) {
   fail("verify: upstream 'New: Light Mode' promo survived in UserDropdown.tsx");
+}
+expectContains(
+  "src/components/NoPeersGettingStarted.tsx",
+  "Get Started with MANGO VPN",
+  "verify NoPeersGettingStarted title",
+);
+expectContains(
+  "src/modules/activity/ActivityTable.tsx",
+  "Get Started with MANGO VPN",
+  "verify ActivityTable title",
+);
+expectContains(
+  "src/app/(dashboard)/peers/Peers.stories.tsx",
+  "Get Started with MANGO VPN",
+  "verify Peers.stories text",
+);
+if (read("src/components/NoPeersGettingStarted.tsx").includes("Get Started with NetBird")) {
+  fail("verify: 'Get Started with NetBird' survived in NoPeersGettingStarted.tsx");
+}
+if (read("src/modules/activity/ActivityTable.tsx").includes("Get Started with NetBird")) {
+  fail("verify: 'Get Started with NetBird' survived in ActivityTable.tsx");
 }
 statSync(join(target, themeToggleRel));
 
