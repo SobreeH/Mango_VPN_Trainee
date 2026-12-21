@@ -100,7 +100,7 @@ command -v docker >/dev/null 2>&1 || { echo "ERROR: docker is required." >&2; ex
 STAGING_ARGS=()
 (( STAGING )) && STAGING_ARGS+=(--staging)
 
-COMMON_ARGS=(certonly
+COMMON_ARGS=(
   --cert-name "${CERT_NAME}"
   --email "${ACME_EMAIL}"
   --agree-tos --no-eff-email
