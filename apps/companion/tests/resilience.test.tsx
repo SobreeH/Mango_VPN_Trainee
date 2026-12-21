@@ -16,6 +16,7 @@ import {
   SESSION_COOKIE_NAME,
 } from "@/lib/auth/request-user";
 import { formatLogEntry, type Logger } from "@/lib/logger";
+import { createNetBirdClient } from "@/lib/netbird/client";
 import { MOCK_NETBIRD_PEERS, MOCK_NETBIRD_USERS } from "@/lib/netbird/mock";
 import type { NetBirdClient } from "@/lib/netbird/types";
 import { loadPortalData } from "@/lib/portal/load-portal-data";
@@ -72,10 +73,14 @@ const BASE_PROPS: PortalClientProps = {
 describe("Issue #130 — Companion Portal upstream resilience, error boundary & accessibility", () => {
   const originalMode = process.env.NETBIRD_API_MODE;
   const originalSecret = process.env.SESSION_SECRET;
+  const originalBaseUrl = process.env.NETBIRD_API_BASE_URL;
+  const originalToken = process.env.NETBIRD_API_TOKEN;
 
   afterEach(() => {
     process.env.NETBIRD_API_MODE = originalMode;
     process.env.SESSION_SECRET = originalSecret;
+    process.env.NETBIRD_API_BASE_URL = originalBaseUrl;
+    process.env.NETBIRD_API_TOKEN = originalToken;
     clearUsersCache();
   });
 
@@ -294,5 +299,129 @@ describe("Issue #130 — Companion Portal upstream resilience, error boundary & 
     expect(html).not.toContain("nbp_secret_12345");
     expect(html).not.toContain("secretInternalHandler");
     expect(html).not.toContain("invalid digest");
+  });
+
+  it("handles NetBird API HTTP 401 and 404 gracefully in loadPortalData without crashing or leaking tokens", async () => {
+    process.env.NETBIRD_API_MODE = "live";
+    process.env.SESSION_SECRET = "0123456789abcdef0123456789abcdef";
+
+    const secretToken = "nbp_live_secret_token_should_never_leak";
+
+    for (const [status, expectedReason] of [
+      [401, "auth"],
+      [404, "not_found"],
+    ] as const) {
+      clearUsersCache();
+      const logLines: string[] = [];
+      const testLogger: Logger = {
+        debug: (msg, meta) => logLines.push(formatLogEntry("debug", "test", msg, meta)),
+        info: (msg, meta) => logLines.push(formatLogEntry("info", "test", msg, meta)),
+        warn: (msg, meta) => logLines.push(formatLogEntry("warn", "test", msg, meta)),
+        error: (msg, meta) => logLines.push(formatLogEntry("error", "test", msg, meta)),
+      };
+
+      const mockFetch = vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(JSON.stringify({ message: "not found or unauthorized" }), {
+          status,
+          headers: { "Content-Type": "application/json" },
+        })
+      );
+
+      const liveClient = createNetBirdClient({
+        mode: "live",
+        baseUrl: "http://netbird-server:80/api",
+        token: secretToken,
+        fetchImpl: mockFetch,
+      });
+
+      const repo = new InMemoryVpnSessionRepository(createMockSeedSessions());
+      const cookie = `${SESSION_COOKIE_NAME}=${signSession(
+        "alice@company.local",
+        process.env.SESSION_SECRET
+      )}`;
+
+      const result = await loadPortalData({
+        cookieHeader: cookie,
+        netbirdClient: liveClient,
+        repository: repo,
+        logger: testLogger,
+      });
+
+      expect(result.netbirdDegraded).toBe(true);
+      expect(result.netbirdErrorReason).toBe(expectedReason);
+      expect(result.user).not.toBeNull();
+      expect(result.user?.email).toBe("alice@company.local");
+      expect(result.user?.degraded).toBe(true);
+      expect(result.devices).toEqual([]);
+      expect(result.initialSessions.length).toBe(2);
+
+      const combinedLogs = logLines.join("\n");
+      expect(combinedLogs).not.toContain(secretToken);
+      expect(combinedLogs).not.toContain(cookie);
+    }
+  });
+
+  it("handles missing NETBIRD_API_TOKEN in live mode gracefully without throwing in SSR", async () => {
+    process.env.NETBIRD_API_MODE = "live";
+    process.env.NETBIRD_API_BASE_URL = "http://netbird-server:80/api";
+    delete process.env.NETBIRD_API_TOKEN;
+    process.env.SESSION_SECRET = "0123456789abcdef0123456789abcdef";
+
+    const logLines: string[] = [];
+    const testLogger: Logger = {
+      debug: (msg, meta) => logLines.push(formatLogEntry("debug", "test", msg, meta)),
+      info: (msg, meta) => logLines.push(formatLogEntry("info", "test", msg, meta)),
+      warn: (msg, meta) => logLines.push(formatLogEntry("warn", "test", msg, meta)),
+      error: (msg, meta) => logLines.push(formatLogEntry("error", "test", msg, meta)),
+    };
+
+    const repo = new InMemoryVpnSessionRepository(createMockSeedSessions());
+    const cookie = `${SESSION_COOKIE_NAME}=${signSession(
+      "alice@company.local",
+      process.env.SESSION_SECRET
+    )}`;
+
+    const result = await loadPortalData({
+      cookieHeader: cookie,
+      repository: repo,
+      logger: testLogger,
+    });
+
+    expect(result.netbirdDegraded).toBe(true);
+    expect(result.netbirdErrorReason).toBe("config");
+    expect(result.user?.email).toBe("alice@company.local");
+    expect(result.user?.degraded).toBe(true);
+    expect(result.initialSessions.length).toBe(2);
+    expect(logLines.join("\n")).toContain("Failed to initialize NetBird API client");
+  });
+
+  it("renders bilingual NETBIRD_API_TOKEN guidance banner while preserving header, language toggle, and Sign out", () => {
+    const enNotFound = renderToStaticMarkup(
+      <PortalClient
+        {...BASE_PROPS}
+        initialLocale="en"
+        netbirdDegraded={true}
+        netbirdErrorReason="not_found"
+      />
+    );
+    expect(enNotFound).toContain('class="degraded-banner"');
+    expect(enNotFound).toContain("HTTP 404");
+    expect(enNotFound).toContain("NETBIRD_API_TOKEN");
+    expect(enNotFound).toContain('aria-label="Language switcher"');
+    expect(enNotFound).toContain("Sign out");
+
+    const thAuth = renderToStaticMarkup(
+      <PortalClient
+        {...BASE_PROPS}
+        initialLocale="th"
+        netbirdDegraded={true}
+        netbirdErrorReason="auth"
+      />
+    );
+    expect(thAuth).toContain('class="degraded-banner"');
+    expect(thAuth).toContain("HTTP 401/403");
+    expect(thAuth).toContain("NETBIRD_API_TOKEN");
+    expect(thAuth).toContain('aria-label="สลับภาษา"');
+    expect(thAuth).toContain("ออกจากระบบ");
   });
 });

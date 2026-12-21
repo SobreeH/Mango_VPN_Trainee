@@ -6,7 +6,8 @@ import {
 } from "@/lib/download-url";
 import { LOCALE_COOKIE_NAME, resolveLocale } from "@/lib/i18n";
 import { createLogger } from "@/lib/logger";
-import { createNetBirdClient, getNetBirdApiMode } from "@/lib/netbird/client";
+import { getNetBirdApiMode } from "@/lib/netbird/client";
+import type { NetBirdApiMode } from "@/lib/netbird/types";
 import { DEFAULT_MIN_WINDOWS_CLIENT_VERSION } from "@/lib/netbird/version";
 import { loadPortalData } from "@/lib/portal/load-portal-data";
 
@@ -37,11 +38,17 @@ export default async function HomePage() {
     .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
     .join("; ");
 
-  const apiMode = getNetBirdApiMode();
-  const netbirdClient = createNetBirdClient();
+  let apiMode: NetBirdApiMode = "live";
+  try {
+    apiMode = getNetBirdApiMode();
+  } catch (error: unknown) {
+    logger.warn(
+      "Invalid NETBIRD_API_MODE; falling back to degraded live mode.",
+      { error }
+    );
+  }
   const portalData = await loadPortalData({
     cookieHeader,
-    netbirdClient,
     logger,
   });
 
@@ -68,6 +75,7 @@ export default async function HomePage() {
         portalData.minClientVersion || DEFAULT_MIN_WINDOWS_CLIENT_VERSION
       }
       netbirdDegraded={portalData.netbirdDegraded}
+      netbirdErrorReason={portalData.netbirdErrorReason}
       authProviderLabel={authProviderLabel}
       windowsDownloadUrl={windowsDownloadUrl}
       adminDashboardUrl={adminDashboardUrl}
