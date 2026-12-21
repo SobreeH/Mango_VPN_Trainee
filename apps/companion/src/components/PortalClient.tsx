@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AuthenticatedUser } from "@/lib/auth/request-user";
 import { deriveSha256SumsUrl } from "@/lib/download-url";
 import { getMessages, type Locale } from "@/lib/i18n";
+import type { NetBirdErrorReason } from "@/lib/netbird/client";
 import type {
   NetBirdApiMode,
   NetBirdAuditEvent,
@@ -69,6 +70,7 @@ export interface PortalClientProps {
   initialTab?: ActiveTab;
   minClientVersion?: string;
   netbirdDegraded?: boolean;
+  netbirdErrorReason?: NetBirdErrorReason | null;
   authProviderLabel?: string;
   windowsDownloadUrl: string;
   adminDashboardUrl: string;
@@ -165,6 +167,7 @@ export function PortalClient({
   initialTab = "overview",
   minClientVersion = DEFAULT_MIN_WINDOWS_CLIENT_VERSION,
   netbirdDegraded = false,
+  netbirdErrorReason = null,
   authProviderLabel = "",
   windowsDownloadUrl,
   adminDashboardUrl,
@@ -1262,6 +1265,15 @@ export function PortalClient({
                   </span>
                 </div>
                 <p className="posture-banner-body">{t.degraded.bannerBody}</p>
+                <p className="posture-banner-meta">
+                  {netbirdErrorReason === "auth"
+                    ? t.degraded.adminHintAuth
+                    : netbirdErrorReason === "not_found"
+                      ? t.degraded.adminHintNotFound
+                      : netbirdErrorReason === "config"
+                        ? t.degraded.adminHintConfig
+                        : t.degraded.adminHintUnavailable}
+                </p>
               </div>
               <button
                 type="button"

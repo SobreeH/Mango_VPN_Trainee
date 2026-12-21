@@ -22,6 +22,46 @@ const logger = createLogger("netbird-client");
 
 export const DEFAULT_NETBIRD_TIMEOUT_MS = 10_000;
 
+export type NetBirdErrorReason = "auth" | "not_found" | "config" | "unavailable";
+
+export class NetBirdApiError extends Error {
+  readonly status?: number;
+  readonly path?: string;
+
+  constructor(status: number, path: string) {
+    super(`NetBird API request failed for ${path} with HTTP ${status}.`);
+    this.name = "NetBirdApiError";
+    this.status = status;
+    this.path = path;
+  }
+}
+
+export function classifyNetBirdError(error: unknown): NetBirdErrorReason {
+  if (error instanceof NetBirdApiError) {
+    if (error.status === 401 || error.status === 403) {
+      return "auth";
+    }
+    if (error.status === 404) {
+      return "not_found";
+    }
+    return "unavailable";
+  }
+
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  if (
+    /NETBIRD_API_TOKEN|NETBIRD_API_BASE_URL|NETBIRD_API_MODE/i.test(message)
+  ) {
+    return "config";
+  }
+  if (/\bHTTP\s+(401|403)\b/i.test(message)) {
+    return "auth";
+  }
+  if (/\bHTTP\s+404\b/i.test(message)) {
+    return "not_found";
+  }
+  return "unavailable";
+}
+
 export interface NetBirdClientOptions {
   mode?: NetBirdApiMode;
   baseUrl?: string;
@@ -128,9 +168,7 @@ class LiveNetBirdClient implements NetBirdClient {
     }
 
     if (!response.ok) {
-      throw new Error(
-        `NetBird API request failed for ${path} with HTTP ${response.status}.`
-      );
+      throw new NetBirdApiError(response.status, path);
     }
 
     return response.json();

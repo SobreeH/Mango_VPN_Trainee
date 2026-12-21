@@ -10,7 +10,11 @@ import {
   type AuthenticatedUser,
 } from "@/lib/auth/request-user";
 import { createLogger, type Logger } from "@/lib/logger";
-import { createNetBirdClient } from "@/lib/netbird/client";
+import {
+  classifyNetBirdError,
+  createNetBirdClient,
+  type NetBirdErrorReason,
+} from "@/lib/netbird/client";
 import { filterUserDevicePeers } from "@/lib/netbird/peer-filter";
 import type {
   NetBirdAuditEvent,
@@ -48,20 +52,71 @@ export interface PortalDataResult {
     totalPages: number;
   };
   netbirdDegraded: boolean;
+  netbirdErrorReason: NetBirdErrorReason | null;
+}
+
+const ERROR_REASON_PRIORITY: Record<NetBirdErrorReason, number> = {
+  unavailable: 1,
+  not_found: 2,
+  auth: 3,
+  config: 4,
+};
+
+function mergeErrorReason(
+  current: NetBirdErrorReason | null,
+  next: NetBirdErrorReason
+): NetBirdErrorReason {
+  if (!current) {
+    return next;
+  }
+  return ERROR_REASON_PRIORITY[next] > ERROR_REASON_PRIORITY[current]
+    ? next
+    : current;
 }
 
 export async function loadPortalData(
   deps: LoadPortalDataDeps
 ): Promise<PortalDataResult> {
   const logger = deps.logger ?? defaultLogger;
-  const netbirdClient = deps.netbirdClient ?? createNetBirdClient();
 
   let netbirdDegraded = false;
-  const user = await resolveUserFromCookieHeader(
-    deps.cookieHeader,
-    deps.mockHeader ?? null,
-    netbirdClient
-  );
+  let netbirdErrorReason: NetBirdErrorReason | null = null;
+  let netbirdClient: NetBirdClient | undefined = deps.netbirdClient;
+
+  if (!netbirdClient) {
+    try {
+      netbirdClient = createNetBirdClient();
+    } catch (error: unknown) {
+      netbirdDegraded = true;
+      netbirdErrorReason = mergeErrorReason(
+        netbirdErrorReason,
+        classifyNetBirdError(error)
+      );
+      logger.warn(
+        "Failed to initialize NetBird API client; serving degraded Companion Portal view.",
+        { error }
+      );
+    }
+  }
+
+  let user: AuthenticatedUser | null = null;
+  try {
+    user = await resolveUserFromCookieHeader(
+      deps.cookieHeader,
+      deps.mockHeader ?? null,
+      netbirdClient
+    );
+  } catch (error: unknown) {
+    netbirdDegraded = true;
+    netbirdErrorReason = mergeErrorReason(
+      netbirdErrorReason,
+      classifyNetBirdError(error)
+    );
+    logger.warn(
+      "Failed to resolve authenticated user; serving degraded Companion Portal view.",
+      { error }
+    );
+  }
 
   if (user?.degraded) {
     netbirdDegraded = true;
@@ -75,59 +130,78 @@ export async function loadPortalData(
   let initialPagination = { page: 1, pageSize: 10, total: 0, totalPages: 1 };
 
   if (user && user.provisioned !== false) {
-    const [allPeers, allUsers, postureChecks, auditEvents] = await Promise.all([
-      netbirdClient.listPeers().catch((error: unknown) => {
-        netbirdDegraded = true;
-        logger.warn(
-          "Failed to load NetBird peers; serving degraded Companion Portal view.",
-          { error }
-        );
-        return [] as NetBirdPeer[];
-      }),
-      netbirdClient.listUsers().catch((error: unknown) => {
-        netbirdDegraded = true;
-        logger.warn(
-          "Failed to load NetBird users; serving degraded Companion Portal view.",
-          { error }
-        );
-        return [] as NetBirdUser[];
-      }),
-      netbirdClient.listPostureChecks().catch((error: unknown) => {
-        netbirdDegraded = true;
-        logger.warn(
-          "Failed to load NetBird posture checks; falling back to MIN_WINDOWS_CLIENT_VERSION.",
-          { error }
-        );
-        return [] as NetBirdPostureCheck[];
-      }),
-      user.role === "admin"
-        ? netbirdClient.listAuditEvents().catch((error: unknown) => {
+    if (netbirdClient) {
+      const [allPeers, allUsers, postureChecks, auditEvents] =
+        await Promise.all([
+          netbirdClient.listPeers().catch((error: unknown) => {
             netbirdDegraded = true;
+            netbirdErrorReason = mergeErrorReason(
+              netbirdErrorReason,
+              classifyNetBirdError(error)
+            );
             logger.warn(
-              "Failed to preload NetBird Audit Events; serving degraded view.",
+              "Failed to load NetBird peers; serving degraded Companion Portal view.",
               { error }
             );
-            return [] as NetBirdAuditEvent[];
-          })
-        : Promise.resolve<NetBirdAuditEvent[]>([]),
-    ]);
+            return [] as NetBirdPeer[];
+          }),
+          netbirdClient.listUsers().catch((error: unknown) => {
+            netbirdDegraded = true;
+            netbirdErrorReason = mergeErrorReason(
+              netbirdErrorReason,
+              classifyNetBirdError(error)
+            );
+            logger.warn(
+              "Failed to load NetBird users; serving degraded Companion Portal view.",
+              { error }
+            );
+            return [] as NetBirdUser[];
+          }),
+          netbirdClient.listPostureChecks().catch((error: unknown) => {
+            netbirdDegraded = true;
+            netbirdErrorReason = mergeErrorReason(
+              netbirdErrorReason,
+              classifyNetBirdError(error)
+            );
+            logger.warn(
+              "Failed to load NetBird posture checks; falling back to MIN_WINDOWS_CLIENT_VERSION.",
+              { error }
+            );
+            return [] as NetBirdPostureCheck[];
+          }),
+          user.role === "admin"
+            ? netbirdClient.listAuditEvents().catch((error: unknown) => {
+                netbirdDegraded = true;
+                netbirdErrorReason = mergeErrorReason(
+                  netbirdErrorReason,
+                  classifyNetBirdError(error)
+                );
+                logger.warn(
+                  "Failed to preload NetBird Audit Events; serving degraded view.",
+                  { error }
+                );
+                return [] as NetBirdAuditEvent[];
+              })
+            : Promise.resolve<NetBirdAuditEvent[]>([]),
+        ]);
 
-    initialAuditEvents = auditEvents;
-    minClientVersion =
-      resolveMinWindowsClientVersion(postureChecks) ||
-      DEFAULT_MIN_WINDOWS_CLIENT_VERSION;
+      initialAuditEvents = auditEvents;
+      minClientVersion =
+        resolveMinWindowsClientVersion(postureChecks) ||
+        DEFAULT_MIN_WINDOWS_CLIENT_VERSION;
 
-    const userDevicePeers = filterUserDevicePeers(allPeers);
-    devices =
-      user.role === "admin"
-        ? userDevicePeers
-        : userDevicePeers.filter((peer) => peer.user_id === user.id);
+      const userDevicePeers = filterUserDevicePeers(allPeers);
+      devices =
+        user.role === "admin"
+          ? userDevicePeers
+          : userDevicePeers.filter((peer) => peer.user_id === user.id);
 
-    // Filter out NetBird service accounts with empty emails for directory views
-    users =
-      user.role === "admin"
-        ? allUsers.filter((u) => u.email.trim().length > 0)
-        : allUsers.filter((u) => u.id === user.id);
+      // Filter out NetBird service accounts with empty emails for directory views
+      users =
+        user.role === "admin"
+          ? allUsers.filter((u) => u.email.trim().length > 0)
+          : allUsers.filter((u) => u.id === user.id);
+    }
 
     const repo =
       deps.repository ??
@@ -188,5 +262,8 @@ export async function loadPortalData(
     initialSessions,
     initialPagination,
     netbirdDegraded,
+    netbirdErrorReason: netbirdDegraded
+      ? (netbirdErrorReason ?? "unavailable")
+      : null,
   };
 }

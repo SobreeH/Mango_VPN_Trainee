@@ -151,6 +151,10 @@
     "badge": "Degraded Connectivity",
     "bannerTitle": "NetBird API Temporarily Unavailable",
     "bannerBody": "Live Device status and directory data could not be refreshed from NetBird right now. Cached PostgreSQL VPN Session history remains available below.",
+    "adminHintAuth": "NetBird API rejected the Companion Portal credentials (HTTP 401/403). Please ask your administrator to verify NETBIRD_API_TOKEN and NetBird API access.",
+    "adminHintNotFound": "NetBird API returned HTTP 404 for the configured endpoint or token. Please ask your administrator to verify NETBIRD_API_TOKEN, NETBIRD_API_BASE_URL, and NetBird API status.",
+    "adminHintConfig": "NetBird API credentials are not configured on the server. Please ask your administrator to set NETBIRD_API_TOKEN and NETBIRD_API_BASE_URL.",
+    "adminHintUnavailable": "Please try again shortly or ask your administrator to check the NetBird API connection status.",
     "retryCta": "Retry connection"
   },
   "onboarding": {

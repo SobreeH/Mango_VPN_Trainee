@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  classifyNetBirdError,
   createNetBirdClient,
   getNetBirdApiMode,
+  NetBirdApiError,
 } from "@/lib/netbird/client";
 
 describe("NetBird API adapter", () => {
@@ -160,5 +162,46 @@ describe("NetBird API adapter", () => {
     await expect(client.listPeers()).rejects.toThrow(
       /NetBird API request for \/peers timed out after 25ms/
     );
+  });
+
+  it("throws typed NetBirdApiError on HTTP 401 and 404 without leaking token", async () => {
+    for (const [status, expectedReason] of [
+      [401, "auth"],
+      [403, "auth"],
+      [404, "not_found"],
+      [502, "unavailable"],
+    ] as const) {
+      const mockFetch = vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(JSON.stringify({ message: "error" }), {
+          status,
+          headers: { "Content-Type": "application/json" },
+        })
+      );
+
+      const client = createNetBirdClient({
+        mode: "live",
+        baseUrl: "http://netbird-server:80/api",
+        token: "nbp_super_secret_token_9999",
+        fetchImpl: mockFetch,
+      });
+
+      let caught: unknown;
+      try {
+        await client.listUsers();
+      } catch (err: unknown) {
+        caught = err;
+      }
+
+      expect(caught).toBeInstanceOf(NetBirdApiError);
+      expect((caught as NetBirdApiError).status).toBe(status);
+      expect((caught as NetBirdApiError).path).toBe("/users");
+      expect((caught as Error).message).toBe(
+        `NetBird API request failed for /users with HTTP ${status}.`
+      );
+      expect((caught as Error).message).not.toContain(
+        "nbp_super_secret_token_9999"
+      );
+      expect(classifyNetBirdError(caught)).toBe(expectedReason);
+    }
   });
 });

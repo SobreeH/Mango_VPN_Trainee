@@ -169,7 +169,7 @@ export function verifySignedSessionCookie(
 export async function resolveUserFromCookieHeader(
   cookieHeader: string | null,
   mockHeader: string | null = null,
-  client: NetBirdClient = createNetBirdClient()
+  client?: NetBirdClient
 ): Promise<AuthenticatedUser | null> {
   const mode = getNetBirdApiMode();
   const cookies = parseCookies(cookieHeader);
@@ -181,7 +181,8 @@ export async function resolveUserFromCookieHeader(
     const verified = verifySignedSessionCookie(rawSession, sessionSecret);
     if (verified) {
       try {
-        const users = await listUsersCached(client);
+        const effectiveClient = client ?? createNetBirdClient();
+        const users = await listUsersCached(effectiveClient);
         const matched = users.find(
           (u) =>
             !u.is_service_user &&
@@ -199,7 +200,7 @@ export async function resolveUserFromCookieHeader(
           "Failed to resolve user via NetBird /api/users; falling back to degraded session.",
           { error }
         );
-        if (cachedUsers && cachedUsers.mode === client.mode) {
+        if (cachedUsers && cachedUsers.mode === (client?.mode ?? mode)) {
           const staleMatched = cachedUsers.users.find(
             (u) =>
               !u.is_service_user &&
@@ -229,7 +230,8 @@ export async function resolveUserFromCookieHeader(
     }
 
     try {
-      const users = await listUsersCached(client);
+      const effectiveClient = client ?? createNetBirdClient();
+      const users = await listUsersCached(effectiveClient);
       const matched = users.find(
         (u) =>
           u.email.toLowerCase() === mockSelector.toLowerCase() ||
@@ -251,7 +253,7 @@ export async function resolveUserFromCookieHeader(
 
 export async function resolveRequestUser(
   request: Request,
-  client: NetBirdClient = createNetBirdClient()
+  client?: NetBirdClient
 ): Promise<AuthenticatedUser | null> {
   return resolveUserFromCookieHeader(
     request.headers.get("cookie"),
