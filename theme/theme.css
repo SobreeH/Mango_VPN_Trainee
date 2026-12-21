@@ -145,13 +145,12 @@ span.relative > img[alt="MANGO VPN Admin"] {
 
 /* ---------------------------------------------------------------------------
  * 8. Profile Dropdown & Theme Switcher Usability Polish
- *    Removes the blue upstream "New: Light Mode" promo pill and enlarges
- *    dropdown menu rows & Light/Dark/System theme buttons for easier clicking.
+ *    Enlarges dropdown menu rows & Light/Dark/System theme buttons for easier
+ *    clicking. (Note: the upstream "New: Light Mode" promo pill is removed at
+ *    build time by infra/dashboard/apply-mango-skin.mjs in PR #176, so we must
+ *    NOT hide :first-child of [data-testid="user-dropdown"], which is now the
+ *    user avatar / logout trigger.)
  * --------------------------------------------------------------------------- */
-[data-testid="user-dropdown"] > :first-child {
-  display: none !important;
-}
-
 [data-testid="user-dropdown"] {
   border-radius: var(--mango-radius-full);
   padding: 2px;
