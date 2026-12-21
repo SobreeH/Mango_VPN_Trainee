@@ -195,6 +195,11 @@ export function PortalClient({
   const [auditError, setAuditError] = useState<string | null>(null);
   const [theme, setTheme] = useState<"dark" | "light">(initialTheme);
   const [copiedIp, setCopiedIp] = useState<string | null>(null);
+  const [copiedHashCmd, setCopiedHashCmd] = useState(false);
+  const [deviceSearch, setDeviceSearch] = useState<string>("");
+  const [deviceStatusFilter, setDeviceStatusFilter] = useState<
+    "" | "connected" | "offline" | "outdated"
+  >("");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
 
@@ -707,9 +712,80 @@ export function PortalClient({
               ? t.audit.title
               : t.onboarding.title;
 
-  function renderDevicesTable(rows: NetBirdPeer[]) {
+  const hashCheckCommand =
+    "Get-FileHash .\\mango-vpn-setup.exe -Algorithm SHA256";
+
+  async function handleCopyHashCommand() {
+    try {
+      await navigator.clipboard.writeText(hashCheckCommand);
+      setCopiedHashCmd(true);
+      showToast(t.onboarding.hashCommandCopied);
+      setTimeout(() => {
+        setCopiedHashCmd(false);
+      }, 1500);
+    } catch {
+      // clipboard unavailable
+    }
+  }
+
+  const normalizedDeviceQuery = deviceSearch.trim().toLowerCase();
+  const hasDeviceFilters = Boolean(normalizedDeviceQuery || deviceStatusFilter);
+  const filteredDevices = devices.filter((device) => {
+    if (deviceStatusFilter === "connected") {
+      if (!device.connected || device.login_expired) return false;
+    } else if (deviceStatusFilter === "offline") {
+      if (device.connected && !device.login_expired) return false;
+    } else if (deviceStatusFilter === "outdated") {
+      const outdated =
+        isWindowsDevice(device.os) &&
+        isDeviceVersionOutdated(device.version, minClientVersion);
+      if (!outdated) return false;
+    }
+
+    if (!normalizedDeviceQuery) return true;
+    const ownerEmail = userEmailById.get(device.user_id) ?? "";
+    return (
+      device.name.toLowerCase().includes(normalizedDeviceQuery) ||
+      device.ip.toLowerCase().includes(normalizedDeviceQuery) ||
+      device.os.toLowerCase().includes(normalizedDeviceQuery) ||
+      device.version.toLowerCase().includes(normalizedDeviceQuery) ||
+      ownerEmail.toLowerCase().includes(normalizedDeviceQuery)
+    );
+  });
+
+  function renderDevicesTable(
+    rows: NetBirdPeer[],
+    options?: { isFiltered?: boolean }
+  ) {
     if (rows.length === 0) {
-      return <div className="empty-state">{t.devices.empty}</div>;
+      return (
+        <div className="empty-state">
+          <span>
+            {options?.isFiltered ? t.devices.emptyFiltered : t.devices.empty}
+          </span>
+          {options?.isFiltered ? (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => {
+                setDeviceSearch("");
+                setDeviceStatusFilter("");
+              }}
+            >
+              {t.devices.clearFilters}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-teal btn-sm"
+              onClick={() => selectTab("setup")}
+            >
+              <span>{t.devices.setupCta}</span>
+              <ArrowRightIcon size={14} />
+            </button>
+          )}
+        </div>
+      );
     }
     return (
       <div className="table-wrap">
@@ -870,7 +946,28 @@ export function PortalClient({
                       <strong>{session.deviceName}</strong>
                     </td>
                     <td>
-                      <code className="mono-code tabular">{session.vpnIp}</code>
+                      <span className="ip-copy-wrap">
+                        <code className="mono-code tabular">
+                          {session.vpnIp}
+                        </code>
+                        <button
+                          type="button"
+                          className={`copy-btn ${copiedIp === session.vpnIp ? "copied" : ""}`}
+                          onClick={() => void handleCopyIp(session.vpnIp)}
+                          aria-label={`${t.summary.copyIp} ${session.vpnIp}`}
+                          title={
+                            copiedIp === session.vpnIp
+                              ? t.summary.copied
+                              : t.summary.copyIp
+                          }
+                        >
+                          {copiedIp === session.vpnIp ? (
+                            <CheckIcon />
+                          ) : (
+                            <CopyIcon />
+                          )}
+                        </button>
+                      </span>
                     </td>
                     <td className="tabular">
                       {formatTimestamp(session.connectedAt, locale)}
@@ -1660,8 +1757,60 @@ export function PortalClient({
                   <h2 className="panel-title">{t.devices.title}</h2>
                   <p className="panel-sub">{t.devices.subtitle}</p>
                 </div>
+
+                <div className="sessions-toolbar">
+                  <input
+                    type="search"
+                    aria-label={t.devices.searchPlaceholder}
+                    className="search-input"
+                    placeholder={t.devices.searchPlaceholder}
+                    maxLength={100}
+                    value={deviceSearch}
+                    onChange={(e) =>
+                      setDeviceSearch(e.target.value.slice(0, 100))
+                    }
+                  />
+                  <div
+                    className="segmented-filter"
+                    role="group"
+                    aria-label={t.devices.filterStatusLabel}
+                  >
+                    {(
+                      [
+                        ["", t.devices.filterAll],
+                        ["connected", t.devices.filterConnected],
+                        ["offline", t.devices.filterOffline],
+                        ["outdated", t.devices.filterOutdated],
+                      ] as const
+                    ).map(([val, label]) => (
+                      <button
+                        key={val || "all"}
+                        type="button"
+                        className={`seg-btn ${deviceStatusFilter === val ? "active" : ""}`}
+                        aria-pressed={deviceStatusFilter === val}
+                        onClick={() => setDeviceStatusFilter(val)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  {hasDeviceFilters && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => {
+                        setDeviceSearch("");
+                        setDeviceStatusFilter("");
+                      }}
+                    >
+                      {t.devices.clearFilters}
+                    </button>
+                  )}
+                </div>
               </div>
-              {renderDevicesTable(devices)}
+              {renderDevicesTable(filteredDevices, {
+                isFiltered: hasDeviceFilters,
+              })}
             </section>
           )}
 
@@ -1921,17 +2070,12 @@ export function PortalClient({
                     </div>
                   </li>
                 </ol>
-                <div
-                  style={{
-                    margin: "0 1.25rem 0.85rem",
-                    padding: "0.85rem 1rem",
-                    borderRadius: "10px",
-                    background: "var(--surface-panel-inner)",
-                    border: "1px solid var(--surface-border)",
-                  }}
-                >
-                  <div className="step-title">
-                    {t.onboarding.connectHintTitle}
+                <div className="setup-callout">
+                  <div className="setup-callout-head">
+                    <ShieldCheckIcon size={16} />
+                    <div className="step-title">
+                      {t.onboarding.connectHintTitle}
+                    </div>
                   </div>
                   <div className="step-body">
                     {t.onboarding.connectHintBody}
@@ -1939,16 +2083,13 @@ export function PortalClient({
                 </div>
                 <div
                   data-testid="smartscreen-hint"
-                  style={{
-                    margin: "0 1.25rem 1.25rem",
-                    padding: "0.85rem 1rem",
-                    borderRadius: "10px",
-                    background: "var(--surface-panel-inner)",
-                    border: "1px solid var(--surface-border)",
-                  }}
+                  className="setup-callout setup-callout-warning"
                 >
-                  <div className="step-title">
-                    {t.onboarding.smartScreenTitle}
+                  <div className="setup-callout-head">
+                    <AlertTriangleIcon size={16} />
+                    <div className="step-title">
+                      {t.onboarding.smartScreenTitle}
+                    </div>
                   </div>
                   <div className="step-body">
                     {t.onboarding.smartScreenBody}
@@ -2010,6 +2151,28 @@ export function PortalClient({
                       </a>
                     );
                   })()}
+                  <div
+                    className="setup-hash-box"
+                    data-testid="powershell-hash-box"
+                  >
+                    <div className="setup-hash-header">
+                      <span>{t.onboarding.hashCommandTitle}</span>
+                      <button
+                        type="button"
+                        className={`copy-btn ${copiedHashCmd ? "copied" : ""}`}
+                        onClick={() => void handleCopyHashCommand()}
+                        aria-label={t.onboarding.copyHashCommand}
+                        title={
+                          copiedHashCmd
+                            ? t.onboarding.hashCommandCopied
+                            : t.onboarding.copyHashCommand
+                        }
+                      >
+                        {copiedHashCmd ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
+                      </button>
+                    </div>
+                    <code className="setup-hash-code">{hashCheckCommand}</code>
+                  </div>
                 </div>
               </aside>
             </section>

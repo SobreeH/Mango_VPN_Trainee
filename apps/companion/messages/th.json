@@ -106,6 +106,15 @@
     "title": "Windows Device และ VPN Peer",
     "subtitle": "เครื่อง Windows ที่ลงทะเบียนพร้อม Static VPN Peer IP",
     "empty": "ยังไม่มี Windows Device ที่ลงทะเบียนในบัญชีนี้",
+    "emptyFiltered": "ไม่พบ Device ที่ตรงกับเงื่อนไขการค้นหา",
+    "setupCta": "ไปหน้าติดตั้งโปรแกรม",
+    "searchPlaceholder": "ค้นหาชื่อเครื่อง, VPN IP, OS...",
+    "filterStatusLabel": "กรองสถานะ Device",
+    "filterAll": "ทั้งหมด",
+    "filterConnected": "เชื่อมต่ออยู่",
+    "filterOffline": "ออฟไลน์",
+    "filterOutdated": "เวอร์ชันเก่า",
+    "clearFilters": "ล้างตัวกรอง",
     "columnDevice": "Device",
     "columnVpnIp": "VPN Peer IP",
     "columnStatus": "สถานะ",
@@ -162,7 +171,10 @@
     "requirementsTitle": "ข้อกำหนดระบบ",
     "reqOs": "ระบบปฏิบัติการ: Windows 10 / 11 (64-bit)",
     "reqVersion": "เวอร์ชันขั้นต่ำ: v0.35.0 ขึ้นไป",
-    "reqTtl": "อายุ Session: 8 ชั่วโมงต่อการยืนยัน MFA"
+    "reqTtl": "อายุ Session: 8 ชั่วโมงต่อการยืนยัน MFA",
+    "hashCommandTitle": "ตรวจสอบไฟล์ติดตั้งด้วย PowerShell",
+    "copyHashCommand": "คัดลอกคำสั่ง",
+    "hashCommandCopied": "คัดลอกคำสั่งตรวจสอบ SHA-256 แล้ว"
   },
   "sessions": {
     "title": "ประวัติ VPN Session",

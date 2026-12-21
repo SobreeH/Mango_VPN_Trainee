@@ -106,6 +106,15 @@
     "title": "Windows Devices & VPN Peers",
     "subtitle": "Registered Windows workstations with static overlay VPN Peer IPs",
     "empty": "No Windows Devices are registered to this account yet.",
+    "emptyFiltered": "No Devices match the current filter.",
+    "setupCta": "Open Setup Guide",
+    "searchPlaceholder": "Search Device, VPN IP, OS...",
+    "filterStatusLabel": "Filter Device status",
+    "filterAll": "All",
+    "filterConnected": "Connected",
+    "filterOffline": "Offline",
+    "filterOutdated": "Outdated",
+    "clearFilters": "Clear filters",
     "columnDevice": "Device",
     "columnVpnIp": "VPN Peer IP",
     "columnStatus": "Status",
@@ -162,7 +171,10 @@
     "requirementsTitle": "System Requirements",
     "reqOs": "Operating System: Windows 10 / 11 (64-bit)",
     "reqVersion": "Minimum Client: v0.35.0 or newer",
-    "reqTtl": "Session TTL: 8 hours per MFA sign-in"
+    "reqTtl": "Session TTL: 8 hours per MFA sign-in",
+    "hashCommandTitle": "Verify Installer in PowerShell",
+    "copyHashCommand": "Copy command",
+    "hashCommandCopied": "SHA-256 command copied"
   },
   "sessions": {
     "title": "VPN Session History",
