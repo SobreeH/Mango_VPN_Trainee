@@ -59,15 +59,16 @@ server {
   # Same-origin static mount for MANGO theme overlay (CSP style-src 'self' compliant)
   location /mango-theme/ {
     alias /usr/share/nginx/html/mango-theme/;
-    add_header Cache-Control "no-cache";
+    add_header Cache-Control "public, max-age=300, must-revalidate";
     add_header X-Content-Type-Options "nosniff" always;
     try_files $uri =404;
   }
 
   # AGPLv3 Section 13 Corresponding Source offer (served directly from dashboard image)
   location = /downloads/mango-dashboard-source.tar.gz {
-    proxy_pass http://dashboard:80/mango-dashboard-source.tar.gz;
+    proxy_pass http://dashboard_backend/mango-dashboard-source.tar.gz;
     proxy_http_version 1.1;
+    proxy_set_header Connection "";
     proxy_set_header Host $http_host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -87,8 +88,9 @@ server {
 
   # Embedded Dex OIDC provider
   location /oauth2/ {
-    proxy_pass http://netbird-server:80;
+    proxy_pass http://netbird_backend;
     proxy_http_version 1.1;
+    proxy_set_header Connection "";
     proxy_set_header Host $http_host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -97,8 +99,9 @@ server {
 
   # NetBird Management REST API
   location /api/ {
-    proxy_pass http://netbird-server:80;
+    proxy_pass http://netbird_backend;
     proxy_http_version 1.1;
+    proxy_set_header Connection "";
     proxy_set_header Host $http_host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -117,16 +120,34 @@ server {
     proxy_set_header Connection $connection_upgrade;
   }
 
+  # Content-hashed Next.js static assets: preserve compression and cache immutably
+  location ^~ /_next/static/ {
+    proxy_pass http://dashboard_backend;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_hide_header Cache-Control;
+    proxy_hide_header Pragma;
+    proxy_hide_header Expires;
+    add_header Cache-Control "public, max-age=31536000, immutable" always;
+    add_header X-Content-Type-Options "nosniff" always;
+  }
+
   # Mango-Branded Admin Dashboard with /mango-theme/theme.css injection
   location / {
-    proxy_pass http://dashboard:80;
+    proxy_pass http://dashboard_backend;
     proxy_http_version 1.1;
+    proxy_set_header Connection "";
     proxy_set_header Host $http_host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
 
-    # Disable upstream compression so sub_filter can inject the stylesheet link into HTML
+    # Disable upstream compression so sub_filter can inject the stylesheet link into HTML;
+    # outer nginx gzip re-compresses the response on the way to the client.
     proxy_set_header Accept-Encoding "";
     sub_filter_once on;
     sub_filter '</head>' '<link rel="stylesheet" href="/mango-theme/theme.css"></head>';

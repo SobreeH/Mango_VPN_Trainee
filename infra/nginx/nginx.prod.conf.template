@@ -67,14 +67,15 @@ server {
 
   location /mango-theme/ {
     alias /usr/share/nginx/html/mango-theme/;
-    add_header Cache-Control "no-cache";
+    add_header Cache-Control "public, max-age=300, must-revalidate";
     add_header X-Content-Type-Options "nosniff" always;
     try_files $uri =404;
   }
 
   location = /downloads/mango-dashboard-source.tar.gz {
-    proxy_pass http://dashboard:80/mango-dashboard-source.tar.gz;
+    proxy_pass http://dashboard_backend/mango-dashboard-source.tar.gz;
     proxy_http_version 1.1;
+    proxy_set_header Connection "";
     proxy_set_header Host $http_host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -92,8 +93,9 @@ server {
   }
 
   location /oauth2/ {
-    proxy_pass http://netbird-server:80;
+    proxy_pass http://netbird_backend;
     proxy_http_version 1.1;
+    proxy_set_header Connection "";
     proxy_set_header Host $http_host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -101,8 +103,9 @@ server {
   }
 
   location /api/ {
-    proxy_pass http://netbird-server:80;
+    proxy_pass http://netbird_backend;
     proxy_http_version 1.1;
+    proxy_set_header Connection "";
     proxy_set_header Host $http_host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -120,9 +123,25 @@ server {
     proxy_set_header Connection $connection_upgrade;
   }
 
-  location / {
-    proxy_pass http://dashboard:80;
+  location ^~ /_next/static/ {
+    proxy_pass http://dashboard_backend;
     proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_hide_header Cache-Control;
+    proxy_hide_header Pragma;
+    proxy_hide_header Expires;
+    add_header Cache-Control "public, max-age=31536000, immutable" always;
+    add_header X-Content-Type-Options "nosniff" always;
+  }
+
+  location / {
+    proxy_pass http://dashboard_backend;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
     proxy_set_header Host $http_host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
