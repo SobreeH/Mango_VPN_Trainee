@@ -194,3 +194,154 @@ button[aria-label$=" theme"][aria-pressed="true"] {
   color: var(--mango-primary) !important;
   box-shadow: inset 0 0 0 1px var(--mango-primary);
 }
+
+/* ---------------------------------------------------------------------------
+ * 9. Embedded Dex OIDC Sign-in Branding (/oauth2/*)
+ *    Targets NetBird's unmodified embedded Dex HTML (.nb-*) via external CSS
+ *    overlay only (ADR-0006, AGPLv3-safe). Preserves form submission, TOTP
+ *    MFA, SSO connector icons, and accessible error states.
+ * --------------------------------------------------------------------------- */
+body:has(.nb-container) {
+  background-color: #0b1120;
+  background-image:
+    radial-gradient(
+      circle at 18% 12%,
+      rgba(104, 187, 69, 0.16),
+      transparent 42%
+    ),
+    radial-gradient(
+      circle at 84% 86%,
+      rgba(20, 184, 166, 0.12),
+      transparent 44%
+    );
+  color: #f8fafc;
+  font-family: var(--mango-font-sans);
+}
+
+.nb-container .nb-logo {
+  width: 224px;
+  height: 58px;
+  margin-bottom: 28px;
+  background: url("/mango-theme/dashboard/logo-full.svg") center / contain
+    no-repeat;
+}
+
+.nb-container .nb-logo svg {
+  display: none !important;
+}
+
+.nb-container .nb-card {
+  background-color: #111827;
+  border: 1px solid rgba(134, 195, 65, 0.24);
+  border-radius: var(--mango-radius-xl);
+  box-shadow:
+    0 20px 44px -10px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.nb-container .nb-heading {
+  color: #f8fafc;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.nb-container .nb-subheading {
+  color: #94a3b8;
+}
+
+.nb-container .nb-label {
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+.nb-container .nb-input {
+  background-color: #0f172a;
+  border: 1px solid #334155;
+  border-radius: var(--mango-radius-md);
+  color: #f8fafc;
+  transition:
+    border-color var(--mango-transition-fast),
+    box-shadow var(--mango-transition-fast);
+}
+
+.nb-container .nb-input::placeholder {
+  color: #64748b;
+}
+
+.nb-container .nb-input:focus {
+  border-color: var(--mango-brand-500);
+  box-shadow: var(--mango-focus-ring);
+  outline: none;
+}
+
+.nb-container .nb-btn {
+  background-color: var(--mango-brand-500);
+  color: #ffffff;
+  font-weight: 600;
+  border-radius: var(--mango-radius-md);
+  transition:
+    background-color var(--mango-transition-fast),
+    box-shadow var(--mango-transition-fast),
+    transform var(--mango-transition-fast);
+}
+
+.nb-container .nb-btn:hover:not(:disabled) {
+  background-color: var(--mango-brand-600);
+  box-shadow: 0 6px 18px -4px rgba(104, 187, 69, 0.45);
+}
+
+.nb-container .nb-btn:active:not(:disabled) {
+  background-color: var(--mango-brand-700);
+  transform: translateY(1px);
+}
+
+.nb-container .nb-btn:focus-visible {
+  box-shadow: var(--mango-focus-ring);
+  outline: none;
+}
+
+.nb-container .nb-btn-connector {
+  background-color: #1e293b;
+  border: 1px solid #334155;
+  border-radius: var(--mango-radius-md);
+  color: #f8fafc;
+}
+
+.nb-container .nb-btn-connector:hover {
+  background-color: #263347;
+  border-color: var(--mango-brand-500);
+}
+
+.nb-container .nb-link {
+  color: var(--mango-brand-400);
+}
+
+.nb-container .nb-link:hover {
+  color: var(--mango-brand-300);
+}
+
+.nb-container .nb-divider {
+  background-color: #1f2937;
+}
+
+.nb-container .nb-error {
+  background-color: var(--mango-status-disconnected-bg);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+}
+
+@media (max-width: 480px) {
+  .nb-container {
+    padding: 24px 16px;
+  }
+
+  .nb-container .nb-logo {
+    width: 196px;
+    height: 50px;
+    margin-bottom: 22px;
+  }
+
+  .nb-container .nb-card {
+    padding: 28px 20px;
+  }
+}
