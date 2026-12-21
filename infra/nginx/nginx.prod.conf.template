@@ -105,7 +105,9 @@ server {
     # Disable upstream compression so sub_filter can inject the stylesheet link into HTML;
     # sub_filter_types defaults to text/html, leaving OIDC JSON/JWKS endpoints untouched.
     proxy_set_header Accept-Encoding "";
-    sub_filter_once on;
+    sub_filter_once off;
+    sub_filter '<title>NetBird</title>' '<title>MANGO VPN — Sign in</title>';
+    sub_filter 'href="../../theme/favicon.ico"' 'href="/mango-theme/dashboard/favicon.ico"';
     sub_filter '</head>' '<link rel="stylesheet" href="/mango-theme/theme.css"></head>';
   }
 
