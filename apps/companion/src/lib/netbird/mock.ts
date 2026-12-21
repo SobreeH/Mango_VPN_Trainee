@@ -84,7 +84,7 @@ export const MOCK_NETBIRD_POSTURE_CHECKS: readonly NetBirdPostureCheck[] = [
     id: "pc-uuid-001",
     name: "MANGO Minimum Windows Client Version",
     description:
-      "Enforces minimum NetBird Windows VPN Client version (0.35.0)",
+      "Enforces minimum MANGO VPN Windows VPN Client version (0.35.0)",
     checks: {
       nb_version_check: {
         min_version: "0.35.0",
