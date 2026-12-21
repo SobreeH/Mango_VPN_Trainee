@@ -34,6 +34,14 @@ enable_ssm = true
 # NAT is required for private package installation and automatic NetBird
 # enrollment. Set false only when another private egress path is provided.
 # NAT Gateway incurs hourly and data-processing charges.
+#
+# For Control-Plane-only / Hybrid mode (when the Routing Peer and private
+# subnets run off-AWS, e.g., on-premises or local QEMU VMs), set all three
+# booleans below to false:
+#   enable_routing_peer    = false
+#   enable_nat_gateway     = false
+#   enable_private_targets = false
+enable_routing_peer    = true
 enable_nat_gateway     = true
 enable_private_targets = true
 

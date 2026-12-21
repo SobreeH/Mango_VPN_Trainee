@@ -18,7 +18,7 @@ data "aws_ami" "ubuntu_2404" {
 
 locals {
   ec2_base_profile     = var.enable_ssm ? aws_iam_instance_profile.ec2_base[0].name : null
-  routing_peer_profile = var.enable_ssm ? aws_iam_instance_profile.routing_peer[0].name : null
+  routing_peer_profile = var.enable_ssm && var.enable_routing_peer ? aws_iam_instance_profile.routing_peer[0].name : null
 }
 
 resource "aws_instance" "control_plane" {
@@ -71,12 +71,13 @@ resource "aws_volume_attachment" "control_plane_data" {
 }
 
 resource "aws_instance" "routing_peer" {
+  count                       = var.enable_routing_peer ? 1 : 0
   ami                         = data.aws_ami.ubuntu_2404.id
   instance_type               = var.routing_peer_instance_type
   subnet_id                   = aws_subnet.private_webapp.id
   associate_public_ip_address = false
   key_name                    = var.ssh_key_name
-  vpc_security_group_ids      = [aws_security_group.routing_peer.id]
+  vpc_security_group_ids      = [aws_security_group.routing_peer[0].id]
   iam_instance_profile        = local.routing_peer_profile
   source_dest_check           = false
   user_data = templatefile("${path.module}/templates/routing_peer_user_data.sh.tftpl", {
@@ -99,13 +100,13 @@ resource "aws_instance" "routing_peer" {
 }
 
 resource "aws_instance" "private_webapp_target" {
-  count                       = var.enable_private_targets ? 1 : 0
+  count                       = var.enable_private_targets && var.enable_routing_peer ? 1 : 0
   ami                         = data.aws_ami.ubuntu_2404.id
   instance_type               = var.target_instance_type
   subnet_id                   = aws_subnet.private_webapp.id
   associate_public_ip_address = false
   key_name                    = var.ssh_key_name
-  vpc_security_group_ids      = [aws_security_group.private_target.id]
+  vpc_security_group_ids      = [aws_security_group.private_target[0].id]
   iam_instance_profile        = local.ec2_base_profile
   user_data                   = file("${path.module}/templates/private_target_user_data.sh.tftpl")
   user_data_replace_on_change = true
@@ -122,13 +123,13 @@ resource "aws_instance" "private_webapp_target" {
 }
 
 resource "aws_instance" "private_corp_target" {
-  count                       = var.enable_private_targets ? 1 : 0
+  count                       = var.enable_private_targets && var.enable_routing_peer ? 1 : 0
   ami                         = data.aws_ami.ubuntu_2404.id
   instance_type               = var.target_instance_type
   subnet_id                   = aws_subnet.private_corp.id
   associate_public_ip_address = false
   key_name                    = var.ssh_key_name
-  vpc_security_group_ids      = [aws_security_group.private_target.id]
+  vpc_security_group_ids      = [aws_security_group.private_target[0].id]
   iam_instance_profile        = local.ec2_base_profile
   user_data                   = file("${path.module}/templates/private_target_user_data.sh.tftpl")
   user_data_replace_on_change = true

@@ -34,20 +34,21 @@ resource "aws_iam_instance_profile" "ec2_base" {
 # Routing-Peer role: Systems Manager plus a least-privilege read of the single
 # Setup Key SecureString parameter. Only the Routing Peer attaches this profile.
 resource "aws_iam_role" "routing_peer" {
+  count              = var.enable_routing_peer ? 1 : 0
   name               = "${var.project_name}-${var.environment}-routing-peer"
   assume_role_policy = local.ec2_assume_role_policy
 }
 
 resource "aws_iam_role_policy_attachment" "routing_peer_ssm" {
-  count      = var.enable_ssm ? 1 : 0
-  role       = aws_iam_role.routing_peer.name
+  count      = var.enable_ssm && var.enable_routing_peer ? 1 : 0
+  role       = aws_iam_role.routing_peer[0].name
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
 resource "aws_iam_role_policy" "routing_peer_setup_key" {
-  count = var.enable_ssm && var.routing_peer_setup_key_ssm_parameter_name != "" ? 1 : 0
+  count = var.enable_ssm && var.enable_routing_peer && var.routing_peer_setup_key_ssm_parameter_name != "" ? 1 : 0
   name  = "${var.project_name}-${var.environment}-routing-peer-setup-key"
-  role  = aws_iam_role.routing_peer.id
+  role  = aws_iam_role.routing_peer[0].id
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -59,7 +60,7 @@ resource "aws_iam_role_policy" "routing_peer_setup_key" {
 }
 
 resource "aws_iam_instance_profile" "routing_peer" {
-  count = var.enable_ssm ? 1 : 0
+  count = var.enable_ssm && var.enable_routing_peer ? 1 : 0
   name  = "${var.project_name}-${var.environment}-routing-peer"
-  role  = aws_iam_role.routing_peer.name
+  role  = aws_iam_role.routing_peer[0].name
 }

@@ -97,6 +97,12 @@ variable "enable_ssm" {
   default     = true
 }
 
+variable "enable_routing_peer" {
+  description = "Create the private headless Routing Peer EC2, its IAM role, and its security group. Set false for Control-Plane-only / Hybrid mode when the Routing Peer runs off-AWS."
+  type        = bool
+  default     = true
+}
+
 variable "enable_nat_gateway" {
   description = "Create a NAT Gateway for private outbound package and NetBird enrollment traffic. It costs money while running."
   type        = bool

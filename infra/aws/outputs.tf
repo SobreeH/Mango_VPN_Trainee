@@ -49,13 +49,13 @@ output "control_plane_data_volume_id" {
 }
 
 output "routing_peer_instance_id" {
-  description = "Private Routing Peer EC2 instance ID."
-  value       = aws_instance.routing_peer.id
+  description = "Private Routing Peer EC2 instance ID (null when enable_routing_peer = false)."
+  value       = try(aws_instance.routing_peer[0].id, null)
 }
 
 output "routing_peer_private_ip" {
-  description = "Private IP used by the Routing Peer."
-  value       = aws_instance.routing_peer.private_ip
+  description = "Private IP used by the Routing Peer (null when enable_routing_peer = false)."
+  value       = try(aws_instance.routing_peer[0].private_ip, null)
 }
 
 output "webapp_target_private_ip" {

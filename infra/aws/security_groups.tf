@@ -46,26 +46,29 @@ resource "aws_security_group" "control_plane" {
 # Cross-security-group ingress is modeled as standalone rules so the
 # Control-Plane and Routing-Peer security groups do not form a reference cycle.
 resource "aws_security_group_rule" "control_plane_routing_peer_https" {
+  count                    = var.enable_routing_peer ? 1 : 0
   type                     = "ingress"
   description              = "Private Routing Peer control-plane access"
   from_port                = 443
   to_port                  = 443
   protocol                 = "tcp"
   security_group_id        = aws_security_group.control_plane.id
-  source_security_group_id = aws_security_group.routing_peer.id
+  source_security_group_id = aws_security_group.routing_peer[0].id
 }
 
 resource "aws_security_group_rule" "control_plane_routing_peer_stun" {
+  count                    = var.enable_routing_peer ? 1 : 0
   type                     = "ingress"
   description              = "Private Routing Peer STUN access"
   from_port                = 3478
   to_port                  = 3478
   protocol                 = "udp"
   security_group_id        = aws_security_group.control_plane.id
-  source_security_group_id = aws_security_group.routing_peer.id
+  source_security_group_id = aws_security_group.routing_peer[0].id
 }
 
 resource "aws_security_group" "routing_peer" {
+  count       = var.enable_routing_peer ? 1 : 0
   name        = "${var.project_name}-${var.environment}-routing-peer"
   description = "Private Routing Peer with no public ingress"
   vpc_id      = aws_vpc.main.id
@@ -101,6 +104,7 @@ resource "aws_security_group" "routing_peer" {
 }
 
 resource "aws_security_group" "private_target" {
+  count       = var.enable_private_targets && var.enable_routing_peer ? 1 : 0
   name        = "${var.project_name}-${var.environment}-private-target"
   description = "Private verification targets reachable only through the Routing Peer"
   vpc_id      = aws_vpc.main.id
@@ -110,28 +114,28 @@ resource "aws_security_group" "private_target" {
     from_port       = 80
     to_port         = 80
     protocol        = "tcp"
-    security_groups = [aws_security_group.routing_peer.id]
+    security_groups = [aws_security_group.routing_peer[0].id]
   }
   ingress {
     description     = "HTTPS from the private Routing Peer"
     from_port       = 443
     to_port         = 443
     protocol        = "tcp"
-    security_groups = [aws_security_group.routing_peer.id]
+    security_groups = [aws_security_group.routing_peer[0].id]
   }
   ingress {
     description     = "SSH from the private Routing Peer"
     from_port       = 22
     to_port         = 22
     protocol        = "tcp"
-    security_groups = [aws_security_group.routing_peer.id]
+    security_groups = [aws_security_group.routing_peer[0].id]
   }
   ingress {
     description     = "ICMP from the private Routing Peer"
     from_port       = -1
     to_port         = -1
     protocol        = "icmp"
-    security_groups = [aws_security_group.routing_peer.id]
+    security_groups = [aws_security_group.routing_peer[0].id]
   }
   egress {
     description = "Private target outbound traffic"

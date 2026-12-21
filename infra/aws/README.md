@@ -91,6 +91,59 @@ instance. Public IPv4 addresses, including allocated Elastic IPs, bill an hourly
 charge whether or not they are attached to a running instance, so destroy the
 stack (`teardown-aws.sh`) when the demo ends to return to a $0 footprint.
 
+## Control-Plane-Only / Hybrid Mode (Off-AWS Routing Peer)
+
+When running a cost-minimized PoC or hybrid lab where the `Routing Peer` and
+private subnets (`10.10.20.0/24` Web/App and `10.10.10.0/24` Corporate) run
+off-AWS (for example, on local QEMU VMs or an on-premises Linux host), set the
+following flags in `infra/aws/terraform.tfvars`:
+
+```hcl
+enable_routing_peer    = false
+enable_nat_gateway     = false
+enable_private_targets = false
+```
+
+Terraform then provisions **only** the `NetBird-Server` Control-Plane EC2, its
+Elastic IP, encrypted EBS data volume, and optional DLM snapshot policy—avoiding
+NAT Gateway hourly/data-processing charges and extra EC2 instances while keeping
+all `seed-policies.sh` subnet CIDRs and `#124` `VPN Policy` checks compatible
+once your off-AWS `Routing Peer` enrolls with the `MANGO-Routers` Setup Key.
+
+## Updating an Existing Control-Plane EC2 Deployment
+
+When new `Admin Dashboard`, `Companion Portal`, Nginx, or `theme/` commits merge
+to `main`, update the running Control-Plane EC2 without restarting
+`netbird-server` or `postgres` (preserving active WireGuard tunnels and
+`vpn_sessions` data):
+
+```bash
+cd /home/ubuntu/Mango_VPN_Trainee
+
+# 1. Take a pre-update backup of netbird_data and postgres_data
+BACKUP_DIR=/home/ubuntu/backups ./infra/scripts/backup-data.sh --no-quiesce
+
+# 2. Pull the latest release from main
+git fetch origin main && git pull --ff-only origin main
+
+# 3. Rebuild and recreate only the web/companion/proxy containers
+docker compose -f infra/docker-compose.yml -f infra/docker-compose.prod.yml \
+  --profile companion up -d --build --no-deps dashboard companion companion-poller nginx
+
+# 4. Export the AGPLv3 Corresponding Source archive to infra/downloads/
+mkdir -p infra/downloads
+docker cp mango-vpn-local-dashboard-1:/usr/share/nginx/html/mango-dashboard-source.tar.gz \
+  infra/downloads/mango-dashboard-source.tar.gz
+```
+
+To serve the Mango-branded Windows `VPN Client` installer (`mango-vpn-setup.exe`)
+from the Control-Plane EC2's `/downloads/` endpoint, cross-compile it on a
+developer workstation with your live AWS `ADMIN_PUBLIC_URL` baked in, copy the
+generated `mango-vpn-setup.exe`, `netbird-installer.exe`, `SHA256SUMS.txt`, and
+`version.json` into `infra/downloads/` on the EC2, and set
+`WINDOWS_CLIENT_DOWNLOAD_URL=https://admin.<domain>/downloads/mango-vpn-setup.exe`
+in `infra/.env`.
+
 ## Teardown and verification
 
 ```bash
