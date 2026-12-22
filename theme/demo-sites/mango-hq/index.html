@@ -326,19 +326,46 @@
     }
 
     .t-row {
-      padding: 13px 16px;
+      padding: 13px 16px 13px 13px;
       border-bottom: 1px solid var(--border);
+      border-left: 4px solid var(--border-strong);
       cursor: pointer;
       display: grid;
       gap: 5px;
-      transition: background 140ms ease;
+      transition: background 140ms ease, border-left-width 120ms ease;
     }
 
-    .t-row:hover { background: #f8fbf8; }
+    .t-row.row-open {
+      border-left-color: #d97706;
+      background: #fffdf5;
+    }
+    .t-row.row-open:hover { background: #fef9e7; }
+    .t-row.row-open.selected { background: #fef3c7; border-left-width: 5px; }
+
+    .t-row.row-progress {
+      border-left-color: #0284c7;
+      background: #f5faff;
+    }
+    .t-row.row-progress:hover { background: #eaf5ff; }
+    .t-row.row-progress.selected { background: #e0f2fe; border-left-width: 5px; }
+
+    .t-row.row-done {
+      border-left-color: var(--mango);
+      background: #f6fbf4;
+    }
+    .t-row.row-done:hover { background: #edf8ea; }
+    .t-row.row-done.selected { background: #e2f4dc; border-left-width: 5px; }
+
+    /* Urgent P1 stands out in bold red */
+    .t-row.row-urgent {
+      border-left-color: #dc2626;
+      background: #fef2f2;
+    }
+    .t-row.row-urgent:hover { background: #fee2e2; }
+    .t-row.row-urgent.selected { background: #fecaca; border-left-width: 5px; }
+
     .t-row.selected {
-      background: var(--mango-soft);
-      border-left: 3px solid var(--mango);
-      padding-left: 13px;
+      box-shadow: inset 0 0 0 1px rgba(23, 33, 25, 0.08);
     }
 
     .t-row.flash {
@@ -827,8 +854,17 @@
       });
 
       const box = document.getElementById("t-list");
-      box.innerHTML = rows.map(t => `
-        <div class="t-row ${t.id === selectedId ? "selected" : ""} ${t.id === flashId ? "flash" : ""}" data-id="${t.id}">
+      box.innerHTML = rows.map(t => {
+        const toneCls =
+          t.priority === "ด่วน P1" && t.status !== "done"
+            ? "row-urgent"
+            : t.status === "open"
+              ? "row-open"
+              : t.status === "progress"
+                ? "row-progress"
+                : "row-done";
+        return `
+        <div class="t-row ${toneCls} ${t.id === selectedId ? "selected" : ""} ${t.id === flashId ? "flash" : ""}" data-id="${t.id}">
           <div class="t-top">
             <span class="t-id">${t.id}</span>
             <div class="t-badges">
@@ -842,7 +878,8 @@
             ${t.status !== "done" && t.slaSec > 0 ? `<span class="sla-tag">SLA ${fmtSla(t.slaSec)}</span>` : `<span>${t.updated}</span>`}
           </div>
         </div>
-      `).join("") || `<div style="padding:28px;text-align:center;color:#6c7c6f;">ไม่พบรายการที่ค้นหา</div>`;
+      `;
+      }).join("") || `<div style="padding:28px;text-align:center;color:#6c7c6f;">ไม่พบรายการที่ค้นหา</div>`;
 
       box.querySelectorAll(".t-row").forEach(el => {
         el.addEventListener("click", () => {
