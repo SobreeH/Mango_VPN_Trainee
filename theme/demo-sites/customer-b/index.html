@@ -269,32 +269,7 @@
         <span class="p-title">สถานะห้องเย็น & ช่องโหลด (Cold Bays)</span>
         <span class="mono" style="font-size:11px;color:#93a1b5;">4 BAYS</span>
       </div>
-      <div class="bay-grid">
-        <div class="bay-tile">
-          <div class="bay-top"><span>BAY-01</span><span class="tag tag-ok">SEALED</span></div>
-          <div class="temp">-18.4°C</div>
-          <div class="bay-desc">กุ้งขาวแช่แข็งส่งออก</div>
-          <div class="bay-cid">MSKU-492018-4</div>
-        </div>
-        <div class="bay-tile load">
-          <div class="bay-top"><span>BAY-02</span><span class="tag tag-load">LOADING</span></div>
-          <div class="temp">-16.9°C</div>
-          <div class="bay-desc">เนื้อปลาทูน่ากระป๋อง</div>
-          <div class="bay-cid">CMAU-771204-9</div>
-        </div>
-        <div class="bay-tile">
-          <div class="bay-top"><span>BAY-03</span><span class="tag tag-ok">SEALED</span></div>
-          <div class="temp">+4.2°C</div>
-          <div class="bay-desc">ผลไม้สดควบคุมอุณหภูมิ</div>
-          <div class="bay-cid">OOLU-330812-1</div>
-        </div>
-        <div class="bay-tile idle">
-          <div class="bay-top"><span>BAY-04</span><span class="tag tag-idle">IDLE</span></div>
-          <div class="temp">-20.1°C</div>
-          <div class="bay-desc">พร้อมรับตู้รอบบ่าย</div>
-          <div class="bay-cid">ว่าง · ไม่มีตู้เทียบท่า</div>
-        </div>
-      </div>
+      <div class="bay-grid" id="bay-grid"></div>
     </section>
 
     <section class="panel">
@@ -333,6 +308,13 @@
   </footer>
 
   <script>
+    const BAYS = [
+      { id: "BAY-01", temp: "-18.4°C", cargo: "กุ้งขาวแช่แข็งส่งออก" },
+      { id: "BAY-02", temp: "-16.9°C", cargo: "เนื้อปลาทูน่ากระป๋อง" },
+      { id: "BAY-03", temp: "+4.2°C", cargo: "ผลไม้สดควบคุมอุณหภูมิ" },
+      { id: "BAY-04", temp: "-20.1°C", cargo: "พร้อมรับตู้รอบบ่าย" }
+    ];
+
     const MANIFEST = [
       { cid: "MSKU-492018-4", plate: "70-4821 สข", bay: "BAY-01", dest: "ท่าเรือน้ำลึกสงขลา", temp: "-18.4°C", status: "transit" },
       { cid: "CMAU-771204-9", plate: "71-2209 ภก", bay: "BAY-02", dest: "คลังสุราษฎร์ธานี", temp: "-16.9°C", status: "loading" },
@@ -342,7 +324,27 @@
 
     let cur = "all";
 
+    function renderBays() {
+      const grid = document.getElementById("bay-grid");
+      grid.innerHTML = BAYS.map(b => {
+        const active = MANIFEST.find(m => m.bay === b.id && m.status === "loading");
+        const tileCls = active ? "load" : "idle";
+        const tagCls = active ? "tag-load" : "tag-idle";
+        const tagText = active ? "LOADING" : "IDLE";
+        const cidText = active ? active.cid : "ว่าง · ไม่มีตู้เทียบท่า";
+        return `
+          <div class="bay-tile ${tileCls}">
+            <div class="bay-top"><span>${b.id}</span><span class="tag ${tagCls}">${tagText}</span></div>
+            <div class="temp">${b.temp}</div>
+            <div class="bay-desc">${b.cargo}</div>
+            <div class="bay-cid">${cidText}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
     function render() {
+      renderBays();
       const q = document.getElementById("w-search").value.trim().toLowerCase();
       const rows = MANIFEST.filter(m => {
         if (cur !== "all" && m.status !== cur) return false;
