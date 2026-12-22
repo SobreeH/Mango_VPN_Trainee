@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Andaman Logistics WMS — Customer B Command Center</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: #0f172a;
+      --surface-2: #162033;
+      --border: #1e293b;
+      --teal: #14b8a6;
+      --teal-soft: rgba(20, 184, 166, 0.16);
+      --orange: #f97316;
+      --orange-soft: rgba(249, 115, 22, 0.16);
+      --ink: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Noto Sans Thai", "Segoe UI", system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 12% 8%, rgba(20, 184, 166, 0.14), transparent 36%),
+        radial-gradient(circle at 88% 85%, rgba(249, 115, 22, 0.12), transparent 38%),
+        var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+    }
+
+    header.cmd-bar {
+      background: rgba(15, 23, 42, 0.92);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 28px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .hex {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--teal), #0d9488);
+      color: #042f2e;
+      font-weight: 900;
+      font-size: 16px;
+      display: grid;
+      place-items: center;
+    }
+
+    .brand-name { font-size: 16px; font-weight: 800; letter-spacing: 0.02em; }
+    .brand-tag { font-size: 11.5px; color: var(--teal); font-weight: 600; }
+
+    .zone-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 12px;
+      padding: 5px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: #cbd5e1;
+    }
+
+    .chip.teal {
+      border-color: rgba(20, 184, 166, 0.45);
+      background: var(--teal-soft);
+      color: #5eead4;
+      font-weight: 700;
+    }
+
+    main {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 24px 24px 48px;
+      display: grid;
+      gap: 20px;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+
+    .metric {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .metric::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 4px;
+      background: var(--teal);
+    }
+
+    .metric.warn::after { background: var(--orange); }
+    .m-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .m-val { font-size: 28px; font-weight: 800; margin: 6px 0 4px; }
+    .m-sub { font-size: 12px; color: #5eead4; }
+    .metric.warn .m-sub { color: #fdba74; }
+
+    .layout-2col {
+      display: grid;
+      grid-template-columns: minmax(0, 1.7fr) minmax(270px, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .layout-2col { grid-template-columns: 1fr; }
+    }
+
+    .box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .box-head {
+      padding: 15px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .box-title { font-size: 15px; font-weight: 700; }
+
+    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .input-dark {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 11px;
+      color: var(--ink);
+      font-size: 12.5px;
+      outline: none;
+    }
+
+    .input-dark:focus { border-color: var(--teal); }
+
+    .seg {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .seg.active {
+      background: var(--teal);
+      color: #042f2e;
+      border-color: var(--teal);
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      text-align: left;
+      padding: 11px 16px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+    }
+    td { padding: 13px 16px; border-bottom: 1px solid var(--border); }
+    tbody tr:hover { background: rgba(20, 184, 166, 0.06); }
+
+    .st {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .st-transit { background: var(--teal-soft); color: #5eead4; }
+    .st-dock { background: var(--orange-soft); color: #fdba74; }
+    .st-done { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }
+
+    .bays {
+      padding: 16px 18px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .bay-row { display: grid; gap: 6px; }
+    .bay-top { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; }
+    .bar-bg { height: 9px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #0d9488, #2dd4bf); }
+    .bar-fill.hot { background: linear-gradient(90deg, #ea580c, #fb923c); }
+
+    footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 16px;
+    }
+  </style>
+</head>
+<body>
+  <header class="cmd-bar">
+    <div class="brand">
+      <div class="hex">AL</div>
+      <div>
+        <div class="brand-name">ANDAMAN LOGISTICS · WMS</div>
+        <div class="brand-tag">Customer B Private Warehouse & Fleet Command Center</div>
+      </div>
+    </div>
+
+    <div class="zone-strip">
+      <span class="chip teal">● VPN Zone 5 · Customer B</span>
+      <span class="chip">10.10.30.10:80</span>
+      <span class="chip" id="clock-b">--:--:--</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="metrics">
+      <div class="metric">
+        <div class="m-label">รถขนส่งกำลังวิ่ง (Active Fleet)</div>
+        <div class="m-val">18 คัน</div>
+        <div class="m-sub">เส้นทางภาคใต้ · ท่าเรือแหลมฉบัง</div>
+      </div>
+      <div class="metric">
+        <div class="m-label">ตู้คอนเทนเนอร์เข้าคลังวันนี้</div>
+        <div class="m-val">42 ตู้</div>
+        <div class="m-sub">ผ่านการสแกนบาร์โค้ดครบ 100%</div>
+      </div>
+      <div class="metric warn">
+        <div class="m-label">รอโหลดที่ช่องจอด (Dock Queue)</div>
+        <div class="m-val">5 คัน</div>
+        <div class="m-sub">ช่องจอด Bay C ใช้งาน 88%</div>
+      </div>
+      <div class="metric">
+        <div class="m-label">การแยกโซนเครือข่าย VPN</div>
+        <div class="m-val">Zone 5</div>
+        <div class="m-sub">แยกสิทธิ์จาก Customer A เด็ดขาด</div>
+      </div>
+    </section>
+
+    <section class="layout-2col">
+      <div class="box">
+        <div class="box-head">
+          <div class="box-title">ตารางติดตามรอบจัดส่งสินค้า (Live Shipments)</div>
+          <div class="toolbar">
+            <input class="input-dark" id="ship-search" type="search" placeholder="ค้นหารหัสเที่ยว, ทะเบียน..." />
+            <button class="seg active" data-s="all" type="button">ทั้งหมด</button>
+            <button class="seg" data-s="transit" type="button">กำลังวิ่ง</button>
+            <button class="seg" data-s="dock" type="button">รอโหลด</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>รหัสเที่ยว</th>
+                <th>ทะเบียนรถ</th>
+                <th>เส้นทาง</th>
+                <th>สินค้า</th>
+                <th>สถานะ</th>
+              </tr>
+            </thead>
+            <tbody id="ship-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <aside class="box">
+        <div class="box-head">
+          <div class="box-title">ความจุคลังสินค้า (Warehouse Capacity)</div>
+        </div>
+        <div class="bays">
+          <div class="bay-row">
+            <div class="bay-top"><span>Bay A — ห้องเย็นอาหารทะเล</span><span>72%</span></div>
+            <div class="bar-bg"><div class="bar-fill" style="width:72%"></div></div>
+          </div>
+          <div class="bay-row">
+            <div class="bay-top"><span>Bay B — สินค้าอุตสาหกรรม</span><span>54%</span></div>
+            <div class="bar-bg"><div class="bar-fill" style="width:54%"></div></div>
+          </div>
+          <div class="bay-row">
+            <div class="bay-top"><span>Bay C — จุดคัดแยกส่งออก</span><span>88%</span></div>
+            <div class="bar-bg"><div class="bar-fill hot" style="width:88%"></div></div>
+          </div>
+          <div class="bay-row">
+            <div class="bay-top"><span>Bay D — สินค้านำเข้าควบคุม</span><span>41%</span></div>
+            <div class="bar-bg"><div class="bar-fill" style="width:41%"></div></div>
+          </div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <footer>
+    Andaman Logistics Co., Ltd. · Customer B Internal VPN Target (Zone 5 · 10.10.30.10:80)
+  </footer>
+
+  <script>
+    const SHIPS = [
+      { id: "SHP-901", plate: "70-4821 สข", route: "หาดใหญ่ → ท่าเรือสงขลา", cargo: "อาหารทะเลแช่แข็ง (12 ตัน)", s: "transit", label: "กำลังวิ่ง" },
+      { id: "SHP-902", plate: "71-2209 ภก", route: "ภูเก็ต → สุราษฎร์ธานี", cargo: "อะไหล่เครื่องจักร", s: "dock", label: "รอโหลด Bay C" },
+      { id: "SHP-903", plate: "70-8814 กท", route: "แหลมฉบัง → คลังสงขลา", cargo: "ชิ้นส่วนอิเล็กทรอนิกส์", s: "transit", label: "กำลังวิ่ง" },
+      { id: "SHP-904", plate: "72-1045 นศ", route: "นครศรีธรรมราช → คลัง B", cargo: "ยางพาราแปรรูป", s: "done", label: "ถึงคลังแล้ว" }
+    ];
+
+    let cur = "all";
+    const tbody = document.getElementById("ship-body");
+    const qInput = document.getElementById("ship-search");
+
+    function render() {
+      const q = qInput.value.trim().toLowerCase();
+      const list = SHIPS.filter(x => {
+        if (cur !== "all" && x.s !== cur) return false;
+        if (!q) return true;
+        return (x.id + x.plate + x.route + x.cargo).toLowerCase().includes(q);
+      });
+      tbody.innerHTML = list.map(x => {
+        const cls = x.s === "transit" ? "st-transit" : x.s === "dock" ? "st-dock" : "st-done";
+        return `<tr>
+          <td><strong>${x.id}</strong></td>
+          <td>${x.plate}</td>
+          <td>${x.route}</td>
+          <td>${x.cargo}</td>
+          <td><span class="st ${cls}">${x.label}</span></td>
+        </tr>`;
+      }).join("") || `<tr><td colspan="5" style="text-align:center;color:#94a3b8;">ไม่พบเที่ยวจัดส่งที่ค้นหา</td></tr>`;
+    }
+
+    document.querySelectorAll(".seg").forEach(b => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll(".seg").forEach(x => x.classList.remove("active"));
+        b.classList.add("active");
+        cur = b.dataset.s;
+        render();
+      });
+    });
+
+    qInput.addEventListener("input", render);
+    function tick() { document.getElementById("clock-b").textContent = new Date().toLocaleTimeString("th-TH"); }
+    tick();
+    setInterval(tick, 1000);
+    render();
+  </script>
+</body>
+</html>
