@@ -3,26 +3,29 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mango Service Desk — ระบบแจ้งซ่อมและดูแลลูกค้าภายใน</title>
+  <title>Mango Service Desk — ระบบดูแลลูกค้าและปฏิบัติการ IT ภายใน</title>
   <style>
     :root {
-      --bg: #f5f7f5;
+      --bg: #f3f6f4;
       --surface: #ffffff;
       --surface-alt: #f8faf8;
-      --border: #dfe5df;
-      --border-strong: #c8d3c8;
-      --ink: #1c241d;
-      --ink-2: #4a574c;
-      --muted: #6e7d70;
+      --border: #dde4de;
+      --border-strong: #c5d1c7;
+      --ink: #172119;
+      --ink-2: #465448;
+      --muted: #6c7c6f;
       --mango: #4e9f36;
-      --mango-dark: #387d28;
-      --mango-soft: #ecf7e8;
+      --mango-bright: #68bb45;
+      --mango-dark: #357623;
+      --mango-soft: #eaf6e6;
       --warn-bg: #fef3c7;
       --warn-tx: #92400e;
       --red-bg: #fee2e2;
       --red-tx: #991b1b;
       --blue-bg: #e0f2fe;
       --blue-tx: #075985;
+      --shadow-sm: 0 1px 2px rgba(23, 33, 25, 0.05);
+      --shadow-md: 0 8px 24px -10px rgba(23, 33, 25, 0.14);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -43,43 +46,99 @@
     }
 
     header.appbar {
-      height: 54px;
+      height: 56px;
       background: var(--surface);
       border-bottom: 1px solid var(--border);
       padding: 0 20px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 14px;
       flex-shrink: 0;
+      box-shadow: var(--shadow-sm);
+      z-index: 10;
     }
 
     .appbar-left {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
     }
 
     .divider-v { width: 1px; height: 22px; background: var(--border); }
 
     .app-title { font-size: 14.5px; font-weight: 700; color: var(--ink); }
+
     .app-env {
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
+      letter-spacing: 0.04em;
       color: var(--mango-dark);
       background: var(--mango-soft);
-      border: 1px solid #c5e6ba;
-      padding: 2px 8px;
+      border: 1px solid #c3e4b8;
+      padding: 2px 7px;
       border-radius: 4px;
     }
 
     .appbar-right {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       font-size: 12.5px;
       color: var(--ink-2);
     }
+
+    .live-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid #b9e2ac;
+      background: var(--mango-soft);
+      color: var(--mango-dark);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .live-toggle.paused {
+      border-color: var(--border-strong);
+      background: var(--surface-alt);
+      color: var(--muted);
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--mango-bright);
+      animation: pulse 1.8s infinite;
+    }
+
+    .live-toggle.paused .live-dot {
+      background: #94a3b8;
+      animation: none;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+
+    .btn-new {
+      background: var(--mango);
+      color: #fff;
+      border: 0;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-new:hover { background: var(--mango-dark); }
 
     .host-tag {
       font-family: ui-monospace, Consolas, monospace;
@@ -88,7 +147,7 @@
       background: var(--surface-alt);
       border: 1px solid var(--border);
       padding: 3px 8px;
-      border-radius: 4px;
+      border-radius: 5px;
     }
 
     .staff-pill {
@@ -99,8 +158,8 @@
     }
 
     .staff-dot {
-      width: 26px;
-      height: 26px;
+      width: 27px;
+      height: 27px;
       border-radius: 50%;
       background: var(--mango);
       color: #fff;
@@ -110,10 +169,57 @@
       place-items: center;
     }
 
+    /* Live Ops Strip */
+    .ops-strip {
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+      padding: 7px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--ink-2);
+      flex-shrink: 0;
+    }
+
+    .ops-nodes {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .node-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 11.5px;
+    }
+
+    .node-ok {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--mango-bright);
+    }
+
+    .ops-stats {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .ops-stats strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+
     .shell {
       flex: 1;
       display: grid;
-      grid-template-columns: 220px minmax(360px, 1.15fr) minmax(320px, 0.95fr);
+      grid-template-columns: 230px minmax(360px, 1.12fr) minmax(340px, 1fr);
       min-height: 0;
     }
 
@@ -122,13 +228,14 @@
     }
 
     aside.queues {
-      background: var(--surface-alt);
+      background: var(--surface);
       border-right: 1px solid var(--border);
       padding: 16px 12px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       gap: 16px;
+      overflow-y: auto;
     }
 
     .q-heading {
@@ -137,8 +244,10 @@
       text-transform: uppercase;
       letter-spacing: 0.05em;
       color: var(--muted);
-      padding: 0 10px 8px;
+      padding: 10px 10px 6px;
     }
+
+    .q-heading:first-child { padding-top: 0; }
 
     .q-btn {
       width: 100%;
@@ -150,6 +259,7 @@
       border-radius: 6px;
       background: transparent;
       color: var(--ink-2);
+      font-family: inherit;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
@@ -157,7 +267,7 @@
       margin-bottom: 2px;
     }
 
-    .q-btn:hover { background: #edf2ed; color: var(--ink); }
+    .q-btn:hover { background: #eff4ef; color: var(--ink); }
     .q-btn.active { background: var(--mango-soft); color: var(--mango-dark); }
 
     .q-count {
@@ -166,9 +276,10 @@
       padding: 1px 7px;
       border-radius: 10px;
       background: rgba(0, 0, 0, 0.06);
+      font-variant-numeric: tabular-nums;
     }
 
-    .q-btn.active .q-count { background: #cfecc4; color: var(--mango-dark); }
+    .q-btn.active .q-count { background: #ccebc0; color: var(--mango-dark); }
 
     .net-box {
       border-top: 1px solid var(--border);
@@ -176,7 +287,7 @@
       font-size: 11.5px;
       color: var(--muted);
       display: grid;
-      gap: 4px;
+      gap: 3px;
     }
 
     .net-box strong { color: var(--ink-2); }
@@ -202,6 +313,7 @@
       border: 1px solid var(--border-strong);
       border-radius: 6px;
       padding: 7px 11px;
+      font-family: inherit;
       font-size: 13px;
       outline: none;
     }
@@ -219,13 +331,23 @@
       cursor: pointer;
       display: grid;
       gap: 5px;
+      transition: background 140ms ease;
     }
 
-    .t-row:hover { background: #fafcfa; }
+    .t-row:hover { background: #f8fbf8; }
     .t-row.selected {
       background: var(--mango-soft);
       border-left: 3px solid var(--mango);
       padding-left: 13px;
+    }
+
+    .t-row.flash {
+      animation: rowFlash 1.4s ease;
+    }
+
+    @keyframes rowFlash {
+      0% { background: #d9f3cf; }
+      100% { background: transparent; }
     }
 
     .t-top {
@@ -233,6 +355,13 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+    }
+
+    .t-badges {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
     }
 
     .t-id {
@@ -253,12 +382,21 @@
       gap: 8px;
     }
 
+    .sla-tag {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 11px;
+      color: #b45309;
+      font-weight: 600;
+    }
+
     .pill {
       display: inline-block;
       font-size: 11px;
       font-weight: 700;
-      padding: 2px 7px;
+      padding: 2px 8px;
       border-radius: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .p-high { background: var(--red-bg); color: var(--red-tx); }
@@ -268,7 +406,7 @@
 
     section.detail-pane {
       background: var(--bg);
-      padding: 20px;
+      padding: 18px 20px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
@@ -280,23 +418,24 @@
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 16px 18px;
+      box-shadow: var(--shadow-sm);
     }
 
     .d-head {
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 10px;
+      gap: 12px;
+      margin-bottom: 12px;
     }
 
-    .d-title { font-size: 16px; font-weight: 700; color: var(--ink); }
+    .d-title { font-size: 15.5px; font-weight: 700; color: var(--ink); line-height: 1.4; }
 
     .meta-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 10px 14px;
-      padding-top: 10px;
+      padding-top: 12px;
       border-top: 1px solid var(--border);
       font-size: 12.5px;
     }
@@ -304,7 +443,14 @@
     .meta-grid span { display: block; color: var(--muted); font-size: 11.5px; }
     .meta-grid strong { color: var(--ink); font-weight: 600; }
 
-    .notes-list { display: grid; gap: 10px; margin-top: 10px; }
+    .notes-list {
+      display: grid;
+      gap: 10px;
+      margin-top: 12px;
+      position: relative;
+      padding-left: 14px;
+      border-left: 2px solid var(--border);
+    }
 
     .note-item {
       background: var(--surface-alt);
@@ -312,6 +458,19 @@
       border-radius: 6px;
       padding: 10px 12px;
       font-size: 13px;
+      position: relative;
+    }
+
+    .note-item::before {
+      content: "";
+      position: absolute;
+      left: -20px;
+      top: 14px;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--mango);
+      border: 2px solid var(--surface);
     }
 
     .note-by { font-size: 11.5px; color: var(--muted); margin-bottom: 3px; }
@@ -319,22 +478,21 @@
     .note-form {
       display: grid;
       gap: 8px;
-      margin-top: 12px;
+      margin-top: 14px;
     }
 
-    textarea {
+    textarea, .m-input {
       width: 100%;
-      min-height: 70px;
       border: 1px solid var(--border-strong);
       border-radius: 6px;
       padding: 8px 10px;
       font-family: inherit;
       font-size: 13px;
-      resize: vertical;
       outline: none;
     }
 
-    textarea:focus { border-color: var(--mango); }
+    textarea { min-height: 68px; resize: vertical; }
+    textarea:focus, .m-input:focus { border-color: var(--mango); }
 
     .form-actions {
       display: flex;
@@ -347,6 +505,7 @@
       border: 1px solid var(--border-strong);
       border-radius: 6px;
       padding: 6px 10px;
+      font-family: inherit;
       font-size: 12.5px;
       background: var(--surface);
       color: var(--ink);
@@ -358,12 +517,61 @@
       border: 0;
       border-radius: 6px;
       padding: 7px 14px;
+      font-family: inherit;
       font-size: 12.5px;
       font-weight: 700;
       cursor: pointer;
     }
 
     .btn-save:hover { background: var(--mango-dark); }
+
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      background: #172119;
+      color: #f0fdf4;
+      border-left: 4px solid var(--mango-bright);
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      box-shadow: var(--shadow-md);
+      display: none;
+      z-index: 40;
+      max-width: 340px;
+    }
+
+    .toast.show { display: block; }
+
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(23, 33, 25, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-bg.open { display: flex; }
+
+    .modal {
+      background: var(--surface);
+      width: 100%;
+      max-width: 440px;
+      border-radius: 8px;
+      padding: 20px 22px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-md);
+      display: grid;
+      gap: 12px;
+    }
+
+    .modal h2 { font-size: 15.5px; font-weight: 700; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: var(--ink-2); margin-bottom: 4px; }
+    .modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+    .btn-cancel { background: var(--surface-alt); border: 1px solid var(--border-strong); color: var(--ink-2); padding: 7px 12px; border-radius: 6px; font-family: inherit; font-size: 12.5px; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -380,14 +588,31 @@
       <span class="app-env">INTRANET</span>
     </div>
     <div class="appbar-right">
-      <span class="host-tag">10.10.10.10 · HQ-LAN</span>
-      <span id="clock">--:--</span>
+      <button class="live-toggle" id="live-btn" type="button" title="สลับโหมดอัปเดตเรียลไทม์">
+        <span class="live-dot"></span>
+        <span id="live-label">LIVE อัปเดตอัตโนมัติ</span>
+      </button>
+      <button class="btn-new" id="open-new" type="button">+ เปิด Ticket</button>
+      <span class="host-tag">10.10.10.10</span>
+      <span id="clock" style="font-family:ui-monospace,Consolas,monospace;">--:--:--</span>
       <div class="staff-pill">
         <span class="staff-dot">R</span>
-        <span>เรน · IT Support</span>
+        <span>เรน · IT Ops</span>
       </div>
     </div>
   </header>
+
+  <div class="ops-strip">
+    <div class="ops-nodes">
+      <span class="node-chip"><span class="node-ok"></span>HQ-LAN 10.10.10.10 (<span id="p-hq">11ms</span>)</span>
+      <span class="node-chip"><span class="node-ok"></span>CustA SC-ERP 10.10.20.10 (<span id="p-ca">14ms</span>)</span>
+      <span class="node-chip"><span class="node-ok"></span>CustB WMS 10.10.30.10 (<span id="p-cb">16ms</span>)</span>
+    </div>
+    <div class="ops-stats">
+      <span>SLA ผ่านเกณฑ์: <strong id="sla-pct">96.4%</strong></span>
+      <span>อัปเดตล่าสุด: <strong id="last-sync">เมื่อสักครู่</strong></span>
+    </div>
+  </div>
 
   <div class="shell">
     <aside class="queues">
@@ -397,12 +622,18 @@
         <button class="q-btn" data-q="open" type="button"><span>รอรับเรื่อง</span><span class="q-count" id="c-open">0</span></button>
         <button class="q-btn" data-q="progress" type="button"><span>กำลังดำเนินการ</span><span class="q-count" id="c-prog">0</span></button>
         <button class="q-btn" data-q="done" type="button"><span>ปิดงานแล้ว</span><span class="q-count" id="c-done">0</span></button>
+
+        <div class="q-heading">กรองตามไซต์งาน</div>
+        <button class="q-btn site-btn active" data-site="all" type="button"><span>ทุกบริษัท</span></button>
+        <button class="q-btn site-btn" data-site="สยาม คอนสตรัค" type="button"><span>บจก. สยาม คอนสตรัค</span></button>
+        <button class="q-btn site-btn" data-site="อันดามัน" type="button"><span>บจก. อันดามัน โลจิสติกส์</span></button>
+        <button class="q-btn site-btn" data-site="Mango HQ" type="button"><span>Mango HQ</span></button>
       </div>
 
       <div class="net-box">
         <strong>Mango Consultant Co., Ltd.</strong>
-        <span>เซิร์ฟเวอร์ภายในสำนักงานใหญ่</span>
-        <span>IP: 10.10.10.10:80</span>
+        <span>ศูนย์ปฏิบัติการ IT ภายใน</span>
+        <span style="font-family:ui-monospace,Consolas,monospace;">Host: 10.10.10.10:80</span>
       </div>
     </aside>
 
@@ -416,6 +647,37 @@
     <section class="detail-pane" id="t-detail"></section>
   </div>
 
+  <div class="toast" id="toast"></div>
+
+  <div class="modal-bg" id="new-modal">
+    <form class="modal" id="new-form">
+      <h2>เปิด Ticket แจ้งซ่อมใหม่</h2>
+      <div class="field">
+        <label>บริษัทลูกค้า / หน่วยงาน</label>
+        <select id="n-cust" class="m-input">
+          <option value="บจก. สยาม คอนสตรัค (สำนักงานใหญ่)">บจก. สยาม คอนสตรัค (สำนักงานใหญ่)</option>
+          <option value="บจก. อันดามัน โลจิสติกส์ (คลังสงขลา)">บจก. อันดามัน โลจิสติกส์ (คลังสงขลา)</option>
+          <option value="Mango HQ (สำนักงานใหญ่)">Mango HQ (สำนักงานใหญ่)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>หัวข้อปัญหา</label>
+        <input id="n-title" class="m-input" required placeholder="เช่น ขอเปิดสิทธิ์เข้าดูรายงานภาษีซื้อ..." />
+      </div>
+      <div class="field">
+        <label>ความเร่งด่วน</label>
+        <select id="n-prio" class="m-input">
+          <option value="ปกติ">ปกติ</option>
+          <option value="ด่วน P1">ด่วน P1</option>
+        </select>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-cancel" id="cancel-new" type="button">ยกเลิก</button>
+        <button class="btn-save" type="submit">สร้าง Ticket</button>
+      </div>
+    </form>
+  </div>
+
   <script>
     const TICKETS = [
       {
@@ -427,6 +689,7 @@
         owner: "เรน (IT Ops)",
         priority: "ปกติ",
         status: "progress",
+        slaSec: 2640,
         updated: "วันนี้ 09:12",
         notes: [
           { by: "คุณวิชัย", time: "08:55", text: "น้องพนักงานใหม่เข้างานวันนี้ รบกวนเปิดสิทธิ์เข้าหน้า SC-ERP ดูใบ PO โครงการพระราม 9 ด้วยครับ" },
@@ -437,11 +700,12 @@
         id: "SD-1047",
         customer: "บจก. อันดามัน โลจิสติกส์ (คลังสงขลา)",
         contact: "คุณสมศักดิ์ (หัวหน้าคลัง) · 074-312-908",
-        title: "เครื่องสแกนบาร์โค้ดช่องจอด Bay C เชื่อม WMS ช้า",
-        host: "10.10.30.10 (WMS Pro)",
+        title: "เครื่องสแกนบาร์โค้ดช่องจอด BAY-02 เชื่อม WMS ช้า",
+        host: "10.10.30.10 (WMS-SKL)",
         owner: "ซอบรี (Infra)",
         priority: "ด่วน P1",
         status: "open",
+        slaSec: 1120,
         updated: "วันนี้ 08:40",
         notes: [
           { by: "คุณสมศักดิ์", time: "08:40", text: "ช่วงเช้ามีรถตู้คอนเทนเนอร์เข้า 5 คัน หน้าจอโหลดสถานะช้ากว่าปกติ รบกวนรีโมตเช็กให้หน่อยครับ" }
@@ -456,6 +720,7 @@
         owner: "เรน (IT Ops)",
         priority: "ปกติ",
         status: "done",
+        slaSec: 0,
         updated: "เมื่อวาน 16:45",
         notes: [
           { by: "เรน (IT Ops)", time: "เมื่อวาน 16:45", text: "ติดตั้ง mango-vpn-setup.exe และตรวจค่า SHA-256 ครบทุกเครื่องในทีมแล้ว" }
@@ -465,11 +730,12 @@
         id: "SD-1045",
         customer: "บจก. สยาม คอนสตรัค (ไซต์แหลมฉบัง)",
         contact: "คุณนภา (จัดซื้อ)",
-        title: "ใบสั่งซื้อ PO-2026-082 พิมพ์แล้วไม่ขึ้นเลขประจำตัวผู้เสียภาษี",
+        title: "ใบสั่งซื้อ PO6912-082 พิมพ์แล้วไม่ขึ้นเลขประจำตัวผู้เสียภาษี",
         host: "10.10.20.10 (SC-ERP)",
         owner: "ซอบรี (Infra)",
         priority: "ปกติ",
         status: "done",
+        slaSec: 0,
         updated: "เมื่อวาน 14:20",
         notes: [
           { by: "ซอบรี (Infra)", time: "เมื่อวาน 14:20", text: "ปรับ template หัวเอกสารให้แสดงเลขผู้เสียภาษี 13 หลักเรียบร้อยแล้ว" }
@@ -477,10 +743,72 @@
       }
     ];
 
+    const LIVE_EVENTS = [
+      () => {
+        const t = TICKETS.find(x => x.id === "SD-1047");
+        if (!t) return null;
+        const now = timeHM();
+        t.status = "progress";
+        t.updated = "วันนี้ " + now;
+        t.notes.push({ by: "ซอบรี (Infra)", time: now, text: "รีโมตตรวจสอบ Routing Peer 10.10.30.10 แล้ว ค่า latency กลับมาปกติที่ 14ms" });
+        return { id: t.id, msg: "ซอบรี อัปเดตงาน SD-1047 (กำลังดำเนินการ)" };
+      },
+      () => {
+        const nextNum = 1049 + TICKETS.filter(x => Number(x.id.split("-")[1]) >= 1049).length;
+        const id = "SD-" + nextNum;
+        const now = timeHM();
+        TICKETS.unshift({
+          id,
+          customer: "บจก. สยาม คอนสตรัค (สำนักงานใหญ่)",
+          contact: "คุณนภา (จัดซื้อ) · 02-884-1125",
+          title: "ขอตรวจสอบใบสั่งซื้อ PO6912-084 รออนุมัติรอบเช้า",
+          host: "10.10.20.10 (SC-ERP)",
+          owner: "รอรับเรื่อง",
+          priority: "ปกติ",
+          status: "open",
+          slaSec: 3580,
+          updated: "วันนี้ " + now,
+          notes: [{ by: "คุณนภา", time: now, text: "ส่งใบ PO กระจกนิรภัยเข้าระบบ SC-ERP แล้ว รบกวนช่วยตรวจสอบสถานะครับ" }]
+        });
+        return { id, msg: "มี Ticket ใหม่เข้า: " + id + " (บจก. สยาม คอนสตรัค)" };
+      },
+      () => {
+        const t = TICKETS.find(x => x.id === "SD-1048");
+        if (!t) return null;
+        const now = timeHM();
+        t.updated = "วันนี้ " + now;
+        t.notes.push({ by: "พี่แพท (Mentor)", time: now, text: "เช็ก Audit Event แล้ว บัญชีพนักงานใหม่ยืนยัน MFA ผ่านเรียบร้อยครับ" });
+        return { id: t.id, msg: "พี่แพท แสดงความคิดเห็นใน SD-1048" };
+      }
+    ];
+
     let curQueue = "all";
+    let curSite = "all";
     let selectedId = TICKETS[0].id;
+    let liveOn = true;
+    let liveStep = 0;
+    let flashId = null;
+
     const statusLabel = { open: "รอรับเรื่อง", progress: "กำลังดำเนินการ", done: "ปิดงานแล้ว" };
     const statusClass = { open: "p-open", progress: "p-prog", done: "p-done" };
+
+    function timeHM() {
+      return new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function fmtSla(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove("show"), 3600);
+    }
 
     function updateCounts() {
       document.getElementById("c-all").textContent = TICKETS.length;
@@ -493,27 +821,28 @@
       const q = document.getElementById("q-search").value.trim().toLowerCase();
       const rows = TICKETS.filter(t => {
         if (curQueue !== "all" && t.status !== curQueue) return false;
+        if (curSite !== "all" && !t.customer.includes(curSite)) return false;
         if (!q) return true;
         return (t.id + t.customer + t.title + t.owner).toLowerCase().includes(q);
       });
 
       const box = document.getElementById("t-list");
       box.innerHTML = rows.map(t => `
-        <div class="t-row ${t.id === selectedId ? "selected" : ""}" data-id="${t.id}">
+        <div class="t-row ${t.id === selectedId ? "selected" : ""} ${t.id === flashId ? "flash" : ""}" data-id="${t.id}">
           <div class="t-top">
             <span class="t-id">${t.id}</span>
-            <div>
-              ${t.priority === "ด่วน P1" ? `<span class="pill p-high">ด่วน P1</span> ` : ""}
+            <div class="t-badges">
+              ${t.priority === "ด่วน P1" ? `<span class="pill p-high">ด่วน P1</span>` : ""}
               <span class="pill ${statusClass[t.status]}">${statusLabel[t.status]}</span>
             </div>
           </div>
           <div class="t-title">${t.title}</div>
           <div class="t-meta">
             <span>${t.customer}</span>
-            <span>${t.updated}</span>
+            ${t.status !== "done" && t.slaSec > 0 ? `<span class="sla-tag">SLA ${fmtSla(t.slaSec)}</span>` : `<span>${t.updated}</span>`}
           </div>
         </div>
-      `).join("") || `<div style="padding:28px;text-align:center;color:#6e7d70;">ไม่พบรายการที่ค้นหา</div>`;
+      `).join("") || `<div style="padding:28px;text-align:center;color:#6c7c6f;">ไม่พบรายการที่ค้นหา</div>`;
 
       box.querySelectorAll(".t-row").forEach(el => {
         el.addEventListener("click", () => {
@@ -572,33 +901,103 @@
         e.preventDefault();
         const txt = document.getElementById("note-text").value.trim();
         const st = document.getElementById("note-status").value;
-        const now = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
+        const now = timeHM();
         t.status = st;
         t.updated = "วันนี้ " + now;
-        if (txt) {
-          t.notes.push({ by: "เรน (IT Ops)", time: now, text: txt });
-        }
+        if (txt) t.notes.push({ by: "เรน (IT Ops)", time: now, text: txt });
+        document.getElementById("last-sync").textContent = now;
         updateCounts();
         renderList();
         renderDetail();
+        showToast("บันทึกอัปเดต " + t.id + " เรียบร้อยแล้ว");
       });
     }
 
-    document.querySelectorAll(".q-btn").forEach(btn => {
+    document.querySelectorAll(".q-btn:not(.site-btn)").forEach(btn => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".q-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".q-btn:not(.site-btn)").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         curQueue = btn.dataset.q;
         renderList();
       });
     });
 
+    document.querySelectorAll(".site-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".site-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        curSite = btn.dataset.site;
+        renderList();
+      });
+    });
+
+    document.getElementById("live-btn").addEventListener("click", () => {
+      liveOn = !liveOn;
+      const btn = document.getElementById("live-btn");
+      btn.classList.toggle("paused", !liveOn);
+      document.getElementById("live-label").textContent = liveOn ? "LIVE อัปเดตอัตโนมัติ" : "หยุดอัปเดตชั่วคราว";
+    });
+
+    const modal = document.getElementById("new-modal");
+    document.getElementById("open-new").addEventListener("click", () => modal.classList.add("open"));
+    document.getElementById("cancel-new").addEventListener("click", () => modal.classList.remove("open"));
+    document.getElementById("new-form").addEventListener("submit", e => {
+      e.preventDefault();
+      const cust = document.getElementById("n-cust").value;
+      const title = document.getElementById("n-title").value.trim();
+      const prio = document.getElementById("n-prio").value;
+      if (!title) return;
+      const maxNum = Math.max(...TICKETS.map(x => Number(x.id.split("-")[1])));
+      const id = "SD-" + (maxNum + 1);
+      const now = timeHM();
+      const host = cust.includes("สยาม") ? "10.10.20.10 (SC-ERP)" : cust.includes("อันดามัน") ? "10.10.30.10 (WMS-SKL)" : "10.10.10.10";
+      TICKETS.unshift({
+        id, customer: cust, contact: "แจ้งผ่านพอร์ทัลภายใน", title, host,
+        owner: "เรน (IT Ops)", priority: prio, status: "open", slaSec: 3600,
+        updated: "วันนี้ " + now,
+        notes: [{ by: "เรน (IT Ops)", time: now, text: "เปิด Ticket ใหม่เข้าระบบเรียบร้อย" }]
+      });
+      selectedId = id;
+      flashId = id;
+      modal.classList.remove("open");
+      document.getElementById("n-title").value = "";
+      updateCounts();
+      renderList();
+      renderDetail();
+      showToast("สร้าง " + id + " สำเร็จ");
+    });
+
     document.getElementById("q-search").addEventListener("input", renderList);
-    function tick() {
-      document.getElementById("clock").textContent = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
-    }
-    tick();
-    setInterval(tick, 1000);
+
+    // 1-second real-time clock, SLA countdown & ping jitter
+    setInterval(() => {
+      document.getElementById("clock").textContent = new Date().toLocaleTimeString("th-TH");
+      if (!liveOn) return;
+      let changed = false;
+      for (const t of TICKETS) {
+        if (t.status !== "done" && t.slaSec > 0) { t.slaSec--; changed = true; }
+      }
+      document.getElementById("p-hq").textContent = (9 + Math.floor(Math.random() * 5)) + "ms";
+      document.getElementById("p-ca").textContent = (12 + Math.floor(Math.random() * 6)) + "ms";
+      document.getElementById("p-cb").textContent = (14 + Math.floor(Math.random() * 7)) + "ms";
+      if (changed) renderList();
+    }, 1000);
+
+    // Simulated incoming real-time Service Desk updates every 14 seconds
+    setInterval(() => {
+      if (!liveOn || liveStep >= LIVE_EVENTS.length) return;
+      const res = LIVE_EVENTS[liveStep++]();
+      if (!res) return;
+      flashId = res.id;
+      document.getElementById("last-sync").textContent = timeHM();
+      updateCounts();
+      renderList();
+      if (selectedId === res.id) renderDetail();
+      showToast(res.msg);
+      setTimeout(() => { flashId = null; }, 1600);
+    }, 14000);
+
+    document.getElementById("clock").textContent = new Date().toLocaleTimeString("th-TH");
     updateCounts();
     renderList();
     renderDetail();
