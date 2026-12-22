@@ -86,17 +86,44 @@
 
     .tabs { display: flex; gap: 4px; }
     .tab {
+      border: 0;
+      background: transparent;
       padding: 11px 14px;
+      font-family: inherit;
       font-size: 13px;
       font-weight: 600;
       color: var(--muted);
       border-bottom: 2px solid transparent;
+      cursor: pointer;
     }
+
+    .tab:hover { color: var(--navy); }
 
     .tab.active {
       color: var(--navy);
       border-bottom-color: var(--gold);
     }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .prog-track {
+      width: 110px;
+      height: 7px;
+      background: #e2e8f0;
+      border-radius: 3px;
+      overflow: hidden;
+      display: inline-block;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    .prog-fill {
+      height: 100%;
+      background: var(--navy);
+    }
+
+    .prog-fill.high { background: var(--gold); }
 
     .fy-tag {
       font-size: 12px;
@@ -349,11 +376,11 @@
   </header>
 
   <nav class="subbar">
-    <div class="tabs">
-      <div class="tab active">ใบสั่งซื้อ (PO)</div>
-      <div class="tab">งบประมาณโครงการ</div>
-      <div class="tab">เจ้าหนี้การค้า</div>
-      <div class="tab">รายงานภาษีซื้อ</div>
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="po" type="button" role="tab" aria-selected="true">ใบสั่งซื้อ (PO)</button>
+      <button class="tab" data-tab="budget" type="button" role="tab" aria-selected="false">งบประมาณโครงการ</button>
+      <button class="tab" data-tab="ap" type="button" role="tab" aria-selected="false">เจ้าหนี้การค้า</button>
+      <button class="tab" data-tab="vat" type="button" role="tab" aria-selected="false">รายงานภาษีซื้อ</button>
     </div>
     <div class="fy-tag">ปีบัญชี 2569 · งวด 12/2569</div>
   </nav>
@@ -382,7 +409,7 @@
       </div>
     </section>
 
-    <section class="ledger">
+    <section class="ledger tab-panel active" id="panel-po">
       <div class="ledger-head">
         <div class="ledger-title">ทะเบียนใบสั่งซื้อวัสดุโครงการ (Purchase Order Ledger)</div>
         <div class="tools">
@@ -410,6 +437,81 @@
             </tr>
           </thead>
           <tbody id="po-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ledger tab-panel" id="panel-budget">
+      <div class="ledger-head">
+        <div class="ledger-title">สรุปงบประมาณโครงการก่อสร้าง (Project Budget Control · ปี 2569)</div>
+        <div class="tools">
+          <button class="btn-print" type="button" onclick="window.print()">พิมพ์สรุปงบ</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>รหัสโครงการ</th>
+              <th>ชื่อโครงการ</th>
+              <th>ผู้จัดการโครงการ</th>
+              <th class="num">วงเงินงบประมาณ</th>
+              <th class="num">เบิกจ่ายสะสม</th>
+              <th class="num">คงเหลือ</th>
+              <th>สัดส่วนใช้ไป</th>
+            </tr>
+          </thead>
+          <tbody id="budget-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ledger tab-panel" id="panel-ap">
+      <div class="ledger-head">
+        <div class="ledger-title">ทะเบียนเจ้าหนี้การค้าและกำหนดชำระ (Accounts Payable)</div>
+        <div class="tools">
+          <button class="btn-print" type="button" onclick="window.print()">พิมพ์ทะเบียนเจ้าหนี้</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>เลขใบแจ้งหนี้</th>
+              <th>อ้างอิง PO</th>
+              <th>ผู้ขาย (Vendor)</th>
+              <th>ครบกำหนดชำระ</th>
+              <th class="num">ยอดค้างชำระ (บาท)</th>
+              <th>สถานะ</th>
+              <th>จัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="ap-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ledger tab-panel" id="panel-vat">
+      <div class="ledger-head">
+        <div class="ledger-title">รายงานภาษีซื้อประจำเดือน ธันวาคม 2569 (ภ.พ.30)</div>
+        <div class="tools">
+          <button class="btn-print" type="button" onclick="window.print()">พิมพ์รายงานภาษีซื้อ</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>ลำดับ</th>
+              <th>วันที่ใบกำกับ</th>
+              <th>เลขที่เอกสาร</th>
+              <th>ชื่อผู้ขาย</th>
+              <th>เลขผู้เสียภาษี</th>
+              <th class="num">มูลค่าสินค้า/บริการ</th>
+              <th class="num">ภาษีซื้อ 7%</th>
+            </tr>
+          </thead>
+          <tbody id="vat-rows"></tbody>
         </table>
       </div>
     </section>
@@ -448,15 +550,100 @@
 
   <script>
     const DOCS = [
-      { id: "PO6912-081", date: "19/12/2569", proj: "PRJ-6901 อาคารพระราม 9", vendor: "บมจ. ทาทา สตีล (ประเทศไทย)", item: "เหล็กข้ออ้อย SD40 16มม. (40 ตัน)", sub: 1120000, status: "approved" },
-      { id: "PO6912-082", date: "20/12/2569", proj: "PRJ-6904 คลังแหลมฉบัง เฟส 2", vendor: "บจก. ซีแพค คอนกรีต", item: "คอนกรีตผสมเสร็จ 350 ksc (260 คิว)", sub: 685000, status: "pending" },
-      { id: "PO6912-083", date: "21/12/2569", proj: "PRJ-6909 รีสอร์ตหาดกมลา", vendor: "บจก. ชไนเดอร์ อิเล็คทริค ไทย", item: "ตู้เมนไฟฟ้า MDB พร้อมเบรกเกอร์", sub: 490000, status: "approved" },
-      { id: "PO6912-084", date: "22/12/2569", proj: "PRJ-6901 อาคารพระราม 9", vendor: "บจก. บีจี โฟลต กลาส", item: "กระจกนิรภัย Laminate Low-E 12มม.", sub: 840000, status: "pending" }
+      { id: "PO6912-081", date: "19/12/2569", proj: "PRJ-6901 อาคารพระราม 9", vendor: "บมจ. ทาทา สตีล (ประเทศไทย)", taxId: "0107545000136", item: "เหล็กข้ออ้อย SD40 16มม. (40 ตัน)", sub: 1120000, status: "approved" },
+      { id: "PO6912-082", date: "20/12/2569", proj: "PRJ-6904 คลังแหลมฉบัง เฟส 2", vendor: "บจก. ซีแพค คอนกรีต", taxId: "0105506002411", item: "คอนกรีตผสมเสร็จ 350 ksc (260 คิว)", sub: 685000, status: "pending" },
+      { id: "PO6912-083", date: "21/12/2569", proj: "PRJ-6909 รีสอร์ตหาดกมลา", vendor: "บจก. ชไนเดอร์ อิเล็คทริค ไทย", taxId: "0105519008742", item: "ตู้เมนไฟฟ้า MDB พร้อมเบรกเกอร์", sub: 490000, status: "approved" },
+      { id: "PO6912-084", date: "22/12/2569", proj: "PRJ-6901 อาคารพระราม 9", vendor: "บจก. บีจี โฟลต กลาส", taxId: "0105531044920", item: "กระจกนิรภัย Laminate Low-E 12มม.", sub: 840000, status: "pending" }
+    ];
+
+    const BUDGETS = [
+      { code: "PRJ-6901", name: "อาคารสำนักงานพระราม 9 (18 ชั้น)", pm: "คุณธนากร ว.", budget: 48000000, spent: 34200000 },
+      { code: "PRJ-6904", name: "คลังสินค้าแหลมฉบัง เฟส 2", pm: "คุณสุพจน์ ก.", budget: 22500000, spent: 18900000 },
+      { code: "PRJ-6909", name: "รีสอร์ตหาดกมลา จ.ภูเก็ต", pm: "คุณอารีรัตน์ ส.", budget: 31000000, spent: 14600000 }
+    ];
+
+    const AP_LIST = [
+      { inv: "INV-2612-409", po: "PO6912-081", vendor: "บมจ. ทาทา สตีล (ประเทศไทย)", due: "18/01/2570", amount: 1198400, paid: false },
+      { inv: "INV-2612-415", po: "PO6912-083", vendor: "บจก. ชไนเดอร์ อิเล็คทริค ไทย", due: "20/01/2570", amount: 524300, paid: false },
+      { inv: "INV-2611-882", po: "PO6911-074", vendor: "บจก. ปูนซีเมนต์นครหลวง", due: "15/12/2569", amount: 749000, paid: true }
     ];
 
     let filter = "all";
     let activeDocId = null;
     const fmt = n => n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    function renderBudgets() {
+      document.getElementById("budget-rows").innerHTML = BUDGETS.map(b => {
+        const rem = b.budget - b.spent;
+        const pct = Math.round((b.spent / b.budget) * 100);
+        return `<tr>
+          <td class="doc-no">${b.code}</td>
+          <td><strong>${b.name}</strong></td>
+          <td>${b.pm}</td>
+          <td class="num">${fmt(b.budget)}</td>
+          <td class="num">${fmt(b.spent)}</td>
+          <td class="num"><strong>${fmt(rem)}</strong></td>
+          <td><span class="prog-track"><span class="prog-fill ${pct >= 80 ? "high" : ""}" style="width:${pct}%"></span></span><strong>${pct}%</strong></td>
+        </tr>`;
+      }).join("");
+    }
+
+    function renderAP() {
+      const tbody = document.getElementById("ap-rows");
+      tbody.innerHTML = AP_LIST.map(a => `<tr>
+        <td class="doc-no">${a.inv}</td>
+        <td class="doc-no">${a.po}</td>
+        <td>${a.vendor}</td>
+        <td>${a.due}</td>
+        <td class="num"><strong>${fmt(a.amount)}</strong></td>
+        <td><span class="st ${a.paid ? "st-ok" : "st-wait"}">${a.paid ? "ชำระแล้ว" : "รอชำระ"}</span></td>
+        <td><button class="link-btn ap-toggle" data-inv="${a.inv}" type="button">${a.paid ? "ยกเลิกสถานะ" : "บันทึกจ่ายเงิน"}</button></td>
+      </tr>`).join("");
+
+      tbody.querySelectorAll(".ap-toggle").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const item = AP_LIST.find(x => x.inv === btn.dataset.inv);
+          if (item) { item.paid = !item.paid; renderAP(); }
+        });
+      });
+    }
+
+    function renderVat() {
+      let sumBase = 0, sumVat = 0;
+      const rows = DOCS.map((d, idx) => {
+        const vat = d.sub * 0.07;
+        sumBase += d.sub;
+        sumVat += vat;
+        return `<tr>
+          <td>${idx + 1}</td>
+          <td>${d.date}</td>
+          <td class="doc-no">${d.id}</td>
+          <td>${d.vendor}</td>
+          <td class="doc-no">${d.taxId}</td>
+          <td class="num">${fmt(d.sub)}</td>
+          <td class="num"><strong>${fmt(vat)}</strong></td>
+        </tr>`;
+      }).join("");
+      document.getElementById("vat-rows").innerHTML = rows + `
+        <tr style="background:#f3f6fa;font-weight:800;">
+          <td colspan="5" style="text-align:right;">รวมยอดภาษีซื้อประจำงวด 12/2569</td>
+          <td class="num">${fmt(sumBase)}</td>
+          <td class="num" style="color:#1b2a4a;">${fmt(sumVat)}</td>
+        </tr>`;
+    }
+
+    document.querySelectorAll(".tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach(t => {
+          t.classList.remove("active");
+          t.setAttribute("aria-selected", "false");
+        });
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+        tab.classList.add("active");
+        tab.setAttribute("aria-selected", "true");
+        document.getElementById("panel-" + tab.dataset.tab).classList.add("active");
+      });
+    });
 
     function render() {
       document.getElementById("k-ok").textContent = DOCS.filter(d => d.status === "approved").length + " ฉบับ";
@@ -529,6 +716,9 @@
     tick();
     setInterval(tick, 1000);
     render();
+    renderBudgets();
+    renderAP();
+    renderVat();
   </script>
 </body>
 </html>
