@@ -3,19 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WMS Pro — อันดามัน โคลด์เชน แอนด์ โลจิสติกส์ (ศูนย์สงขลา)</title>
+  <title>WMS-SKL — อันดามัน โคลด์เชน แอนด์ โลจิสติกส์ (ศูนย์สงขลา)</title>
   <style>
     :root {
-      --bg: #12161c;
-      --panel: #1a2029;
-      --panel-2: #222a36;
-      --line: #2d3746;
-      --ink: #eef2f6;
-      --muted: #93a1b5;
+      --bg: #11161e;
+      --panel: #19202b;
+      --panel-2: #212a38;
+      --line: #2f3b4d;
+      --ink: #f1f5f9;
+      --ink-2: #cbd5e1;
+      --muted: #9eb0c7;
       --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.16);
       --green: #22c55e;
+      --green-soft: rgba(34, 197, 94, 0.16);
       --cyan: #38bdf8;
-      --red: #ef4444;
+      --idle-soft: rgba(148, 163, 184, 0.15);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -23,8 +26,8 @@
       font-family: "Noto Sans Thai", "Segoe UI", system-ui, sans-serif;
       background: var(--bg);
       color: var(--ink);
-      font-size: 13px;
-      line-height: 1.45;
+      font-size: 13.5px;
+      line-height: 1.5;
       min-height: 100vh;
       display: flex;
       flex-direction: column;
@@ -33,8 +36,8 @@
     header.bar {
       background: var(--panel);
       border-bottom: 2px solid var(--amber);
-      padding: 0 20px;
-      height: 50px;
+      padding: 0 22px;
+      height: 56px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -44,25 +47,38 @@
     .bar-left { display: flex; align-items: center; gap: 12px; }
     .code-badge {
       background: var(--amber);
-      color: #11161c;
+      color: #11161e;
       font-family: ui-monospace, Consolas, monospace;
       font-weight: 800;
-      font-size: 12px;
-      padding: 3px 8px;
-      border-radius: 3px;
+      font-size: 12.5px;
+      padding: 4px 9px;
+      border-radius: 4px;
     }
 
-    .hub-name { font-size: 14.5px; font-weight: 700; }
-    .hub-sub { font-size: 11.5px; color: var(--muted); }
+    .hub-name { font-size: 15px; font-weight: 700; color: #fff; }
+    .hub-sub { font-size: 12px; color: var(--muted); }
 
     .bar-right {
       display: flex;
       align-items: center;
-      gap: 10px;
-      font-family: ui-monospace, Consolas, monospace;
-      font-size: 12px;
-      color: var(--muted);
+      gap: 12px;
+      font-size: 12.5px;
+      color: var(--ink-2);
     }
+
+    .btn-gatein {
+      background: var(--amber);
+      color: #11161e;
+      border: 0;
+      padding: 6px 13px;
+      border-radius: 5px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .btn-gatein:hover { background: #fbbf24; }
 
     .dot-live {
       width: 8px;
@@ -70,31 +86,66 @@
       border-radius: 50%;
       background: var(--green);
       display: inline-block;
-      margin-right: 5px;
+      margin-right: 6px;
     }
 
-    main {
+    .wrap {
       flex: 1;
-      padding: 18px 20px 28px;
+      max-width: 1240px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 20px 22px 32px;
       display: grid;
-      grid-template-columns: 360px minmax(0, 1fr);
-      gap: 16px;
+      gap: 18px;
+    }
+
+    /* Clean 4-card overview strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+    }
+
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--cyan);
+      border-radius: 6px;
+      padding: 14px 16px;
+    }
+
+    .kpi.amber { border-left-color: var(--amber); }
+    .kpi.green { border-left-color: var(--green); }
+    .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .kpi-val {
+      font-size: 24px;
+      font-weight: 800;
+      color: #fff;
+      margin: 4px 0 2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-sub { font-size: 12px; color: var(--ink-2); }
+
+    .grid-main {
+      display: grid;
+      grid-template-columns: 370px minmax(0, 1fr);
+      gap: 18px;
       align-items: start;
     }
 
     @media (max-width: 960px) {
-      main { grid-template-columns: 1fr; }
+      .grid-main { grid-template-columns: 1fr; }
     }
 
     .panel {
       background: var(--panel);
       border: 1px solid var(--line);
-      border-radius: 6px;
+      border-radius: 7px;
       overflow: hidden;
     }
 
     .p-head {
-      padding: 11px 14px;
+      padding: 13px 16px;
       background: var(--panel-2);
       border-bottom: 1px solid var(--line);
       display: flex;
@@ -104,132 +155,141 @@
       flex-wrap: wrap;
     }
 
-    .p-title {
-      font-size: 12.5px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: #dbe4f0;
-    }
+    .p-title { font-size: 14px; font-weight: 700; color: #fff; }
+    .p-sub { font-size: 12px; color: var(--muted); }
 
     .bay-grid {
-      padding: 12px;
+      padding: 14px;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
+      gap: 12px;
     }
 
     .bay-tile {
       background: var(--bg);
       border: 1px solid var(--line);
-      border-left: 3px solid var(--cyan);
-      border-radius: 4px;
-      padding: 10px 11px;
+      border-left: 3px solid #64748b;
+      border-radius: 6px;
+      padding: 12px 13px;
       display: grid;
-      gap: 4px;
+      gap: 5px;
     }
 
     .bay-tile.load { border-left-color: var(--amber); }
-    .bay-tile.idle { border-left-color: #475569; }
 
     .bay-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
       font-family: ui-monospace, Consolas, monospace;
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 700;
+      color: #fff;
     }
 
     .temp {
       font-family: ui-monospace, Consolas, monospace;
-      font-size: 19px;
+      font-size: 21px;
       font-weight: 800;
       color: var(--cyan);
+      font-variant-numeric: tabular-nums;
     }
 
     .bay-tile.load .temp { color: var(--amber); }
-    .bay-desc { font-size: 11.5px; color: var(--muted); }
-    .bay-cid { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #cbd5e1; }
+    .bay-desc { font-size: 12.5px; color: var(--ink-2); }
+    .bay-cid { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: var(--muted); }
 
     .tag {
-      font-size: 10.5px;
+      display: inline-block;
+      font-size: 11px;
       font-weight: 700;
-      padding: 1px 6px;
-      border-radius: 3px;
-      font-family: ui-monospace, Consolas, monospace;
+      padding: 2px 8px;
+      border-radius: 4px;
+      white-space: nowrap;
     }
 
-    .tag-ok { background: rgba(34, 197, 94, 0.16); color: #86efac; }
-    .tag-load { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
-    .tag-idle { background: rgba(148, 163, 184, 0.15); color: #94a3b8; }
+    .tag-ok { background: var(--green-soft); color: #86efac; }
+    .tag-load { background: var(--amber-soft); color: #fcd34d; }
+    .tag-idle { background: var(--idle-soft); color: var(--ink-2); }
 
-    .tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
     .search {
       background: var(--bg);
       border: 1px solid var(--line);
       color: var(--ink);
-      padding: 5px 9px;
-      border-radius: 4px;
-      font-size: 12px;
-      width: 170px;
+      padding: 6px 11px;
+      border-radius: 5px;
+      font-family: inherit;
+      font-size: 12.5px;
+      width: 185px;
       outline: none;
     }
 
+    .search::placeholder { color: var(--muted); }
     .search:focus { border-color: var(--amber); }
 
-    .f-btn {
-      background: var(--bg);
+    .seg-wrap {
+      display: inline-flex;
       border: 1px solid var(--line);
+      border-radius: 5px;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    .f-btn {
+      background: transparent;
+      border: 0;
+      border-right: 1px solid var(--line);
       color: var(--muted);
-      padding: 5px 9px;
-      border-radius: 4px;
-      font-size: 11.5px;
+      padding: 6px 11px;
+      font-family: inherit;
+      font-size: 12px;
       font-weight: 700;
       cursor: pointer;
     }
 
-    .f-btn.active {
-      background: var(--amber);
-      color: #11161c;
-      border-color: var(--amber);
-    }
+    .f-btn:last-child { border-right: 0; }
+    .f-btn.active { background: var(--amber); color: #11161e; }
 
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 12.5px;
+      font-size: 13px;
     }
 
     th {
       text-align: left;
-      padding: 9px 12px;
-      font-size: 11px;
+      padding: 11px 14px;
+      font-size: 11.5px;
       color: var(--muted);
-      background: #161b23;
+      background: #151b24;
       border-bottom: 1px solid var(--line);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
+      white-space: nowrap;
     }
 
     td {
-      padding: 10px 12px;
+      padding: 13px 14px;
       border-bottom: 1px solid var(--line);
       vertical-align: middle;
     }
 
+    tbody tr:last-child td { border-bottom: 0; }
     tbody tr:hover { background: var(--panel-2); }
     .mono { font-family: ui-monospace, Consolas, monospace; }
+    .sub-line { font-size: 12px; color: var(--muted); margin-top: 2px; }
 
     .act-btn {
       background: transparent;
       border: 1px solid var(--line);
-      color: #dbe4f0;
-      padding: 3px 9px;
-      border-radius: 3px;
-      font-size: 11.5px;
+      color: var(--ink);
+      padding: 5px 11px;
+      border-radius: 5px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
       cursor: pointer;
+      white-space: nowrap;
     }
 
     .act-btn:hover { border-color: var(--amber); color: var(--amber); }
@@ -237,14 +297,72 @@
     footer {
       border-top: 1px solid var(--line);
       background: var(--panel);
-      padding: 9px 20px;
-      font-size: 11.5px;
+      padding: 10px 22px;
+      font-size: 12px;
       color: var(--muted);
       display: flex;
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 8px;
     }
+
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 10, 16, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 40;
+    }
+
+    .modal-bg.open { display: flex; }
+
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-top: 3px solid var(--amber);
+      border-radius: 7px;
+      max-width: 440px;
+      width: 100%;
+      padding: 20px 22px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .modal h2 { font-size: 15.5px; color: #fff; }
+    .field { display: grid; gap: 4px; }
+    .field label { font-size: 12px; color: var(--ink-2); font-weight: 600; }
+    .m-in {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      color: var(--ink);
+      border-radius: 5px;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+    }
+    .m-in:focus { border-color: var(--amber); }
+
+    .m-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      background: var(--panel-2);
+      color: #fff;
+      border: 1px solid var(--line);
+      border-left: 4px solid var(--amber);
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      display: none;
+      z-index: 50;
+    }
+    .toast.show { display: block; }
   </style>
 </head>
 <body>
@@ -253,66 +371,132 @@
       <span class="code-badge">WMS-SKL</span>
       <div>
         <div class="hub-name">อันดามัน โคลด์เชน แอนด์ โลจิสติกส์</div>
-        <div class="hub-sub">ศูนย์กระจายสินค้าห้องเย็น จ.สงขลา · กะปฏิบัติงานเช้า</div>
+        <div class="hub-sub">ศูนย์กระจายสินค้าห้องเย็น จ.สงขลา · ระบบจัดการช่องจอดและตู้สินค้า</div>
       </div>
     </div>
     <div class="bar-right">
-      <span><span class="dot-live"></span>GATE-SYNC OK</span>
-      <span>10.10.30.10:80</span>
-      <span id="wms-clock">--:--:--</span>
+      <button class="btn-gatein" id="open-gatein" type="button">+ รับรถเข้าคลัง</button>
+      <span class="mono"><span class="dot-live"></span>10.10.30.10</span>
+      <span class="mono" id="wms-clock">--:--:--</span>
     </div>
   </header>
 
-  <main>
-    <section class="panel">
-      <div class="p-head">
-        <span class="p-title">สถานะห้องเย็น & ช่องโหลด (Cold Bays)</span>
-        <span class="mono" style="font-size:11px;color:#93a1b5;">4 BAYS</span>
+  <div class="wrap">
+    <section class="kpi-grid">
+      <div class="kpi amber">
+        <div class="kpi-label">กำลังโหลดที่ช่องจอด</div>
+        <div class="kpi-val" id="k-loading">0 คัน</div>
+        <div class="kpi-sub">กำลังขนถ่ายสินค้าลงตู้แช่</div>
       </div>
-      <div class="bay-grid" id="bay-grid"></div>
+      <div class="kpi green">
+        <div class="kpi-label">ปล่อยรถออกเดินทางแล้ว</div>
+        <div class="kpi-val" id="k-transit">0 คัน</div>
+        <div class="kpi-sub">รอบจัดส่งประจำวันนี้</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">ช่องจอดว่างพร้อมรับตู้</div>
+        <div class="kpi-val" id="k-idle">0 ช่อง</div>
+        <div class="kpi-sub">จากทั้งหมด 4 ช่องโหลด (BAY-01..04)</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">สถานะเซนเซอร์ห้องเย็น</div>
+        <div class="kpi-val" style="color:#38bdf8;">ปกติ 4/4</div>
+        <div class="kpi-sub">อัปเดตอุณหภูมิอัตโนมัติทุก 2 วิ</div>
+      </div>
     </section>
 
-    <section class="panel">
-      <div class="p-head">
-        <span class="p-title">บันทึกการเข้า-ออกรถบรรทุกและตู้สินค้า (Gate Manifest)</span>
-        <div class="tools">
-          <input class="search" id="w-search" type="search" placeholder="เลขตู้, ทะเบียนรถ..." />
-          <button class="f-btn active" data-s="all" type="button">ทั้งหมด</button>
-          <button class="f-btn" data-s="loading" type="button">กำลังโหลด</button>
-          <button class="f-btn" data-s="transit" type="button">ออกเดินทางแล้ว</button>
+    <section class="grid-main">
+      <div class="panel">
+        <div class="p-head">
+          <div>
+            <div class="p-title">สถานะห้องเย็น &amp; ช่องโหลด</div>
+            <div class="p-sub">ซิงก์อัตโนมัติกับตารางเข้า-ออกรถ</div>
+          </div>
+          <span class="mono" style="font-size:11.5px;color:#9eb0c7;">4 BAYS</span>
+        </div>
+        <div class="bay-grid" id="bay-grid"></div>
+      </div>
+
+      <div class="panel">
+        <div class="p-head">
+          <div>
+            <div class="p-title">บันทึกการเข้า-ออกรถบรรทุก (Gate Manifest)</div>
+            <div class="p-sub">กด "ปล่อยรถออก" เพื่ออัปเดตสถานะรถและคืนช่องจอดว่าง</div>
+          </div>
+          <div class="tools">
+            <input class="search" id="w-search" type="search" placeholder="ค้นหาเลขตู้, ทะเบียนรถ..." />
+            <div class="seg-wrap">
+              <button class="f-btn active" data-s="all" type="button">ทั้งหมด</button>
+              <button class="f-btn" data-s="loading" type="button">กำลังโหลด</button>
+              <button class="f-btn" data-s="transit" type="button">ออกเดินทาง</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>เลขตู้ / ทะเบียนรถ</th>
+                <th>ช่องจอด</th>
+                <th>ปลายทางจัดส่ง</th>
+                <th>อุณหภูมิ</th>
+                <th>สถานะ</th>
+                <th>จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="gate-body"></tbody>
+          </table>
         </div>
       </div>
-
-      <div style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>เลขตู้คอนเทนเนอร์</th>
-              <th>ทะเบียนรถ</th>
-              <th>ช่องจอด</th>
-              <th>ปลายทาง</th>
-              <th>อุณหภูมิตู้</th>
-              <th>สถานะ</th>
-              <th>อัปเดต</th>
-            </tr>
-          </thead>
-          <tbody id="gate-body"></tbody>
-        </table>
-      </div>
     </section>
-  </main>
+  </div>
 
   <footer>
     <span>Andaman Cold-Chain &amp; Logistics Co., Ltd. · Songkhla Distribution Center</span>
     <span class="mono">Internal LAN · 10.10.30.10:80</span>
   </footer>
 
+  <!-- Gate-In Modal -->
+  <div class="modal-bg" id="gatein-modal">
+    <form class="modal" id="gatein-form">
+      <h2>รับรถเข้าช่องจอดใหม่ (Gate-In)</h2>
+      <div class="field">
+        <label>เลขตู้คอนเทนเนอร์</label>
+        <input id="g-cid" class="m-in mono" required placeholder="เช่น MSKU-884120-7" />
+      </div>
+      <div class="field">
+        <label>ทะเบียนรถบรรทุก</label>
+        <input id="g-plate" class="m-in" required placeholder="เช่น 70-9124 สข" />
+      </div>
+      <div class="field">
+        <label>เลือกช่องจอด (Bay)</label>
+        <select id="g-bay" class="m-in">
+          <option value="BAY-04">BAY-04 (ว่าง · -20.1°C)</option>
+          <option value="BAY-01">BAY-01 (-18.4°C)</option>
+          <option value="BAY-02">BAY-02 (-16.9°C)</option>
+          <option value="BAY-03">BAY-03 (+4.2°C)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>ปลายทางจัดส่ง</label>
+        <input id="g-dest" class="m-in" required placeholder="เช่น ท่าเรือน้ำลึกสงขลา" />
+      </div>
+      <div class="m-foot">
+        <button class="act-btn" id="g-cancel" type="button">ยกเลิก</button>
+        <button class="btn-gatein" type="submit">บันทึกรับรถเข้า</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
   <script>
     const BAYS = [
-      { id: "BAY-01", temp: "-18.4°C", cargo: "กุ้งขาวแช่แข็งส่งออก" },
-      { id: "BAY-02", temp: "-16.9°C", cargo: "เนื้อปลาทูน่ากระป๋อง" },
-      { id: "BAY-03", temp: "+4.2°C", cargo: "ผลไม้สดควบคุมอุณหภูมิ" },
-      { id: "BAY-04", temp: "-20.1°C", cargo: "พร้อมรับตู้รอบบ่าย" }
+      { id: "BAY-01", baseTemp: -18.4, cargo: "กุ้งขาวแช่แข็งส่งออก" },
+      { id: "BAY-02", baseTemp: -16.9, cargo: "เนื้อปลาทูน่ากระป๋อง" },
+      { id: "BAY-03", baseTemp: 4.2, cargo: "ผลไม้สดควบคุมอุณหภูมิ" },
+      { id: "BAY-04", baseTemp: -20.1, cargo: "ห้องแช่แข็งสำรองรอบบ่าย" }
     ];
 
     const MANIFEST = [
@@ -324,27 +508,46 @@
 
     let cur = "all";
 
-    function renderBays() {
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove("show"), 3200);
+    }
+
+    function fmtTemp(val) {
+      return (val > 0 ? "+" : "") + val.toFixed(1) + "°C";
+    }
+
+    function renderBays(jitter) {
+      let busyCount = 0;
       const grid = document.getElementById("bay-grid");
       grid.innerHTML = BAYS.map(b => {
         const active = MANIFEST.find(m => m.bay === b.id && m.status === "loading");
-        const tileCls = active ? "load" : "idle";
-        const tagCls = active ? "tag-load" : "tag-idle";
-        const tagText = active ? "LOADING" : "IDLE";
-        const cidText = active ? active.cid : "ว่าง · ไม่มีตู้เทียบท่า";
+        if (active) busyCount++;
+        const delta = jitter ? (Math.random() - 0.5) * 0.2 : 0;
+        const tempStr = fmtTemp(b.baseTemp + delta);
         return `
-          <div class="bay-tile ${tileCls}">
-            <div class="bay-top"><span>${b.id}</span><span class="tag ${tagCls}">${tagText}</span></div>
-            <div class="temp">${b.temp}</div>
+          <div class="bay-tile ${active ? "load" : ""}">
+            <div class="bay-top">
+              <span>${b.id}</span>
+              <span class="tag ${active ? "tag-load" : "tag-idle"}">${active ? "กำลังโหลด" : "ว่าง"}</span>
+            </div>
+            <div class="temp">${tempStr}</div>
             <div class="bay-desc">${b.cargo}</div>
-            <div class="bay-cid">${cidText}</div>
+            <div class="bay-cid">${active ? active.cid : "พร้อมรับตู้เทียบท่า"}</div>
           </div>
         `;
       }).join("");
+
+      document.getElementById("k-loading").textContent = MANIFEST.filter(m => m.status === "loading").length + " คัน";
+      document.getElementById("k-transit").textContent = MANIFEST.filter(m => m.status === "transit").length + " คัน";
+      document.getElementById("k-idle").textContent = (BAYS.length - busyCount) + " ช่อง";
     }
 
     function render() {
-      renderBays();
+      renderBays(false);
       const q = document.getElementById("w-search").value.trim().toLowerCase();
       const rows = MANIFEST.filter(m => {
         if (cur !== "all" && m.status !== cur) return false;
@@ -355,15 +558,17 @@
       const tbody = document.getElementById("gate-body");
       tbody.innerHTML = rows.map(m => `
         <tr>
-          <td class="mono"><strong>${m.cid}</strong></td>
-          <td>${m.plate}</td>
+          <td>
+            <div class="mono" style="font-weight:700;color:#fff;">${m.cid}</div>
+            <div class="sub-line">ทะเบียน ${m.plate}</div>
+          </td>
           <td class="mono">${m.bay}</td>
           <td>${m.dest}</td>
-          <td class="mono" style="color:#38bdf8;">${m.temp}</td>
-          <td><span class="tag ${m.status === "loading" ? "tag-load" : "tag-ok"}">${m.status === "loading" ? "LOADING" : "DISPATCHED"}</span></td>
-          <td><button class="act-btn" data-cid="${m.cid}" type="button">${m.status === "loading" ? "ปล่อยรถออก" : "ย้อนกลับ"}</button></td>
+          <td class="mono" style="color:#38bdf8;font-weight:700;">${m.temp}</td>
+          <td><span class="tag ${m.status === "loading" ? "tag-load" : "tag-ok"}">${m.status === "loading" ? "กำลังโหลด" : "ออกเดินทางแล้ว"}</span></td>
+          <td><button class="act-btn" data-cid="${m.cid}" type="button">${m.status === "loading" ? "ปล่อยรถออก" : "ดึงกลับช่องจอด"}</button></td>
         </tr>
-      `).join("") || `<tr><td colspan="7" style="text-align:center;color:#93a1b5;padding:22px;">ไม่พบรายการตู้สินค้า</td></tr>`;
+      `).join("") || `<tr><td colspan="6" style="text-align:center;color:#9eb0c7;padding:24px;">ไม่พบรายการตู้สินค้าที่ค้นหา</td></tr>`;
 
       tbody.querySelectorAll(".act-btn").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -371,6 +576,7 @@
           if (!item) return;
           item.status = item.status === "loading" ? "transit" : "loading";
           render();
+          showToast(item.status === "transit" ? "ปล่อยรถ " + item.cid + " ออกจากคลังแล้ว" : "ดึงตู้ " + item.cid + " กลับเข้าช่องโหลด");
         });
       });
     }
@@ -384,10 +590,33 @@
       });
     });
 
+    const gModal = document.getElementById("gatein-modal");
+    document.getElementById("open-gatein").addEventListener("click", () => gModal.classList.add("open"));
+    document.getElementById("g-cancel").addEventListener("click", () => gModal.classList.remove("open"));
+    document.getElementById("gatein-form").addEventListener("submit", e => {
+      e.preventDefault();
+      const cid = document.getElementById("g-cid").value.trim().toUpperCase();
+      const plate = document.getElementById("g-plate").value.trim();
+      const bay = document.getElementById("g-bay").value;
+      const dest = document.getElementById("g-dest").value.trim();
+      if (!cid || !plate || !dest) return;
+      const bayObj = BAYS.find(b => b.id === bay);
+      MANIFEST.unshift({
+        cid, plate, bay, dest,
+        temp: bayObj ? fmtTemp(bayObj.baseTemp) : "-18.0°C",
+        status: "loading"
+      });
+      gModal.classList.remove("open");
+      document.getElementById("gatein-form").reset();
+      render();
+      showToast("รับรถ " + cid + " เข้าช่อง " + bay + " เรียบร้อยแล้ว");
+    });
+
     document.getElementById("w-search").addEventListener("input", render);
     function tick() { document.getElementById("wms-clock").textContent = new Date().toLocaleTimeString("th-TH"); }
     tick();
     setInterval(tick, 1000);
+    setInterval(() => renderBays(true), 2500);
     render();
   </script>
 </body>
