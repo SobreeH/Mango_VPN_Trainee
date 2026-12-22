@@ -329,44 +329,26 @@
       padding: 13px 16px 13px 13px;
       border-bottom: 1px solid var(--border);
       border-left: 4px solid var(--border-strong);
+      background: #ffffff;
       cursor: pointer;
       display: grid;
       gap: 5px;
       transition: background 140ms ease, border-left-width 120ms ease;
     }
 
-    .t-row.row-open {
-      border-left-color: #d97706;
-      background: #fffdf5;
-    }
-    .t-row.row-open:hover { background: #fef9e7; }
-    .t-row.row-open.selected { background: #fef3c7; border-left-width: 5px; }
-
-    .t-row.row-progress {
-      border-left-color: #0284c7;
-      background: #f5faff;
-    }
-    .t-row.row-progress:hover { background: #eaf5ff; }
-    .t-row.row-progress.selected { background: #e0f2fe; border-left-width: 5px; }
-
-    .t-row.row-done {
-      border-left-color: var(--mango);
-      background: #f6fbf4;
-    }
-    .t-row.row-done:hover { background: #edf8ea; }
-    .t-row.row-done.selected { background: #e2f4dc; border-left-width: 5px; }
-
-    /* Urgent P1 stands out in bold red */
-    .t-row.row-urgent {
-      border-left-color: #dc2626;
-      background: #fef2f2;
-    }
-    .t-row.row-urgent:hover { background: #fee2e2; }
-    .t-row.row-urgent.selected { background: #fecaca; border-left-width: 5px; }
-
+    .t-row:hover { background: #f8faf8; }
     .t-row.selected {
-      box-shadow: inset 0 0 0 1px rgba(23, 33, 25, 0.08);
+      background: #f4f7f4;
+      border-left-width: 5px;
+      box-shadow: inset 0 0 0 1px rgba(23, 33, 25, 0.06);
     }
+
+    .t-row.row-open { border-left-color: #d97706; }
+    .t-row.row-progress { border-left-color: #0284c7; }
+    .t-row.row-done { border-left-color: var(--mango); }
+
+    /* Urgent P1 stands out with a bold red left accent bar */
+    .t-row.row-urgent { border-left-color: #dc2626; }
 
     .t-row.flash {
       animation: rowFlash 1.4s ease;
