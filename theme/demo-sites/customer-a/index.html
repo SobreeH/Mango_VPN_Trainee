@@ -3,442 +3,532 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Siam Construct ERP — Customer A Internal Portal</title>
+  <title>SC-ERP v4.2 — บจก. สยาม คอนสตรัค (ระบบจัดซื้อและบัญชีโครงการ)</title>
   <style>
     :root {
-      --navy-950: #0b1324;
-      --navy-900: #111c33;
-      --navy-800: #1e2d4d;
-      --gold-500: #d97706;
-      --gold-400: #f59e0b;
-      --gold-100: #fef3c7;
-      --bg: #f1f5f9;
-      --card: #ffffff;
-      --ink: #0f172a;
-      --muted: #64748b;
-      --line: #cbd5e1;
+      --navy: #1b2a4a;
+      --navy-dark: #121d35;
+      --gold: #c27803;
+      --gold-soft: #fef9ec;
+      --bg: #eef1f5;
+      --paper: #ffffff;
+      --line: #d4dce6;
+      --ink: #182230;
+      --muted: #5b697c;
+      --ok-bg: #e6f4ea;
+      --ok-tx: #1e6b34;
+      --wait-bg: #fef3c7;
+      --wait-tx: #92400e;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: "Noto Sans Thai", "Segoe UI", system-ui, -apple-system, sans-serif;
+      font-family: "Noto Sans Thai", "Tahoma", "Segoe UI", sans-serif;
       background: var(--bg);
       color: var(--ink);
-      min-height: 100vh;
-      display: grid;
-      grid-template-columns: 256px minmax(0, 1fr);
-    }
-
-    @media (max-width: 820px) {
-      body { grid-template-columns: 1fr; }
-      aside.sidebar { display: none; }
-    }
-
-    aside.sidebar {
-      background: var(--navy-950);
-      color: #e2e8f0;
-      padding: 24px 18px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      border-right: 3px solid var(--gold-500);
-    }
-
-    .cust-logo {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding-bottom: 20px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-      margin-bottom: 20px;
-    }
-
-    .logo-mark {
-      width: 40px;
-      height: 40px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, var(--gold-400), var(--gold-500));
-      color: var(--navy-950);
-      font-weight: 900;
-      font-size: 18px;
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
-    }
-
-    .logo-title { font-size: 15px; font-weight: 800; color: #fff; }
-    .logo-sub { font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.06em; }
-
-    .nav-group-label {
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: #64748b;
-      margin: 12px 10px 8px;
-      font-weight: 700;
-    }
-
-    .side-link {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 10px 12px;
-      border-radius: 9px;
       font-size: 13.5px;
-      font-weight: 600;
-      color: #cbd5e1;
-      margin-bottom: 4px;
-      cursor: pointer;
-    }
-
-    .side-link.active {
-      background: var(--navy-800);
-      color: #fef3c7;
-      border-left: 3px solid var(--gold-400);
-    }
-
-    .zone-box {
-      background: rgba(245, 158, 11, 0.12);
-      border: 1px solid rgba(245, 158, 11, 0.35);
-      border-radius: 12px;
-      padding: 12px;
-      font-size: 12px;
-      color: #fde68a;
-    }
-
-    .zone-box code {
-      display: block;
-      margin-top: 4px;
-      font-family: ui-monospace, Consolas, monospace;
-      color: #fff;
-      font-size: 12px;
-    }
-
-    .workspace {
+      line-height: 1.5;
+      min-height: 100vh;
       display: flex;
       flex-direction: column;
-      min-width: 0;
     }
 
-    .header-bar {
-      background: var(--card);
-      border-bottom: 1px solid var(--line);
-      padding: 16px 28px;
+    header.erp-top {
+      background: var(--navy);
+      color: #fff;
+      padding: 0 24px;
+      height: 52px;
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-    }
-
-    .header-bar h1 { font-size: 19px; font-weight: 800; color: var(--navy-900); }
-    .header-meta { font-size: 12.5px; color: var(--muted); }
-
-    .vpn-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 14px;
-      border-radius: 999px;
-      background: var(--navy-900);
-      color: #fde68a;
-      font-size: 12px;
-      font-weight: 700;
-    }
-
-    .content {
-      padding: 24px 28px 40px;
-      display: grid;
-      gap: 20px;
-    }
-
-    .summary-row {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 16px;
     }
 
-    .stat-card {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-top: 4px solid var(--navy-900);
-      border-radius: 12px;
-      padding: 16px 18px;
+    .erp-brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
     }
 
-    .stat-card.accent { border-top-color: var(--gold-500); }
-    .stat-label { font-size: 12px; color: var(--muted); font-weight: 700; text-transform: uppercase; }
-    .stat-value { font-size: 26px; font-weight: 800; color: var(--navy-900); margin: 6px 0 2px; }
-    .stat-note { font-size: 12px; color: var(--muted); }
+    .erp-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 4px;
+      background: var(--gold);
+      color: #fff;
+      font-weight: 800;
+      font-size: 13px;
+      display: grid;
+      place-items: center;
+    }
 
-    .card {
-      background: var(--card);
+    .erp-name { font-size: 14.5px; font-weight: 700; }
+    .erp-ver { font-size: 11px; color: #b7c5dd; margin-left: 6px; font-family: ui-monospace, Consolas, monospace; }
+
+    .erp-user {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 12px;
+      color: #d6e0f0;
+    }
+
+    nav.subbar {
+      background: var(--paper);
+      border-bottom: 1px solid var(--line);
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .tabs { display: flex; gap: 4px; }
+    .tab {
+      padding: 11px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      border-bottom: 2px solid transparent;
+    }
+
+    .tab.active {
+      color: var(--navy);
+      border-bottom-color: var(--gold);
+    }
+
+    .fy-tag {
+      font-size: 12px;
+      color: var(--muted);
+      font-family: ui-monospace, Consolas, monospace;
+    }
+
+    main {
+      flex: 1;
+      max-width: 1180px;
+      width: 100%;
+      margin: 20px auto 36px;
+      padding: 0 20px;
+      display: grid;
+      gap: 16px;
+    }
+
+    .strip {
+      background: var(--paper);
       border: 1px solid var(--line);
-      border-radius: 14px;
+      border-radius: 6px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    }
+
+    .strip-cell {
+      padding: 14px 18px;
+      border-right: 1px solid var(--line);
+    }
+
+    .strip-cell:last-child { border-right: 0; }
+    .strip-label { font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
+    .strip-val { font-size: 20px; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; }
+    .strip-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+    .ledger {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 6px;
       overflow: hidden;
     }
 
-    .card-head {
-      padding: 16px 20px;
+    .ledger-head {
+      padding: 14px 18px;
       border-bottom: 1px solid var(--line);
+      background: #f8fafc;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
     }
 
-    .card-title { font-size: 15px; font-weight: 800; color: var(--navy-900); }
+    .ledger-title { font-size: 14.5px; font-weight: 700; color: var(--navy); }
 
-    .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
-    .filter-tab {
+    .btn-tab {
       border: 1px solid var(--line);
-      background: #f8fafc;
+      background: var(--paper);
       color: var(--muted);
-      padding: 6px 12px;
-      border-radius: 8px;
+      padding: 5px 11px;
+      border-radius: 4px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-tab.active {
+      background: var(--navy);
+      color: #fff;
+      border-color: var(--navy);
+    }
+
+    .btn-print {
+      border: 1px solid var(--navy);
+      background: var(--paper);
+      color: var(--navy);
+      padding: 5px 12px;
+      border-radius: 4px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-print:hover { background: var(--navy); color: #fff; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    th {
+      text-align: left;
+      padding: 10px 14px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+      background: #f3f6fa;
+      border-bottom: 1px solid var(--line);
+      white-space: nowrap;
+    }
+
+    th.num, td.num { text-align: right; }
+
+    td {
+      padding: 11px 14px;
+      border-bottom: 1px solid #e7ecf2;
+      vertical-align: middle;
+    }
+
+    tbody tr:hover { background: var(--gold-soft); }
+
+    .doc-no { font-family: ui-monospace, Consolas, monospace; font-weight: 700; color: var(--navy); }
+
+    .st {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 3px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .st-ok { background: var(--ok-bg); color: var(--ok-tx); }
+    .st-wait { background: var(--wait-bg); color: var(--wait-tx); }
+
+    .link-btn {
+      border: 1px solid var(--line);
+      background: var(--paper);
+      color: var(--navy);
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .link-btn:hover { border-color: var(--navy); background: #f1f5f9; }
+
+    footer {
+      border-top: 1px solid var(--line);
+      background: var(--paper);
+      padding: 10px 24px;
+      font-size: 11.5px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(18, 29, 53, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 40;
+    }
+
+    .modal-bg.open { display: flex; }
+
+    .po-sheet {
+      background: #fff;
+      width: 100%;
+      max-width: 560px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 24px 26px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+    }
+
+    .po-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding-bottom: 14px;
+      border-bottom: 2px solid var(--navy);
+      margin-bottom: 14px;
+    }
+
+    .po-co { font-size: 15px; font-weight: 700; color: var(--navy); }
+    .po-tax { font-size: 11.5px; color: var(--muted); }
+    .po-badge { font-size: 13px; font-weight: 800; color: var(--gold); text-align: right; }
+
+    .po-line {
+      display: flex;
+      justify-content: space-between;
+      padding: 7px 0;
+      border-bottom: 1px dashed var(--line);
+      font-size: 13px;
+    }
+
+    .po-total {
+      display: flex;
+      justify-content: space-between;
+      padding: 11px 0 4px;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--navy);
+    }
+
+    .po-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 18px;
+    }
+
+    .btn-approve {
+      background: #1e6b34;
+      color: #fff;
+      border: 0;
+      padding: 7px 14px;
+      border-radius: 4px;
       font-size: 12.5px;
       font-weight: 700;
       cursor: pointer;
     }
 
-    .filter-tab.active {
-      background: var(--navy-900);
-      color: #fde68a;
-      border-color: var(--navy-900);
-    }
-
-    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-    th {
-      text-align: left;
-      padding: 11px 18px;
-      font-size: 11.5px;
-      text-transform: uppercase;
-      color: var(--muted);
-      background: #f8fafc;
-      border-bottom: 1px solid var(--line);
-    }
-    td { padding: 13px 18px; border-bottom: 1px solid #e2e8f0; }
-    tbody tr:hover { background: #fffbeb; }
-
-    .pill {
-      display: inline-block;
-      padding: 3px 10px;
-      border-radius: 6px;
-      font-size: 11.5px;
-      font-weight: 700;
-    }
-
-    .pill-ok { background: #dcfce7; color: #166534; }
-    .pill-wait { background: var(--gold-100); color: #b45309; }
-
-    .btn-view {
-      border: 1px solid var(--navy-800);
-      background: transparent;
-      color: var(--navy-900);
-      padding: 5px 12px;
-      border-radius: 7px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .btn-view:hover { background: var(--navy-900); color: #fff; }
-
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(11, 19, 36, 0.6);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 50;
-    }
-
-    .modal-backdrop.open { display: flex; }
-
-    .modal {
-      background: #fff;
-      border-radius: 14px;
-      max-width: 460px;
-      width: 100%;
-      padding: 22px 24px;
-      border-top: 5px solid var(--gold-500);
-      box-shadow: 0 20px 44px rgba(15, 23, 42, 0.35);
-    }
-
-    .modal h2 { font-size: 17px; color: var(--navy-900); margin-bottom: 10px; }
-    .modal-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #e2e8f0; font-size: 13.5px; }
-    .modal-close {
-      margin-top: 16px;
-      width: 100%;
-      padding: 10px;
-      border: 0;
-      border-radius: 9px;
-      background: var(--navy-900);
+    .btn-close {
+      background: var(--navy);
       color: #fff;
-      font-weight: 700;
+      border: 0;
+      padding: 7px 14px;
+      border-radius: 4px;
+      font-size: 12.5px;
+      font-weight: 600;
       cursor: pointer;
     }
   </style>
 </head>
 <body>
-  <aside class="sidebar">
-    <div>
-      <div class="cust-logo">
-        <div class="logo-mark">SC</div>
-        <div>
-          <div class="logo-title">Siam Construct</div>
-          <div class="logo-sub">Customer A · ERP</div>
-        </div>
-      </div>
-
-      <div class="nav-group-label">ระบบบัญชีโครงการ</div>
-      <div class="side-link active"><span>ใบสั่งซื้อ (PO)</span><span>4</span></div>
-      <div class="side-link"><span>งบประมาณโครงการ</span><span>3</span></div>
-      <div class="side-link"><span>คู่ค้าและผู้รับเหมา</span><span>18</span></div>
-      <div class="side-link"><span>รายงานเบิกจ่าย</span><span>—</span></div>
-    </div>
-
-    <div class="zone-box">
-      <strong>Customer A Private Zone</strong>
-      <code>10.10.20.10:80 (ALLOWED)</code>
-      <code>10.10.20.10:8080 (BLOCKED)</code>
-    </div>
-  </aside>
-
-  <div class="workspace">
-    <header class="header-bar">
+  <header class="erp-top">
+    <div class="erp-brand">
+      <div class="erp-mark">SC</div>
       <div>
-        <h1>ระบบบริหารจัดซื้อและโครงการ — บริษัท สยาม คอนสตรัค จำกัด (ลูกค้า A)</h1>
-        <div class="header-meta">ข้อมูลภายในองค์กรลูกค้า A · เข้าถึงผ่าน MANGO VPN Routing Peer เท่านั้น</div>
+        <span class="erp-name">บริษัท สยาม คอนสตรัค จำกัด</span>
+        <span class="erp-ver">SC-ERP v4.2</span>
       </div>
-      <div class="vpn-pill">
-        <span>●</span>
-        <span>Customer A · 10.10.20.10</span>
-        <span id="clock-a">--:--:--</span>
-      </div>
-    </header>
-
-    <div class="content">
-      <section class="summary-row">
-        <div class="stat-card">
-          <div class="stat-label">โครงการที่กำลังก่อสร้าง</div>
-          <div class="stat-value">3 โครงการ</div>
-          <div class="stat-note">กรุงเทพฯ · ชลบุรี · ภูเก็ต</div>
-        </div>
-        <div class="stat-card accent">
-          <div class="stat-label">มูลค่าใบสั่งซื้อเดือนนี้</div>
-          <div class="stat-value">฿14.8M</div>
-          <div class="stat-note">ภายในวงเงินงบประมาณ Q4</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">รออนุมัติโดยผู้บริหาร</div>
-          <div class="stat-value">2 รายการ</div>
-          <div class="stat-note">อัปเดตล่าสุดวันนี้</div>
-        </div>
-        <div class="stat-card accent">
-          <div class="stat-label">ความปลอดภัยเครือข่าย</div>
-          <div class="stat-value">Zone 4</div>
-          <div class="stat-note">แยกวงเด็ดขาดจากลูกค้า B</div>
-        </div>
-      </section>
-
-      <section class="card">
-        <div class="card-head">
-          <div class="card-title">ทะเบียนใบสั่งซื้อวัสดุโครงการ (Purchase Orders)</div>
-          <div class="controls">
-            <button class="filter-tab active" data-st="all" type="button">ทั้งหมด</button>
-            <button class="filter-tab" data-st="approved" type="button">อนุมัติแล้ว</button>
-            <button class="filter-tab" data-st="pending" type="button">รออนุมัติ</button>
-          </div>
-        </div>
-        <div style="overflow-x:auto;">
-          <table>
-            <thead>
-              <tr>
-                <th>เลขที่ PO</th>
-                <th>โครงการ</th>
-                <th>รายการวัสดุ</th>
-                <th>ยอดสุทธิ</th>
-                <th>สถานะ</th>
-                <th>จัดการ</th>
-              </tr>
-            </thead>
-            <tbody id="po-tbody"></tbody>
-          </table>
-        </div>
-      </section>
     </div>
-  </div>
+    <div class="erp-user">
+      <span>ผู้ใช้งาน: วิชัย ช. (ฝ่ายบัญชีจัดซื้อ)</span>
+      <span id="erp-time">--:--</span>
+    </div>
+  </header>
 
-  <div class="modal-backdrop" id="po-modal">
-    <div class="modal">
-      <h2 id="m-title">รายละเอียดใบสั่งซื้อ</h2>
-      <div class="modal-row"><span>โครงการ</span><strong id="m-project"></strong></div>
-      <div class="modal-row"><span>รายการ</span><strong id="m-item"></strong></div>
-      <div class="modal-row"><span>มูลค่า</span><strong id="m-amount"></strong></div>
-      <div class="modal-row"><span>โซนเครือข่าย</span><strong>Customer A (10.10.20.10:80)</strong></div>
-      <button class="modal-close" id="m-close" type="button">ปิดหน้าต่าง</button>
+  <nav class="subbar">
+    <div class="tabs">
+      <div class="tab active">ใบสั่งซื้อ (PO)</div>
+      <div class="tab">งบประมาณโครงการ</div>
+      <div class="tab">เจ้าหนี้การค้า</div>
+      <div class="tab">รายงานภาษีซื้อ</div>
+    </div>
+    <div class="fy-tag">ปีบัญชี 2569 · งวด 12/2569</div>
+  </nav>
+
+  <main>
+    <section class="strip">
+      <div class="strip-cell">
+        <div class="strip-label">ยอดสั่งซื้อรวมงวด ธ.ค. 2569</div>
+        <div class="strip-val">฿3,354,450.00</div>
+        <div class="strip-sub">รวมภาษีมูลค่าเพิ่ม 7%</div>
+      </div>
+      <div class="strip-cell">
+        <div class="strip-label">เอกสารอนุมัติแล้ว</div>
+        <div class="strip-val" id="k-ok">2 ฉบับ</div>
+        <div class="strip-sub">พร้อมออกใบรับของ (GR)</div>
+      </div>
+      <div class="strip-cell">
+        <div class="strip-label">รออนุมัติโดย ผจก.โครงการ</div>
+        <div class="strip-val" id="k-wait">2 ฉบับ</div>
+        <div class="strip-sub">เกินวงเงิน 500,000 บาท</div>
+      </div>
+      <div class="strip-cell">
+        <div class="strip-label">โครงการที่เปิดใช้งาน</div>
+        <div class="strip-val">3 โครงการ</div>
+        <div class="strip-sub">PRJ-6901 · PRJ-6904 · PRJ-6909</div>
+      </div>
+    </section>
+
+    <section class="ledger">
+      <div class="ledger-head">
+        <div class="ledger-title">ทะเบียนใบสั่งซื้อวัสดุโครงการ (Purchase Order Ledger)</div>
+        <div class="tools">
+          <button class="btn-tab active" data-f="all" type="button">ทั้งหมด</button>
+          <button class="btn-tab" data-f="approved" type="button">อนุมัติแล้ว</button>
+          <button class="btn-tab" data-f="pending" type="button">รออนุมัติ</button>
+          <button class="btn-print" type="button" onclick="window.print()">พิมพ์รายการ</button>
+        </div>
+      </div>
+
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>เลขที่เอกสาร</th>
+              <th>วันที่</th>
+              <th>รหัสโครงการ</th>
+              <th>ผู้ขาย (Vendor)</th>
+              <th>รายการหลัก</th>
+              <th class="num">ก่อน VAT</th>
+              <th class="num">VAT 7%</th>
+              <th class="num">ยอดสุทธิ (บาท)</th>
+              <th>สถานะ</th>
+              <th>เอกสาร</th>
+            </tr>
+          </thead>
+          <tbody id="po-rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>บริษัท สยาม คอนสตรัค จำกัด (สำนักงานใหญ่) · เลขประจำตัวผู้เสียภาษี 0105548019284</span>
+    <span style="font-family:ui-monospace,Consolas,monospace;">Internal LAN · 10.10.20.10:80</span>
+  </footer>
+
+  <div class="modal-bg" id="po-modal">
+    <div class="po-sheet">
+      <div class="po-header">
+        <div>
+          <div class="po-co">บริษัท สยาม คอนสตรัค จำกัด</div>
+          <div class="po-tax">เลขประจำตัวผู้เสียภาษี 0105548019284 (สำนักงานใหญ่)</div>
+        </div>
+        <div class="po-badge">
+          <div>ใบสั่งซื้อ (PO)</div>
+          <div id="m-doc" style="font-family:ui-monospace,Consolas,monospace;color:#1b2a4a;"></div>
+        </div>
+      </div>
+      <div class="po-line"><span>วันที่เอกสาร</span><strong id="m-date"></strong></div>
+      <div class="po-line"><span>โครงการ</span><strong id="m-proj"></strong></div>
+      <div class="po-line"><span>ผู้ขาย</span><strong id="m-vendor"></strong></div>
+      <div class="po-line"><span>รายการวัสดุ</span><strong id="m-item"></strong></div>
+      <div class="po-line"><span>มูลค่าก่อนภาษี</span><span id="m-sub"></span></div>
+      <div class="po-line"><span>ภาษีมูลค่าเพิ่ม 7%</span><span id="m-vat"></span></div>
+      <div class="po-total"><span>ยอดรวมสุทธิ</span><span id="m-net"></span></div>
+      <div class="po-actions">
+        <button class="btn-approve" id="m-approve" type="button">อนุมัติเอกสารนี้</button>
+        <button class="btn-close" id="m-close" type="button">ปิด</button>
+      </div>
     </div>
   </div>
 
   <script>
-    const POS = [
-      { id: "PO-2026-081", project: "อาคารสำนักงานพระราม 9", item: "เหล็กเส้นโครงสร้าง SD40 (40 ตัน)", amount: "฿1,120,000", status: "approved", label: "อนุมัติแล้ว" },
-      { id: "PO-2026-082", project: "คลังสินค้าแหลมฉบัง เฟส 2", item: "คอนกรีตผสมเสร็จ 350 ksc", amount: "฿685,000", status: "pending", label: "รออนุมัติ" },
-      { id: "PO-2026-083", project: "รีสอร์ตหาดกมลา ภูเก็ต", item: "ระบบไฟส่องสว่างและตู้ MDB", amount: "฿490,000", status: "approved", label: "อนุมัติแล้ว" },
-      { id: "PO-2026-084", project: "อาคารสำนักงานพระราม 9", item: "กระจกนิรภัย Laminate Low-E", amount: "฿840,000", status: "pending", label: "รออนุมัติ" }
+    const DOCS = [
+      { id: "PO6912-081", date: "19/12/2569", proj: "PRJ-6901 อาคารพระราม 9", vendor: "บมจ. ทาทา สตีล (ประเทศไทย)", item: "เหล็กข้ออ้อย SD40 16มม. (40 ตัน)", sub: 1120000, status: "approved" },
+      { id: "PO6912-082", date: "20/12/2569", proj: "PRJ-6904 คลังแหลมฉบัง เฟส 2", vendor: "บจก. ซีแพค คอนกรีต", item: "คอนกรีตผสมเสร็จ 350 ksc (260 คิว)", sub: 685000, status: "pending" },
+      { id: "PO6912-083", date: "21/12/2569", proj: "PRJ-6909 รีสอร์ตหาดกมลา", vendor: "บจก. ชไนเดอร์ อิเล็คทริค ไทย", item: "ตู้เมนไฟฟ้า MDB พร้อมเบรกเกอร์", sub: 490000, status: "approved" },
+      { id: "PO6912-084", date: "22/12/2569", proj: "PRJ-6901 อาคารพระราม 9", vendor: "บจก. บีจี โฟลต กลาส", item: "กระจกนิรภัย Laminate Low-E 12มม.", sub: 840000, status: "pending" }
     ];
 
-    let stFilter = "all";
-    const tbody = document.getElementById("po-tbody");
-    const modal = document.getElementById("po-modal");
+    let filter = "all";
+    let activeDocId = null;
+    const fmt = n => n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-    function renderPOs() {
-      const rows = POS.filter(p => stFilter === "all" || p.status === stFilter);
-      tbody.innerHTML = rows.map(p => `<tr>
-        <td><strong>${p.id}</strong></td>
-        <td>${p.project}</td>
-        <td>${p.item}</td>
-        <td><strong>${p.amount}</strong></td>
-        <td><span class="pill ${p.status === "approved" ? "pill-ok" : "pill-wait"}">${p.label}</span></td>
-        <td><button class="btn-view" type="button" data-id="${p.id}">ดูรายละเอียด</button></td>
-      </tr>`).join("");
+    function render() {
+      document.getElementById("k-ok").textContent = DOCS.filter(d => d.status === "approved").length + " ฉบับ";
+      document.getElementById("k-wait").textContent = DOCS.filter(d => d.status === "pending").length + " ฉบับ";
 
-      tbody.querySelectorAll(".btn-view").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const po = POS.find(x => x.id === btn.dataset.id);
-          if (!po) return;
-          document.getElementById("m-title").textContent = "ใบสั่งซื้อ " + po.id;
-          document.getElementById("m-project").textContent = po.project;
-          document.getElementById("m-item").textContent = po.item;
-          document.getElementById("m-amount").textContent = po.amount;
-          modal.classList.add("open");
-        });
+      const list = DOCS.filter(d => filter === "all" || d.status === filter);
+      const tbody = document.getElementById("po-rows");
+      tbody.innerHTML = list.map(d => {
+        const vat = d.sub * 0.07;
+        const net = d.sub + vat;
+        return `<tr>
+          <td class="doc-no">${d.id}</td>
+          <td>${d.date}</td>
+          <td>${d.proj}</td>
+          <td>${d.vendor}</td>
+          <td>${d.item}</td>
+          <td class="num">${fmt(d.sub)}</td>
+          <td class="num">${fmt(vat)}</td>
+          <td class="num"><strong>${fmt(net)}</strong></td>
+          <td><span class="st ${d.status === "approved" ? "st-ok" : "st-wait"}">${d.status === "approved" ? "อนุมัติแล้ว" : "รออนุมัติ"}</span></td>
+          <td><button class="link-btn" data-id="${d.id}" type="button">เปิดใบ PO</button></td>
+        </tr>`;
+      }).join("");
+
+      tbody.querySelectorAll(".link-btn").forEach(btn => {
+        btn.addEventListener("click", () => openModal(btn.dataset.id));
       });
     }
 
-    document.querySelectorAll(".filter-tab").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".filter-tab").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        stFilter = btn.dataset.st;
-        renderPOs();
+    function openModal(id) {
+      const d = DOCS.find(x => x.id === id);
+      if (!d) return;
+      activeDocId = id;
+      const vat = d.sub * 0.07;
+      document.getElementById("m-doc").textContent = d.id;
+      document.getElementById("m-date").textContent = d.date;
+      document.getElementById("m-proj").textContent = d.proj;
+      document.getElementById("m-vendor").textContent = d.vendor;
+      document.getElementById("m-item").textContent = d.item;
+      document.getElementById("m-sub").textContent = "฿" + fmt(d.sub);
+      document.getElementById("m-vat").textContent = "฿" + fmt(vat);
+      document.getElementById("m-net").textContent = "฿" + fmt(d.sub + vat);
+      document.getElementById("m-approve").style.display = d.status === "pending" ? "inline-block" : "none";
+      document.getElementById("po-modal").classList.add("open");
+    }
+
+    document.getElementById("m-approve").addEventListener("click", () => {
+      const d = DOCS.find(x => x.id === activeDocId);
+      if (d) d.status = "approved";
+      document.getElementById("po-modal").classList.remove("open");
+      render();
+    });
+
+    document.getElementById("m-close").addEventListener("click", () => {
+      document.getElementById("po-modal").classList.remove("open");
+    });
+
+    document.querySelectorAll(".btn-tab").forEach(b => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll(".btn-tab").forEach(x => x.classList.remove("active"));
+        b.classList.add("active");
+        filter = b.dataset.f;
+        render();
       });
     });
 
-    document.getElementById("m-close").addEventListener("click", () => modal.classList.remove("open"));
-    modal.addEventListener("click", e => { if (e.target === modal) modal.classList.remove("open"); });
-
     function tick() {
-      document.getElementById("clock-a").textContent = new Date().toLocaleTimeString("th-TH");
+      document.getElementById("erp-time").textContent = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
     }
     tick();
     setInterval(tick, 1000);
-    renderPOs();
+    render();
   </script>
 </body>
 </html>
