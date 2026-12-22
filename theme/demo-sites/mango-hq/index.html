@@ -311,8 +311,8 @@
     .search-in {
       flex: 1;
       border: 1px solid var(--border-strong);
-      border-radius: 6px;
-      padding: 7px 11px;
+      border-radius: 10px;
+      padding: 8px 12px;
       font-family: inherit;
       font-size: 13px;
       outline: none;
@@ -323,40 +323,67 @@
     .ticket-scroll {
       flex: 1;
       overflow-y: auto;
+      background: #f5f7f6;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
 
     .t-row {
-      padding: 13px 16px 13px 13px;
-      border-bottom: 1px solid var(--border);
-      border-left: 4px solid var(--border-strong);
+      --row-accent: var(--border-strong);
+      position: relative;
+      padding: 13px 16px 13px 18px;
       background: #ffffff;
+      border: 1px solid #e2e8e4;
+      border-radius: 14px;
+      overflow: hidden;
+      flex-shrink: 0;
       cursor: pointer;
       display: grid;
-      gap: 5px;
-      transition: background 140ms ease, border-left-width 120ms ease;
+      gap: 6px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
     }
 
-    .t-row:hover { background: #f8faf8; }
+    .t-row::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 5px;
+      background: var(--row-accent);
+      transition: width 120ms ease;
+    }
+
+    .t-row:hover {
+      border-color: #cbd5d0;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+      transform: translateY(-1px);
+    }
+
     .t-row.selected {
-      background: #f4f7f4;
-      border-left-width: 5px;
-      box-shadow: inset 0 0 0 1px rgba(23, 33, 25, 0.06);
+      border-color: var(--row-accent);
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.09);
     }
 
-    .t-row.row-open { border-left-color: #d97706; }
-    .t-row.row-progress { border-left-color: #0284c7; }
-    .t-row.row-done { border-left-color: var(--mango); }
+    .t-row.selected::before { width: 6px; }
+
+    .t-row.row-open { --row-accent: #d97706; }
+    .t-row.row-progress { --row-accent: #0284c7; }
+    .t-row.row-done { --row-accent: var(--mango); }
 
     /* Urgent P1 stands out with a bold red left accent bar */
-    .t-row.row-urgent { border-left-color: #dc2626; }
+    .t-row.row-urgent { --row-accent: #dc2626; }
 
     .t-row.flash {
       animation: rowFlash 1.4s ease;
     }
 
     @keyframes rowFlash {
-      0% { background: #d9f3cf; }
-      100% { background: transparent; }
+      0% { background: #e8f7e2; }
+      100% { background: #ffffff; }
     }
 
     .t-top {
