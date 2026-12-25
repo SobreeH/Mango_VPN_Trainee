@@ -28,8 +28,8 @@ NAT1 (WAN)
 - **Zone 1 (Cloud / Control Plane)** — `Cloud-Switch` (`192.168.50.0/24`) with `Mango-Server` (`192.168.50.10`, Ubuntu 24.04) running the control plane, Admin Dashboard, and Companion Portal.
 - **Zone 2 (Remote WFH)** — `Remote-NAT-GW` (`198.51.100.2` on the ISP transit, `172.16.10.1` on the remote LAN) NATs the remote-user `Remote-Switch` (`172.16.10.0/24`) behind a real WAN hop so the lab exercises NAT traversal. It serves DHCP to `Win11-Client` and forwards DNS to `WAN-Core-GW`.
 - **Zone 3 (Mango HQ)** — `HQ-Routing-Peer` (`192.168.60.20` on the HQ transit, `10.10.10.1/24` on `HQ-LAN-Switch`) forwards overlay traffic into the HQ private subnet hosting `Corp-Target` (`10.10.10.10`), `Win10-Client`, and the `Admin-Browser`. It can serve DHCP (`10.10.10.100–200`) and DNS forwarding on the HQ LAN via `--enable-lan-dhcp`.
-- **Zone 4 (Customer Branch A)** — `CustA-Routing-Peer` (`192.168.61.20` on the CustA transit, `10.10.20.1/24` on `CustA-LAN-Switch`) forwards into `Private-Target` (`10.10.20.10`) and the lightweight `CustA-Employee` workstation (`alpine:3.20`).
-- **Zone 5 (Customer Branch B)** — `CustB-Routing-Peer` (`192.168.62.20` on the CustB transit, `10.10.30.1/24` on `CustB-LAN-Switch`) forwards into `CustB-Target` (`10.10.30.10`, nginx on `:80` and `:8080`).
+- **Zone 4 (Customer Branch A)** — `CustA-Routing-Peer` (`192.168.61.20` on the CustA transit, `10.10.20.1/24` on `CustA-LAN-Switch`) forwards into `Private-Target` (`10.10.20.10`, serving the SC-ERP v4.2 demo site) and the lightweight `CustA-Employee` workstation (`alpine:3.20`).
+- **Zone 5 (Customer Branch B)** — `CustB-Routing-Peer` (`192.168.62.20` on the CustB transit, `10.10.30.1/24` on `CustB-LAN-Switch`) forwards into `CustB-Target` (`10.10.30.10`, nginx on `:80` and `:8080`, serving the WMS-SKL demo site).
 - **WAN Core** — `NAT1` connects `WAN-Core-GW` (Alpine, 6 NIC) to the outside world. It runs `dnsmasq` on `eth1..eth5` resolving `admin.mango.local` and `portal.mango.local` to `Mango-Server`, provides a toggleable WAN kill-switch (`wan-mode.sh on|off`), and deliberately holds **no route to `10.10.0.0/16`** (only the Routing Peers own those).
 
 The network names are canonical: each Routing Peer is infrastructure, not a user Device.
@@ -55,18 +55,18 @@ The network names are canonical: each Routing Peer is infrastructure, not a user
 | Zone 3 | HQ transit subnet | `192.168.60.0/24` | Transit between `WAN-Core-GW` and `HQ-Routing-Peer` |
 | Zone 3 | HQ-Routing-Peer eth0 | `192.168.60.20/24` | HQ transit address (gw/DNS `192.168.60.1`) |
 | Zone 3 | HQ-Routing-Peer eth1 | `10.10.10.1/24` | HQ-LAN-Switch gateway (+ optional DHCP `.100–.200`) |
-| Zone 3 | Corp-Target | `10.10.10.10` | Corporate test target (Admin-only), nginx `:80` |
+| Zone 3 | Corp-Target | `10.10.10.10` | Corporate test target (Admin-only), nginx `:80` serving the Mango Service Desk demo (`theme/demo-sites/mango-hq`) |
 | Zone 3 | Win10-Client | DHCP `10.10.10.100–200` | HQ Windows 10 Device |
 | Zone 3 | Admin-Browser | DHCP `10.10.10.100–200` | Chromium Docker node for scriptable UI/OIDC checks |
 | Zone 4 | CustA transit subnet | `192.168.61.0/24` | Transit between `WAN-Core-GW` and `CustA-Routing-Peer` |
 | Zone 4 | CustA-Routing-Peer eth0 | `192.168.61.20/24` | CustA transit address (gw/DNS `192.168.61.1`) |
 | Zone 4 | CustA-Routing-Peer eth1 | `10.10.20.1/24` | CustA-LAN-Switch gateway |
-| Zone 4 | Private-Target | `10.10.20.10` | Private web test target (User policy), nginx `:80`/`:8080` |
+| Zone 4 | Private-Target | `10.10.20.10` | Private web test target (User policy), nginx `:80`/`:8080` serving the SC-ERP v4.2 demo (`theme/demo-sites/customer-a`) |
 | Zone 4 | CustA-Employee | `10.10.20.0/24` | Lightweight customer workstation (`alpine:3.20`) |
 | Zone 5 | CustB transit subnet | `192.168.62.0/24` | Transit between `WAN-Core-GW` and `CustB-Routing-Peer` |
 | Zone 5 | CustB-Routing-Peer eth0 | `192.168.62.20/24` | CustB transit address (gw/DNS `192.168.62.1`) |
 | Zone 5 | CustB-Routing-Peer eth1 | `10.10.30.1/24` | CustB-LAN-Switch gateway |
-| Zone 5 | CustB-Target | `10.10.30.10` | Customer Branch B test target, nginx `:80`/`:8080` |
+| Zone 5 | CustB-Target | `10.10.30.10` | Customer Branch B test target, nginx `:80`/`:8080` serving the WMS-SKL demo (`theme/demo-sites/customer-b`) |
 
 The subnets and gateways are represented by `CLOUD_SUBNET`, `CLOUD_GW_IP`, `NETBIRD_SERVER_IP`, `HQ_TRANSIT_SUBNET`, `HQ_TRANSIT_GW_IP`, `HQ_ROUTING_PEER_IP`, `HQ_SUBNET_GW`, `CORP_SUBNET_GW`, `CORP_TARGET_IP`, `ISP_TRANSIT_SUBNET`, `ISP_TRANSIT_GW_IP`, `REMOTE_NAT_WAN_IP`, `REMOTE_LAN_SUBNET`, `REMOTE_LAN_GW_IP`, `CUSTA_TRANSIT_SUBNET`, `CUSTA_TRANSIT_GW_IP`, `CUSTA_ROUTING_PEER_IP`, `CUSTA_SUBNET_GW`, `WEB_SUBNET_GW`, `WEB_TARGET_IP`, `CUSTB_TRANSIT_SUBNET`, `CUSTB_TRANSIT_GW_IP`, `CUSTB_ROUTING_PEER_IP`, `CUSTB_SUBNET_GW`, and `CUSTB_TARGET_IP` in `lab/.env`. The `GNS3_PROJECT_DIR` default in `lab/.env.example` is a local example; copy it to the untracked `lab/.env` and adjust for your host.
 
@@ -146,7 +146,8 @@ Run from the repository root unless a step specifies otherwise. Never commit run
    sudo lab/scripts/bootstrap-routing-peer.sh --site custb \
      --ca-cert /tmp/mango-root-ca.crt --setup-key-file /run/mango/router-setup-key
 
-   # On the Linux host (against GNS3's Private-Target, Corp-Target and CustB-Target containers):
+   # On the Linux host (against GNS3's Private-Target, Corp-Target and CustB-Target containers).
+   # Each container gets its offline demo site from theme/demo-sites/ (override with --demo-sites-dir <dir>):
    lab/scripts/configure-targets.sh \
      --web-container <private-target-container-id> \
      --corp-container <corp-target-container-id> \

@@ -108,7 +108,7 @@ resource "aws_instance" "private_webapp_target" {
   key_name                    = var.ssh_key_name
   vpc_security_group_ids      = [aws_security_group.private_target[0].id]
   iam_instance_profile        = local.ec2_base_profile
-  user_data                   = file("${path.module}/templates/private_target_user_data.sh.tftpl")
+  user_data_base64            = base64gzip(templatefile("${path.module}/templates/private_target_user_data.sh.tftpl", { target_name = "MANGO-Internal-Web", site_html = file("${path.module}/../../theme/demo-sites/customer-a/index.html") }))
   user_data_replace_on_change = true
 
   metadata_options {
@@ -131,7 +131,7 @@ resource "aws_instance" "private_corp_target" {
   key_name                    = var.ssh_key_name
   vpc_security_group_ids      = [aws_security_group.private_target[0].id]
   iam_instance_profile        = local.ec2_base_profile
-  user_data                   = file("${path.module}/templates/private_target_user_data.sh.tftpl")
+  user_data_base64            = base64gzip(templatefile("${path.module}/templates/private_target_user_data.sh.tftpl", { target_name = "MANGO-Corp-Network", site_html = file("${path.module}/../../theme/demo-sites/mango-hq/index.html") }))
   user_data_replace_on_change = true
 
   metadata_options {

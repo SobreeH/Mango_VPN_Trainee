@@ -3,35 +3,50 @@
 # (see docs/adr/0004-phase2-gns3-lab-architecture.md, section 3).
 #
 #   web   -> Private-Target (Zone 4 Customer Branch A, 10.10.20.10/24, gateway
-#            10.10.20.1): nginx answers on BOTH :80 and :8080 with a JSON body so
-#            a User Device can prove it reaches :80 while the VPN Policy blocks :8080.
+#            10.10.20.1): nginx answers on BOTH :80 and :8080 and serves the
+#            offline demo site theme/demo-sites/customer-a/index.html (SC-ERP v4.2).
+#            Keeps JSON on /health and /api/info, so a User Device can prove it
+#            reaches :80 while the VPN Policy blocks :8080.
 #   corp  -> Corp-Target (Zone 3 Mango HQ, 10.10.10.10/24, gateway 10.10.10.1):
-#            nginx answers on :80 so an Admin Device can prove access while a User
-#            Device cannot.
+#            nginx answers on :80 only and serves theme/demo-sites/mango-hq/index.html
+#            (Mango Service Desk) so an Admin Device can prove access while a User
+#            Device cannot. Keeps JSON on /health and /api/info.
 #   custb -> CustB-Target (Zone 5 Customer Branch B, 10.10.30.10/24, gateway
-#            10.10.30.1): nginx answers on BOTH :80 and :8080 with a JSON body.
+#            10.10.30.1): nginx answers on BOTH :80 and :8080 and serves
+#            theme/demo-sites/customer-b/index.html (WMS-SKL). Keeps JSON on
+#            /health and /api/info.
+#
+# Demo sites are single-file, offline HTML pages owned by Track A. The source
+# directory defaults to <repo-root>/theme/demo-sites and can be overridden with
+# --demo-sites-dir <dir>.
 #
 # Usage:
 #   lab/scripts/configure-targets.sh --web-container <id> --corp-container <id> --custb-container <id>
+#   lab/scripts/configure-targets.sh --web-container <id> --demo-sites-dir <dir>
 #   lab/scripts/configure-targets.sh --role web     # run inside a target container
 #   lab/scripts/configure-targets.sh --role corp
 #   lab/scripts/configure-targets.sh --role custb
 #
 # Requires a NET_ADMIN-capable nginx:1.27-alpine container (network config).
 #
-# Security: local lab addressing + static JSON responses only; no secrets.
+# Security: local lab addressing + static JSON responses and offline HTML only;
+# no secrets, no external URLs or CDNs.
 set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DEFAULT_DEMO_SITES_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)/theme/demo-sites"
 
 usage() {
   cat <<'EOF'
-Usage: configure-targets.sh [--web-container <id>] [--corp-container <id>] [--custb-container <id>] [--role <web|corp|custb>]
+Usage: configure-targets.sh [--web-container <id>] [--corp-container <id>] [--custb-container <id>] [--role <web|corp|custb>] [--demo-sites-dir <dir>]
 
 Configures the Switch2 target containers.
 
-  --web-container <id>     Configure the given container as Private-Target (web, 10.10.20.10).
-  --corp-container <id>    Configure the given container as Corp-Target (corp, 10.10.10.10).
-  --custb-container <id>   Configure the given container as CustB-Target (custb, 10.10.30.10, :80 + :8080).
+  --web-container <id>     Configure the given container as Private-Target (web, 10.10.20.10, :80 + :8080, customer-a demo site).
+  --corp-container <id>    Configure the given container as Corp-Target (corp, 10.10.10.10, :80, mango-hq demo site).
+  --custb-container <id>   Configure the given container as CustB-Target (custb, 10.10.30.10, :80 + :8080, customer-b demo site).
   --role <web|corp|custb>  Configure the LOCAL container (run inside a target).
+  --demo-sites-dir <dir>   Directory holding the demo sites (default: <repo-root>/theme/demo-sites).
   -h, --help               Show this help and exit.
 
 At least one of --web-container / --corp-container / --custb-container / --role is required.
@@ -44,6 +59,7 @@ ROLE=""
 WEB_CONTAINER=""
 CORP_CONTAINER=""
 CUSTB_CONTAINER=""
+DEMO_SITES_DIR="${DEFAULT_DEMO_SITES_DIR}"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -83,6 +99,14 @@ while [[ $# -gt 0 ]]; do
       CUSTB_CONTAINER="$2"
       shift 2
       ;;
+    --demo-sites-dir)
+      if [[ -z "${2:-}" ]]; then
+        echo "ERROR: --demo-sites-dir requires a directory path." >&2
+        exit 1
+      fi
+      DEMO_SITES_DIR="$2"
+      shift 2
+      ;;
     *)
       echo "ERROR: unknown argument: $1" >&2
       usage >&2
@@ -101,6 +125,51 @@ if [[ -z "${ROLE}" && -z "${WEB_CONTAINER}" && -z "${CORP_CONTAINER}" && -z "${C
   usage >&2
   exit 1
 fi
+
+# Maps a target role to its demo site directory name under DEMO_SITES_DIR.
+demo_site_name() {
+  case "$1" in
+    web) echo "customer-a" ;;
+    corp) echo "mango-hq" ;;
+    custb) echo "customer-b" ;;
+    *) echo "ERROR: unsupported role '$1'." >&2; exit 1 ;;
+  esac
+}
+
+# Prints the absolute-or-relative path of the demo site index.html for a role.
+demo_site_html() {
+  echo "${DEMO_SITES_DIR}/$(demo_site_name "$1")/index.html"
+}
+
+# Verifies the demo site file for a host-mode role exists. Called for every
+# requested container before any container is modified.
+require_demo_site() {
+  local html
+  html="$(demo_site_html "$1")"
+  if [[ ! -f "${html}" ]]; then
+    echo "ERROR: demo site for role '$1' not found: ${html} (check --demo-sites-dir)." >&2
+    exit 1
+  fi
+}
+
+# Local container mode: copy the demo site into the local nginx web root. If the
+# demo site is not available inside this container, fall back to the existing
+# index.html, and fail when neither exists.
+install_local_demo_site() {
+  local html
+  html="$(demo_site_html "${ROLE}")"
+  if [[ -f "${html}" ]]; then
+    mkdir -p /usr/share/nginx/html
+    cp "${html}" /usr/share/nginx/html/index.html
+    chmod 0644 /usr/share/nginx/html/index.html
+    echo "==> Installed demo site ${html} as /usr/share/nginx/html/index.html"
+  elif [[ ! -f /usr/share/nginx/html/index.html ]]; then
+    echo "ERROR: demo site ${html} not found and /usr/share/nginx/html/index.html does not exist." >&2
+    exit 1
+  else
+    echo "WARN: demo site ${html} not found; keeping existing /usr/share/nginx/html/index.html." >&2
+  fi
+}
 
 inner_script() {
   cat <<'INNER_SCRIPT'
@@ -164,9 +233,19 @@ server {
     listen 80 default_server;
     listen 8080 default_server;
     server_name _;
-    location / {
+    charset utf-8;
+    root /usr/share/nginx/html;
+    index index.html;
+    location = /health {
         default_type application/json;
         return 200 '{"target":"MANGO-Internal-Web","ip":"10.10.20.10","port":"$server_port"}';
+    }
+    location = /api/info {
+        default_type application/json;
+        return 200 '{"target":"MANGO-Internal-Web","ip":"10.10.20.10","port":"$server_port"}';
+    }
+    location / {
+        try_files $uri $uri/ /index.html;
     }
 }
 NGINX
@@ -176,9 +255,19 @@ NGINX
 server {
     listen 80 default_server;
     server_name _;
-    location / {
+    charset utf-8;
+    root /usr/share/nginx/html;
+    index index.html;
+    location = /health {
         default_type application/json;
         return 200 '{"target":"MANGO-Corp-Network","ip":"10.10.10.10","port":"80"}';
+    }
+    location = /api/info {
+        default_type application/json;
+        return 200 '{"target":"MANGO-Corp-Network","ip":"10.10.10.10","port":"80"}';
+    }
+    location / {
+        try_files $uri $uri/ /index.html;
     }
 }
 NGINX
@@ -189,9 +278,19 @@ server {
     listen 80 default_server;
     listen 8080 default_server;
     server_name _;
-    location / {
+    charset utf-8;
+    root /usr/share/nginx/html;
+    index index.html;
+    location = /health {
         default_type application/json;
         return 200 '{"target":"MANGO-CustB-Web","ip":"10.10.30.10","port":"$server_port"}';
+    }
+    location = /api/info {
+        default_type application/json;
+        return 200 '{"target":"MANGO-CustB-Web","ip":"10.10.30.10","port":"$server_port"}';
+    }
+    location / {
+        try_files $uri $uri/ /index.html;
     }
 }
 NGINX
@@ -208,7 +307,7 @@ INNER_SCRIPT
 }
 
 run_target() {
-  local container="$1" role="$2" ip gw name
+  local container="$1" role="$2" ip gw name site_html
   case "${role}" in
     web) ip="10.10.20.10"; gw="10.10.20.1"; name="Private-Target" ;;
     corp) ip="10.10.10.10"; gw="10.10.10.1"; name="Corp-Target" ;;
@@ -218,6 +317,10 @@ run_target() {
 
   if [[ -n "${container}" ]]; then
     command -v docker >/dev/null 2>&1 || { echo "ERROR: docker not found on PATH." >&2; exit 1; }
+    site_html="$(demo_site_html "${role}")"
+    docker exec -i "${container}" sh -c 'mkdir -p /usr/share/nginx/html && cat > /usr/share/nginx/html/index.html && chmod 0644 /usr/share/nginx/html/index.html' < "${site_html}"
+    echo "    demo site ${site_html} installed as /usr/share/nginx/html/index.html"
+
     docker exec -i \
       -e "ROLE=${role}" \
       -e "TARGET_IP=${ip}" \
@@ -240,8 +343,20 @@ if [[ -n "${ROLE}" && ! -f /.dockerenv ]]; then
   exit 1
 fi
 
+# Preflight: verify every requested host-mode demo site exists before any container is modified.
+if [[ -n "${WEB_CONTAINER}" ]]; then
+  require_demo_site web
+fi
+if [[ -n "${CORP_CONTAINER}" ]]; then
+  require_demo_site corp
+fi
+if [[ -n "${CUSTB_CONTAINER}" ]]; then
+  require_demo_site custb
+fi
+
 if [[ -n "${ROLE}" ]]; then
   echo "==> Configuring local target container (role=${ROLE})"
+  install_local_demo_site
   inner_script | run_target "" "${ROLE}"
 fi
 
